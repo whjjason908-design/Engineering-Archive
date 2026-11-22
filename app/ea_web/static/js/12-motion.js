@@ -30,6 +30,9 @@ const onScreen = (node, box) => { const r = node.getBoundingClientRect(), b = bo
 // clipped to the exact complementary side of the blade so old cards vanish cleanly right on the cut seam.
 let p5Active = null;
 function p5Stop() { if (p5Active) p5Active(); }
+// 1.9.6: animations of a transition are all started in the same task, so they already share one start time.
+// Never re-assign startTime afterwards: Chrome restarts a running clip-path animation when its start time is
+// set, which left one frame with no clip at all (old and new cards on top of each other: the flash).
 function p5SlashPortal(target, clipRect, dir, dur, onDone, underLayer) {
   p5Stop();
   document.querySelectorAll('.m-p5-portal').forEach((x) => x.remove());
@@ -108,13 +111,6 @@ function p5SlashPortal(target, clipRect, dir, dur, onDone, underLayer) {
     { transform: `translateX(${x1}px)` },
   ], { duration: dur, easing: ease, fill: 'both' });
 
-  reveal.ready.then(() => {
-    if (reveal.startTime !== null) {
-      reveals.forEach((a) => { a.startTime = reveal.startTime; });
-      bladeAnim.startTime = reveal.startTime;
-      if (underAnim) underAnim.startTime = reveal.startTime;
-    }
-  }).catch(() => {});
 
   let finished = false;
   const cleanup = () => {
@@ -295,15 +291,6 @@ function p3RipplePortal(target, clipRect, dur, onDone, under) {
     { opacity: 0.92, offset: 0.55 },
     { opacity: 0 },
   ], { duration: dur, easing: 'linear', fill: 'both' });
-  // Lock startTime once the first paint frame commits so ring and clip-path stay pixel-aligned
-  reveal.ready.then(() => {
-    if (reveal.startTime !== null) {
-      reveals.forEach((a) => { a.startTime = reveal.startTime; });
-      if (underAnim) underAnim.startTime = reveal.startTime;
-      leadScale.startTime = reveal.startTime;
-      leadFade.startTime = reveal.startTime;
-    }
-  }).catch(() => {});
 
   // Subtle trailing echo ring follows just inside the newly revealed surface
   const echoAnim = echo.animate([
@@ -395,8 +382,6 @@ function p4Aperture(target, rect, dur, onDone, under, host) {
   ], { duration: dur, easing: ease, fill: 'both' });
   anims.push(edge(topEdge, -1), edge(botEdge, 1));
   anims.push(veil.animate([{ opacity: 1 }, { opacity: 0.6, offset: 0.5 }, { opacity: 0 }], { duration: dur, easing: 'ease-out', fill: 'both' }));
-  // all parts start on the same frame, so the bright lines ride exactly on the opening edges
-  anims[0].ready.then(() => { const t = anims[0].startTime; if (t !== null) anims.forEach((a) => { a.startTime = t; }); }).catch(() => {});
   let finished = false;
   const cleanup = () => {
     if (finished) return;
@@ -504,16 +489,6 @@ function p6EclipsePortal(target, clipRect, dur, onDone, under) {
     { strokeDashoffset: -threadLen, opacity: 0 },
   ], { duration: Math.round(dur * 0.92), easing: 'cubic-bezier(.2, .85, .3, 1)', fill: 'both' });
 
-  reveal.ready.then(() => {
-    if (reveal.startTime !== null) {
-      reveals.forEach((a) => { a.startTime = reveal.startTime; });
-      if (underAnim) underAnim.startTime = reveal.startTime;
-      diamondScale.startTime = reveal.startTime;
-      diamondFade.startTime = reveal.startTime;
-      ringAnim.startTime = reveal.startTime;
-      threadAnim.startTime = reveal.startTime;
-    }
-  }).catch(() => {});
 
   let finished = false;
   const cleanup = () => {
@@ -559,6 +534,10 @@ function animateCopies(shot, frames, opts) {
 }
 // A change of the card list (another state, category, filter): rows above the cards (filter chips, selection
 // bar) take their new height at once, so the new cards do not slide up or down after they arrive (1.9.4).
+// Light themes (1.9.5): the old view fades toward the backdrop instead of being darkened. Darkening a light
+// screen and then showing the bright new view reads as a flash.
+const lightTheme = () => ['light', 'warm'].includes(document.documentElement.dataset.theme);
+const fadeOld = (dark) => (lightTheme() ? dark.replace(/\s*brightness\([^)]*\)/g, '').trim() || 'none' : dark);
 let swapUntil = 0;
 function markSwap() { swapUntil = performance.now() + 150; }
 const swapping = () => performance.now() < swapUntil;
@@ -573,6 +552,16 @@ function ghostOf(node, rect, host) {
   Object.assign(g.style, { position: host ? 'absolute' : 'fixed', left: rect.left - at.left + 'px', top: rect.top - at.top + 'px', width: rect.width + 'px', height: rect.height + 'px',
     margin: '0', zIndex: '40', pointerEvents: 'none', transform: 'none', opacity: '1' });
   (host || document.body).append(g);
+  // 1.9.6: the host is not always the box its absolute children are placed in (the chip row is not positioned,
+  // .wall is): put the copy back exactly where the original was, wherever it actually landed.
+  if (host) {
+    const got = g.getBoundingClientRect();
+    const dx = rect.left - got.left, dy = rect.top - got.top;
+    if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) {
+      g.style.left = parseFloat(g.style.left) + dx + 'px';
+      g.style.top = parseFloat(g.style.top) + dy + 'px';
+    }
+  }
   return g;
 }
 // ---------------------------------------------------------------- cards
@@ -696,7 +685,7 @@ function playCards(shot, user) {
       if (under.layer) {
         under.layer.animate([
           { opacity: 1, filter: 'none' },
-          { opacity: 0.25, filter: 'grayscale(1) brightness(0.75)' },
+          { opacity: 0.25, filter: fadeOld('grayscale(1) brightness(0.75)') },
         ], { duration: mms(360), easing: EASE_OUT, fill: 'forwards' });
       }
       clearPortalAnims();
@@ -1055,7 +1044,7 @@ async function pageSlide(from, to, draw) {
     const dur = mms(420);
     animateCopies(shot, [
       { opacity: 1, filter: 'none' },
-      { opacity: 0.35, filter: 'grayscale(1) brightness(0.72)' },
+      { opacity: 0.35, filter: fadeOld('grayscale(1) brightness(0.72)') },
     ], { duration: dur, easing: EASE_OUT, fill: 'forwards' });
     p6EclipsePortal(targets, rect, dur, () => {
       if (run === pageRun) shot.remove();
@@ -1090,7 +1079,7 @@ async function pageSlide(from, to, draw) {
     if (run !== pageRun) { shot.remove(); return; }
     const { targets, rect } = pageRevealArea();
     const dur = mms(380);
-    animateCopies(shot, [{ opacity: 1, filter: 'none' }, { opacity: 0.55, filter: 'brightness(0.7) saturate(0.6)' }], { duration: dur, easing: 'ease-out', fill: 'forwards' });
+    animateCopies(shot, [{ opacity: 1, filter: 'none' }, { opacity: 0.55, filter: fadeOld('brightness(0.7) saturate(0.6)') }], { duration: dur, easing: 'ease-out', fill: 'forwards' });
     p4Aperture(targets, rect, dur, () => { if (run === pageRun) shot.remove(); });
     return;
   }
