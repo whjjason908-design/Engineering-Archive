@@ -85,6 +85,9 @@
   /* 檔案類型的顏色（卡片左邊的色條、類型標記、篩選的「類型」清單） */
   --k-slides: #C9541F; --k-sheet: #1E7A4C; --k-document: #2F62C0; --k-pdf: #B3263A; --k-image: #7A55B8;
   --k-archive: #8D691E; --k-text: #5A6B7D; --k-collection: #3D4A63; --k-note: #2E8075; --k-file: #707A88;
+  /* Markdown 預覽的程式碼顏色 / Markdown viewer code colours */
+  --md-code-bg: #F3F4F1; --md-kw: #8B2FC9; --md-str: #1F7A3E; --md-num: #B5560B; --md-com: #6B7280; --md-key: #2F62C0; --md-var: #A3263A;
+  --md-add: rgba(31, 122, 62, 0.14); --md-del: rgba(179, 38, 30, 0.13);
 }
 
 /* ---- 3. 深色 / Dark ----------------------------------------------------- */
@@ -109,6 +112,8 @@
   --overlay: rgba(0, 0, 0, 0.65);
   --k-slides: #F08A55; --k-sheet: #4CC38A; --k-document: #7FA6F5; --k-pdf: #F0707F; --k-image: #B596EC;
   --k-archive: #D7AE58; --k-text: #9DB0C3; --k-collection: #A9B6D3; --k-note: #5CC4B6; --k-file: #A3ACB8;
+  --md-code-bg: #0B0D0F; --md-kw: #C792EA; --md-str: #9CDB8F; --md-num: #F5A35C; --md-com: #8B949E; --md-key: #82AAFF; --md-var: #FF8A80;
+  --md-add: rgba(111, 207, 159, 0.16); --md-del: rgba(255, 138, 128, 0.16);
 }
 
 /* ---- 4. 工業黃 / Industrial yellow --------------------------------------

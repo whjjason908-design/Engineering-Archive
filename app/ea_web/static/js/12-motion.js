@@ -32,6 +32,19 @@ const onScreen = (node, box) => { const r = node.getBoundingClientRect(), b = bo
 // clipped to the exact complementary side of the blade so old cards vanish cleanly right on the cut seam.
 let p5Active = null;
 function p5Stop() { if (p5Active) p5Active(); }
+// A decoration that rides the edge of a clip-path reveal (P3 ring, P5 blade, P6 diamond, Neko star) must move on the same
+// clock as that edge. WebKit (the Linux WebKitGTK window) runs transform/opacity animations on its compositor
+// but clip-path and masks on the main thread, so whenever the main thread is busy the revealed content's edge
+// trailed behind the ring/blade (1.9.7). The decoration's transform is therefore written in terms of the
+// registered number --m-t (app.css @property), and only --m-t is animated: custom properties are never handed
+// to the compositor, so edge and decoration update in the same frame in every engine. `at(t)` returns the
+// transform for a CSS number expression t; without @property support the plain transform animation is used.
+const LOCKSTEP = !!(window.CSS && CSS.supports && window.CSSPropertyRule);
+function lockstep(el, at, opts) {
+  if (!LOCKSTEP) return el.animate([{ transform: at('0') }, { transform: at('1') }], opts);
+  el.style.transform = at('var(--m-t)');
+  return el.animate([{ '--m-t': 0 }, { '--m-t': 1 }], opts);
+}
 // 1.9.6: animations of a transition are all started in the same task, so they already share one start time.
 // Never re-assign startTime afterwards: Chrome restarts a running clip-path animation when its start time is
 // set, which left one frame with no clip at all (old and new cards on top of each other: the flash).
@@ -108,10 +121,7 @@ function p5SlashPortal(target, clipRect, dir, dur, onDone, underLayer) {
     { clipPath: polyUnder(x0) },
     { clipPath: polyUnder(x1) },
   ], { duration: dur, easing: ease, fill: 'forwards' }) : null;
-  const bladeAnim = g.animate([
-    { transform: `translateX(${x0}px)` },
-    { transform: `translateX(${x1}px)` },
-  ], { duration: dur, easing: ease, fill: 'both' });
+  const bladeAnim = lockstep(g, (t) => `translateX(calc(${x0}px + ${x1 - x0}px * ${t}))`, { duration: dur, easing: ease, fill: 'both' });
 
 
   let finished = false;
@@ -284,10 +294,7 @@ function p3RipplePortal(target, clipRect, dur, onDone, under) {
   const reveal = reveals[0];
 
   // Leading refraction ring uses the EXACT same 2-keyframe curve & startTime as clipPath
-  const leadScale = lead.animate([
-    { transform: 'translate(-50%, -50%) scale(0)' },
-    { transform: 'translate(-50%, -50%) scale(1)' },
-  ], { duration: dur, easing: ease, fill: 'both' });
+  const leadScale = lockstep(lead, (t) => `translate(-50%, -50%) scale(${t})`, { duration: dur, easing: ease, fill: 'both' });
   const leadFade = lead.animate([
     { opacity: 0.96 },
     { opacity: 0.92, offset: 0.55 },
@@ -348,14 +355,20 @@ function p4Aperture(rect, dur, oldContent, onDone) {
   Object.assign(topHalf.style, { top: '0px', height: topH + 'px' });
   const topInner = h('div', { class: 'm-p4-half-inner' });
   Object.assign(topInner.style, { top: '0px', width: W + 'px', height: H + 'px' });
-  topInner.append(oldContent);
+  // the dimming filter sits on its own wrapper: animated together with the counter-move, a filter kept the inner
+  // layer on WebKit's main thread, so the old picture trailed behind the curtain edge (1.9.7)
+  const topDim = h('div', { class: 'm-p4-dim' });
+  topDim.append(oldContent);
+  topInner.append(topDim);
   topHalf.append(topInner);
 
   const botHalf = h('div', { class: 'm-p4-half' });
   Object.assign(botHalf.style, { top: topH + 'px', height: botH + 'px' });
   const botInner = h('div', { class: 'm-p4-half-inner' });
   Object.assign(botInner.style, { top: (-topH) + 'px', width: W + 'px', height: H + 'px' });
-  botInner.append(oldContent.cloneNode(true));
+  const botDim = h('div', { class: 'm-p4-dim' });
+  botDim.append(oldContent.cloneNode(true));
+  botInner.append(botDim);
   botHalf.append(botInner);
 
   const veil = h('div', { class: 'm-p4-scan-veil' });
@@ -374,9 +387,11 @@ function p4Aperture(rect, dur, oldContent, onDone) {
   const anims = [
     // Curtain halves sweep apart from the center line while inner content counter-translates to stay stationary
     topHalf.animate([{ transform: 'translateY(0px)' }, { transform: `translateY(${-topH}px)` }], { duration: dur, easing: ease, fill: 'forwards' }),
-    topInner.animate([{ transform: 'translateY(0px)', filter: 'none' }, { transform: `translateY(${topH}px)`, filter: dim }], { duration: dur, easing: ease, fill: 'forwards' }),
+    topInner.animate([{ transform: 'translateY(0px)' }, { transform: `translateY(${topH}px)` }], { duration: dur, easing: ease, fill: 'forwards' }),
+    topDim.animate([{ filter: 'none' }, { filter: dim }], { duration: dur, easing: ease, fill: 'forwards' }),
     botHalf.animate([{ transform: 'translateY(0px)' }, { transform: `translateY(${botH}px)` }], { duration: dur, easing: ease, fill: 'forwards' }),
-    botInner.animate([{ transform: 'translateY(0px)', filter: 'none' }, { transform: `translateY(${-botH}px)`, filter: dim }], { duration: dur, easing: ease, fill: 'forwards' }),
+    botInner.animate([{ transform: 'translateY(0px)' }, { transform: `translateY(${-botH}px)` }], { duration: dur, easing: ease, fill: 'forwards' }),
+    botDim.animate([{ filter: 'none' }, { filter: dim }], { duration: dur, easing: ease, fill: 'forwards' }),
     // Twin full-width scanlines ride the exact curtain edges on the same GPU transform curve
     topEdge.animate([{ transform: 'translateY(-50%)' }, { transform: `translateY(calc(-50% - ${topH}px))` }], { duration: dur, easing: ease, fill: 'forwards' }),
     botEdge.animate([{ transform: 'translateY(-50%)' }, { transform: `translateY(calc(-50% + ${botH}px))` }], { duration: dur, easing: ease, fill: 'forwards' }),
@@ -469,10 +484,7 @@ function p6EclipsePortal(target, clipRect, dur, onDone, under) {
     ], { duration: dur, easing: ease, fill: 'forwards' });
   });
   const reveal = reveals[0];
-  const diamondScale = diamondG.animate([
-    { transform: 'scale(0)' },
-    { transform: 'scale(1)' },
-  ], { duration: dur, easing: ease, fill: 'both' });
+  const diamondScale = lockstep(diamondG, (t) => `scale(${t})`, { duration: dur, easing: ease, fill: 'both' });
   const diamondFade = diamondG.animate([
     { opacity: 0.96 },
     { opacity: 0.9, offset: 0.74 },
@@ -630,10 +642,8 @@ function nekoStarPortal(target, clipRect, dur, onDone, under) {
     ], { duration: dur, easing: ease, fill: 'forwards' });
   });
   const reveal = reveals[0];
-  const starScale = starG.animate([
-    { transform: 'scale(0)' },
-    { transform: 'scale(1)' },
-  ], { duration: dur, easing: ease, fill: 'both' });
+  // the star outline traces the clip edge: same clock as the clip (lockstep, 1.9.7); orbits and sparkles float free
+  const starScale = lockstep(starG, (t) => `scale(${t})`, { duration: dur, easing: ease, fill: 'both' });
   const starFade = starG.animate([
     { opacity: 0.98 },
     { opacity: 0.94, offset: 0.78 },

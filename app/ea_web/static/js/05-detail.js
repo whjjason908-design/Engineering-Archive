@@ -328,7 +328,9 @@ function renderDetail() {
       files.length ? section(L('原始附件', 'Original files'), h('div', { class: 'files', id: 'd-files' },
         c.keep ? h('div', { class: 'kept-badge' }, h('span', { class: 'dot dot-on' }), L('保存副本中：檔案改過時會自動多存一個版本', 'Keeping copies: a new version is saved whenever a file changes')) : null, files,
         c.attachments.length >= 2 ? h('div', { class: 'd-split' }, h('button', { class: 'link', type: 'button', onclick: () => splitDialog(c) }, L('拆開成幾張卡片…', 'Split into cards…'))) : null), pad2(files.length)) : null,
-      c.notes ? section(L('個人備註', 'My notes'), h('p', { class: 'd-text d-notes' }, mathText(c.notes))) : null,
+      c.notes ? section(c.attachments.length ? L('個人備註', 'My notes') : L('筆記', 'Note'), h('div', { class: 'stack' },
+        h('div', { class: 'd-notes d-notes-md' }, renderMarkdown(c.notes, { card: c })),
+        h('div', { class: 'd-notes-actions' }, h('button', { class: 'link', type: 'button', onclick: () => notesReader(c) }, L('全螢幕閱讀', 'Read full screen'))))) : null,
       c.tags.length ? section(L('標籤', 'Tags'), tags) : null,
       h('div', { class: 'd-dates micro' }, h('span', { text: c.content_date ? L('內容日期 ', 'Content date ') + c.content_date
         : c.date ? (c.date_source === 'file' ? L('檔案日期 ', 'File date ') : L('建立 ', 'Made ')) + c.date : L('內容日期 —', 'Content date —') }), h('span', { text: L('更新 ', 'Updated ') + day(c.updated_at) }))),
@@ -369,11 +371,11 @@ async function loadHits(cardId) {
 // ---------------------------------------------------------------- looking at pictures and PDFs inside the window
 // The file is read by the local server and shown as it is (pictures fit the window, a click shows them
 // at full size; PDFs use the browser's own viewer). ← and → move between the card's files, Esc closes.
-const VIEWABLE = /\.(png|jpe?g|gif|bmp|webp|pdf)$/i;
+const VIEWABLE = /\.(png|jpe?g|gif|bmp|webp|pdf|md|markdown|mdown|mkd)$/i;
 function viewer(card, start) {
   const list = card.attachments.filter((a) => VIEWABLE.test(a.name));
   let at = Math.max(0, list.findIndex((a) => a.id === start.id));
-  const stage = h('div', { class: 'viewer-stage' });
+  const stage = h('div', { class: 'viewer-stage', tabindex: '-1' });
   const title = h('span', { class: 'viewer-name' });
   const count = h('span', { class: 'viewer-count micro' });
   const close = () => { document.removeEventListener('keydown', keys, true); closeLayer(); };
@@ -381,7 +383,19 @@ function viewer(card, start) {
     const a = list[at], src = '/api/view?' + new URLSearchParams({ card: card.id, att: a.id });
     title.textContent = a.name; title.title = a.path;
     count.textContent = list.length > 1 ? `${at + 1} / ${list.length}` : '';
-    if (/\.pdf$/i.test(a.name)) {
+    stage.classList.toggle('viewer-doc', MARKDOWN_FILE.test(a.name));
+    if (MARKDOWN_FILE.test(a.name)) {
+      // Markdown is read as text and drawn by 12-markdown.js; pictures beside the file come from /api/markdown/image.
+      fill(stage, h('p', { class: 'viewer-msg', text: L('讀取中…', 'Loading…') }));
+      api('/api/markdown?' + new URLSearchParams({ card: card.id, att: a.id })).then((d) => {
+        if (list[at] !== a) return;
+        fill(stage, h('div', { class: 'md-page' },
+          d.copy ? h('p', { class: 'md-note', text: L('原檔找不到，顯示的是保存的副本。', 'The original is missing; showing the saved copy.') }) : null,
+          d.truncated ? h('p', { class: 'md-note', text: L('檔案很大，只顯示前 4 MB。', 'Large file: only the first 4 MB is shown.') }) : null,
+          renderMarkdown(d.text, { card, att: a })));
+        stage.scrollTop = 0; stage.focus({ preventScroll: true });
+      }, (e) => { if (list[at] === a) fill(stage, h('p', { class: 'viewer-msg', text: e.message || String(e) })); });
+    } else if (/\.pdf$/i.test(a.name)) {
       fill(stage, h('iframe', { class: 'viewer-pdf', src, title: a.name }));
     } else {
       const img = h('img', { class: 'viewer-img', src, alt: a.name });
@@ -393,8 +407,8 @@ function viewer(card, start) {
   const step = (d) => { if (list.length > 1) { at = (at + d + list.length) % list.length; show(); } };
   const keys = (e) => {
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
-    else if (e.key === 'ArrowRight' && !/\.pdf$/i.test(list[at].name)) { e.preventDefault(); step(1); }
-    else if (e.key === 'ArrowLeft' && !/\.pdf$/i.test(list[at].name)) { e.preventDefault(); step(-1); }
+    else if (e.key === 'ArrowRight' && !/\.pdf$/i.test(list[at].name) && !MARKDOWN_FILE.test(list[at].name)) { e.preventDefault(); step(1); }
+    else if (e.key === 'ArrowLeft' && !/\.pdf$/i.test(list[at].name) && !MARKDOWN_FILE.test(list[at].name)) { e.preventDefault(); step(-1); }
   };
   const bar = h('div', { class: 'viewer-bar' },
     list.length > 1 ? h('button', { class: 'btn btn-small', type: 'button', title: L('上一個（←）', 'Previous (←)'), onclick: () => step(-1) }, '‹') : null,
@@ -439,8 +453,23 @@ async function findInFile(card, att) {
   [{ label: L('關閉', 'Close'), value: true, primary: true }], { wide: true });
 }
 
+// Notes in a full-window reading page (same look as the Markdown viewer).
+function notesReader(c) {
+  const close = () => { document.removeEventListener('keydown', keys, true); closeLayer(); };
+  const keys = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } };
+  const stage = h('div', { class: 'viewer-stage viewer-doc', tabindex: '-1' }, h('div', { class: 'md-page' }, renderMarkdown(c.notes, { card: c })));
+  fill($('layer'), h('div', { class: 'viewer', role: 'dialog', 'aria-modal': 'true', 'aria-label': c.title },
+    h('div', { class: 'viewer-bar' }, h('span', { class: 'viewer-name', text: c.title }), h('span', { class: 'viewer-gap' }),
+      h('button', { class: 'btn btn-small', type: 'button', onclick: () => { close(); openEditor(c); } }, L('編輯', 'Edit')),
+      h('button', { class: 'btn btn-small', type: 'button', 'aria-label': L('關閉', 'Close'), title: L('關閉（Esc）', 'Close (Esc)'), onclick: close }, icon('close', 12))),
+    stage));
+  document.addEventListener('keydown', keys, true);
+  stage.focus();
+}
+
 // ---------------------------------------------------------------- editor
-function openEditor(card) {
+function openNote() { openEditor(null, { note: true }); }
+function openEditor(card, opts) {
   S.editorAiPaste = '';
   const run = async () => {
     if (S.route === 'editor' && !(await leaveEditor())) return;
@@ -448,9 +477,10 @@ function openEditor(card) {
       content_date: card.content_date, tags: card.tags.map((t) => ({ ...t })), categories: [...card.categories], attachments: card.attachments.map((a) => ({ id: a.id, name: a.name, path: a.path })) }
       : { id: null, revision: null, organize_state: 'classified', title: '', summary: '', notes: '', content_date: '', tags: [], categories: [], attachments: [] };
     S.draft.pendingCategory = ''; S.draft.pendingTag = ''; S.draft.pendingGroup = '';
+    S.draft.note = !!(opts && opts.note) || !!(card && !card.attachments.length);   // a card without files is edited as a note
     const from = S.route;
     S.draftInitial = draftKey(); S.route = 'editor'; closeLayer(); await pageSlide(from, 'editor', async () => renderAll());
-    const first = document.querySelector('#page input[type="text"]'); if (first) first.focus();
+    const first = document.querySelector(S.draft && S.draft.note && !card ? '#page .note-area' : '#page input[type="text"]'); if (first) first.focus();
   };
   run();
 }
@@ -484,6 +514,10 @@ function commitPending() {
 async function saveDraft(complete) {
   commitPending();
   const d = S.draft;
+  if (!d.title.trim() && d.notes.trim()) d.title = mdPlain(d.notes).split('\n').find((l) => l.trim()) ?.trim().slice(0, 80) || '';
+  if (d.note && !d.title.trim() && !d.summary.trim() && !d.notes.trim() && !d.attachments.length && !d.tags.length && !d.categories.length) {
+    d.title = L('未命名筆記 ', 'Untitled note ') + ymd(new Date());     // a blank note is allowed: it gets a dated name
+  }
   await guard(async () => {
     const result = await api('/api/card/save', { id: d.id, revision: d.revision, complete: !!complete,
       data: { title: d.title, summary: d.summary, notes: d.notes, content_date: d.content_date, tags: d.tags, categories: d.categories,

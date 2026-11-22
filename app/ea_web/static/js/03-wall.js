@@ -66,6 +66,7 @@ function renderWall() {
         h('div', { class: 'title-row' }, h('h1', { text: titles[0] }), h('span', { id: 'count', class: 'count' }))),
       h('div', { class: 'head-actions' },
         h('button', { class: 'btn', type: 'button', onclick: toggleTheme }, icon('theme'), isDark() ? L('淺色', 'Light') : L('深色', 'Dark')),
+        h('button', { class: 'btn', type: 'button', title: L('寫一則筆記，不需要附件', 'Write a note; no files needed'), onclick: openNote }, icon('edit', 14), L('新筆記', 'New note')),
         h('button', { class: 'btn btn-primary btn-cut', type: 'button', onclick: () => openEditor(null) }, icon('plus', 14), L('新增內容', 'Add content')))),
     h('div', { class: 'search' }, icon('search', 18), search, h('kbd', { class: 'kbd', text: 'Ctrl K' })),
     h('div', { class: 'toolbar' },
@@ -326,7 +327,7 @@ function coverNode(card, large, eager) {
     if (excerptCache.has(key)) box.append(excerptCache.get(key) ? excerptNode(excerptCache.get(key), card.title) : glyphCover(card));
     else { box.append(glyphCover(card)); box.dataset.excerpt = key; }
   } else if (c.mode === 'note') {
-    const note = card.notes || card.summary || card.title;
+    const note = (card.notes ? mdPlain(card.notes) : '') || card.summary || card.title;
     box.append(hasMath(note) ? h('div', { class: 'cover-sheet cover-note' }, mathText(note.slice(0, 400)))
       : h('div', { class: 'cover-sheet cover-text', text: note.slice(0, 300) }));
   } else box.append(glyphCover(card));
@@ -523,7 +524,7 @@ function togetherLabel(loc) {
   return loc.type === 'slide' ? L('同張投影片', 'Same slide') : L('同列命中', 'Same row');
 }
 function summaryText(card) {
-  return card.summary || card.notes || '';
+  return card.summary || (card.notes ? mdPlain(card.notes) : '');
 }
 // ---------------------------------------------------------------- LaTeX formulas (bundled KaTeX, loaded on first use)
 // $$…$$ and \[…\] are display formulas; $…$ and \(…\) are inline. A lone "$5" or "$5 and $10" stays text:
