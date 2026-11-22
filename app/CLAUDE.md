@@ -133,7 +133,8 @@ Chinese first, English second (every string goes through `L('中文', 'English')
   are animated with `animateCopies`; a list change calls `markSwap()` so rows above the cards change height
   at once (no sliding cards); old views are dimmed with `fadeOld()` (no brightness drop in light themes); never re-assign an
   animation's `startTime` after it started (Chrome restarts clip-path animations: one unclipped frame); ghosts
-  from `ghostOf()` correct their own position after insertion; scroll areas use `scrollbar-gutter: stable`; `railSelect()` runs after each rail render (P5 stamp, P4 tune-in, P3 sink). Rules for the
+  from `ghostOf()` correct their own position after insertion (chip ghosts live on .wall, never inside #active);
+  clip-path transition animations use fill 'both'; scroll areas use `scrollbar-gutter: stable`; `railSelect()` runs after each rail render (P5 stamp, P4 tune-in, P3 sink). Rules for the
   Persona styles: every colour comes from the palette (a style's own palette may keep its original tones via
   `:not([data-palette=…])` overrides); never give the revealing grid a background or min-height — the layer
   of old cards gets a growing hole instead (`.m-p3-holed`, `.m-p4-holed`, animated @property values); never

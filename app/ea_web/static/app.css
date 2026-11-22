@@ -4778,3 +4778,10 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
 /* 1.9.6: the scroll areas always keep room for their scroll bar, so going from a long list (scroll bar) to a
    short one (none) no longer makes the cards a little wider and shift sideways */
 .wall-scroll, .page, .rail-scroll, .d-body { scrollbar-gutter: stable; }
+
+/* 1.9.7: the wall scrolls up and down only. Cards leaving to the side used to make it scrollable sideways for a
+   moment, which showed a horizontal scroll bar (a light strip) along the bottom. */
+.wall-scroll { overflow-x: hidden; }
+/* 1.9.7: room above the first row of cards, so cards that enter tilted or skewed are not cut at the top edge;
+   the negative margin keeps every card exactly where it was */
+.wall-scroll { padding-top: 10px; margin-top: -8px; }
