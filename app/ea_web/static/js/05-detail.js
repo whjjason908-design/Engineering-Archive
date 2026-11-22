@@ -252,8 +252,8 @@ function renderDetail() {
   const el = $('detail'), c = S.detail;
   const open = !!c && S.route === 'wall';
   el.hidden = !open;
-  // while it slides in over the wall (12-motion.js detailIn) the wall keeps its width; the room is made after
-  if (!open) el.classList.remove('detail-arriving');
+  // while it slides in over the wall (12-motion.js detailIn) the wall keeps its width; the room is made via .wall-narrowing
+  if (!open) { el.classList.remove('detail-arriving'); const w = $('wall'); if (w) w.classList.remove('wall-narrowing'); }
   $('app').classList.toggle('has-detail', open && !el.classList.contains('detail-arriving'));
   if (!open) { fill(el); return; }
   const previous = el.dataset.card === c.id ? el.querySelector('.d-body')?.scrollTop : 0;
