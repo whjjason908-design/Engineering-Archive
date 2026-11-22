@@ -2691,15 +2691,40 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
   --font-p4: "Bahnschrift", "DIN Alternate", "Arial Black", "Microsoft JhengHei UI", "Noto Sans CJK TC", var(--font-body);
 }
 
-/* TV picture opening from the middle, driven by js/12-motion.js p4Aperture() (1.9.4): two bright scanlines
-   ride the opening edges, each with a red/green colour fringe; faint scanlines over the new picture. */
+/* TV picture opening from the middle, driven by js/12-motion.js p4Aperture(): two GPU-composited curtain
+   halves hold the stationary previous view and pull apart from the centre line while twin full-width
+   scanlines with red/green colour fringes ride the opening edges. Uses pure transforms (no clip-path on
+   #main/#grid), so WebKitGTK, WKWebView and Chromium stay 100% pixel-synced with zero lag or leftovers. */
 .m-p4-portal {
   position: fixed;
   z-index: 48;
   pointer-events: none;
   overflow: hidden;
 }
-.m-p4-portal.m-p4-portal-in { position: absolute; }
+.m-p4-half {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  overflow: hidden;
+  pointer-events: none;
+  will-change: transform;
+}
+.m-p4-half-inner {
+  position: absolute;
+  left: 0;
+  pointer-events: none;
+  will-change: transform;
+}
+.m-p4-ghost-wrap {
+  position: absolute;
+  inset: 0;
+  display: block;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  pointer-events: none;
+}
 .m-p4-scan-veil {
   position: absolute;
   inset: 0;
@@ -2715,12 +2740,13 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
   transform: translateY(-50%);
   background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--p4-yellow) 60%, #fff) 12%, #fff 50%, color-mix(in srgb, var(--p4-yellow) 60%, #fff) 88%, transparent);
   box-shadow: 0 0 8px 1px color-mix(in srgb, var(--p4-yellow) 70%, transparent);
+  will-change: transform, opacity;
 }
 .m-p4-edge::before, .m-p4-edge::after {
   content: "";
   position: absolute;
-  left: 6%;
-  right: 6%;
+  left: 4%;
+  right: 4%;
   height: 2px;
   opacity: 0.85;
 }
@@ -2728,28 +2754,6 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
 .m-p4-edge-top::after { top: 3px; background: var(--p4-fringe-b); transform: translateX(4px); opacity: 0.5; }
 .m-p4-edge-bot::before { top: 3px; background: var(--p4-fringe-b); transform: translateX(4px); }
 .m-p4-edge-bot::after { top: -3px; background: var(--p4-fringe-a); transform: translateX(-4px); opacity: 0.5; }
-@property --p4-t { syntax: '<length>'; inherits: false; initial-value: 0px; }
-@property --p4-b { syntax: '<length>'; inherits: false; initial-value: 0px; }
-.m-p4-holed {
-  -webkit-mask-image: linear-gradient(to bottom, #000 var(--p4-t), transparent var(--p4-t), transparent var(--p4-b), #000 var(--p4-b));
-  mask-image: linear-gradient(to bottom, #000 var(--p4-t), transparent var(--p4-t), transparent var(--p4-b), #000 var(--p4-b));
-}
-.main.m-p4-revealing {
-  position: relative;
-  z-index: 42;
-}
-.detail.m-p4-revealing {
-  z-index: 43;
-}
-.grid.m-p4-revealing,
-.rows.m-p4-revealing,
-.batch.m-p4-revealing {
-  position: relative;
-  z-index: 42;
-}
-.m-p4-under {
-  z-index: 38 !important;
-}
 
 @keyframes p4-toast-in {
   0% { opacity: 0; transform: translateX(-48px) scaleY(0.82); }

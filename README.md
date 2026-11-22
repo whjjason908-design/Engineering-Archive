@@ -11,6 +11,16 @@ Engineering Archive（EA）是本機優先的工程資料整理工具，可將�
 
 也可在專案根目錄執行 `python app/launch.py --no-window`，再用瀏覽器開啟終端機顯示的本機網址。
 
+## 輕量原生視窗啟動器（Linux / macOS / Windows，選用）
+
+如果想以系統內建 WebView 獨立視窗開啟（非 Electron，直接呼叫本機已安裝的 Python）：
+
+- **Linux / macOS：** 執行 `./native-window/build.sh`（編譯約 850 KB 執行檔至根目錄、自動 `cargo clean` 清掉 `target/`，並註冊到系統搜尋列）。若已編譯過，可用 `./native-window/build.sh --register` 直接註冊。
+- **Windows：** 執行 `native-window\build.cmd`（編譯並建立開始功能表捷徑）。
+- **刪除整個資料夾時：** Linux（透過符號連結與 `TryExec=`）和 macOS（透過符號連結）會自動從系統搜尋列隱藏；Windows 建議先執行 `native-window\build.cmd --uninstall` 再刪除資料夾（或手動移除開始功能表捷徑）。
+
+詳見 [native-window/README.md](native-window/README.md)。
+
 EA 預設將使用者資料保存在 `Data/`，也可選用其他本機位置。請把實際量測資料、
 資料庫、備份和原始附件放在自己的資料目錄。版本庫內的 `app/samples/` 提供虛構的示範資料。
 

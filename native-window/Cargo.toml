@@ -1,0 +1,20 @@
+[package]
+name = "engineering-archive-window"
+version = "0.1.0"
+edition = "2021"
+description = "Lightweight native OS WebView window launcher for Engineering Archive (uses installed Python)"
+
+[[bin]]
+name = "engineering-archive"
+path = "src/main.rs"
+
+[dependencies]
+png = "0.17"
+tao = "0.32"
+wry = "0.50"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
