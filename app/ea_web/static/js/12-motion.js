@@ -14,11 +14,13 @@ const isPhantom = () => S.style === 'phantom';
 const isReload = () => S.style === 'reload';
 const isRevival = () => S.style === 'revival';
 const isViridian = () => S.style === 'viridian';
-const motionOn = () => (S.style === 'slash' || S.style === 'phantom' || S.style === 'reload' || S.style === 'revival' || S.style === 'viridian') && motionScale() > 0.01;
+const isNeko = () => S.style === 'neko';
+const motionOn = () => (S.style === 'slash' || S.style === 'phantom' || S.style === 'reload' || S.style === 'revival' || S.style === 'viridian' || S.style === 'neko') && motionScale() > 0.01;
 const mms = (base) => base * motionScale();
 const EASE_OUT = 'cubic-bezier(.15, .7, .3, 1)';     // arrives fast, settles
 const EASE_SNAP = 'cubic-bezier(.12, .95, .24, 1.08)'; // P5R snappy comic overshoot
 const EASE_FLUID = 'cubic-bezier(.22, .61, .36, 1)';   // P3R calm submerged buoyancy
+const EASE_BOUNCE = 'cubic-bezier(.22, 1.32, .36, 1)'; // Gemini Cyber Neko zero-G springy bounce
 const EASE_IN = 'cubic-bezier(.7, 0, .85, .3)';      // leaves slowly, speeds away
 const GLIDE = 'cubic-bezier(.2, .8, .2, 1)';
 const onScreen = (node, box) => { const r = node.getBoundingClientRect(), b = box.getBoundingClientRect(); return r.width > 0 && r.bottom > b.top && r.top < b.bottom; };
@@ -510,6 +512,211 @@ function p6EclipsePortal(target, clipRect, dur, onDone, under) {
   return { reveal, portal, cleanup };
 }
 
+// Gemini Cyber Neko: pixel-synced expanding 8-vertex 4-point Gemini sparkle-star portal reveal.
+// The incoming view(s) bloom out through a 4-point ACG sparkle-star (`clip-path: polygon(...)`)
+// bordered by Sakura Pink + Orbital Sky-Cyan non-scaling SVG strokes, twin counter-rotating
+// zero-G orbital rings, and 8 floating micro-sparkles. Any under-layer gets a matching evenodd hole.
+let nekoActive = null;
+function nekoStop() { if (nekoActive) nekoActive(); }
+function nekoStarPortal(target, clipRect, dur, onDone, under) {
+  nekoStop();
+  document.querySelectorAll('.m-neko-portal').forEach((x) => x.remove());
+  const targets = (Array.isArray(target) ? target : [target]).filter(Boolean);
+  if (!targets.length) { if (onDone) onDone(); return null; }
+  const r = clipRect || targets[0].getBoundingClientRect();
+  if (!r.width || !r.height) { if (onDone) onDone(); return null; }
+
+  const W = Math.ceil(r.width), H = Math.ceil(r.height);
+  const cx = Math.round(W / 2), cy = Math.round(H / 2);
+  const dMax = Math.max(cx, cy) + 36;
+  const roMax = Math.ceil(dMax * 2.35);
+
+  const starVerts = (x, y, ro, d) => [
+    [x, y - ro],
+    [x + d, y - d],
+    [x + ro, y],
+    [x + d, y + d],
+    [x, y + ro],
+    [x - d, y + d],
+    [x - ro, y],
+    [x - d, y - d],
+  ];
+  const polyStr = (verts) => `polygon(${verts.map(([x, y]) => `${x}px ${y}px`).join(', ')})`;
+  const svgPts = (verts) => verts.map(([x, y]) => `${x},${y}`).join(' ');
+
+  const NS = 'http://www.w3.org/2000/svg';
+  const elNS = (tag, attrs) => {
+    const n = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v));
+    return n;
+  };
+
+  const fullPts = svgPts(starVerts(cx, cy, roMax, dMax));
+  const starG = elNS('g', {});
+  starG.style.transformOrigin = `${cx}px ${cy}px`;
+  starG.style.transform = 'scale(0)';
+  starG.append(
+    elNS('polygon', { points: fullPts, class: 'm-neko-star-glow' }),
+    elNS('polygon', { points: fullPts, class: 'm-neko-star-outer' }),
+    elNS('polygon', { points: fullPts, class: 'm-neko-star-inner' }),
+  );
+
+  // Twin zero-G counter-rotating orbital rings
+  const orbRx = Math.round(Math.min(W, H) * 0.44);
+  const orbRy = Math.round(orbRx * 0.42);
+  const orbitA = elNS('ellipse', { cx, cy, rx: orbRx, ry: orbRy, class: 'm-neko-orbit-a' });
+  orbitA.style.transformOrigin = `${cx}px ${cy}px`;
+  orbitA.style.transform = 'scale(0.18) rotate(-26deg)';
+  const orbitB = elNS('ellipse', { cx, cy, rx: Math.round(orbRx * 0.84), ry: Math.round(orbRy * 0.88), class: 'm-neko-orbit-b' });
+  orbitB.style.transformOrigin = `${cx}px ${cy}px`;
+  orbitB.style.transform = 'scale(0.14) rotate(34deg)';
+
+  // 8 floating 4-point Gemini micro-sparkles bursting outward
+  const sparkSpecs = [
+    [-0.30, -0.26, 13, 'pink'],
+    [0.32, -0.22, 11, 'cyan'],
+    [-0.36, 0.24, 10, 'cyan'],
+    [0.29, 0.28, 14, 'pink'],
+    [0.02, -0.36, 9, 'lilac'],
+    [-0.06, 0.35, 10, 'lilac'],
+    [-0.18, -0.14, 7, 'cyan'],
+    [0.19, 0.13, 8, 'pink'],
+  ];
+  const sparks = sparkSpecs.map(([fx, fy, sz, tone]) => {
+    const sx = cx + Math.round(W * fx), sy = cy + Math.round(H * fy);
+    const sp = elNS('polygon', {
+      points: svgPts(starVerts(sx, sy, sz, Math.round(sz * 0.28))),
+      class: `m-neko-spark m-neko-spark-${tone}`,
+    });
+    sp.style.transformOrigin = `${sx}px ${sy}px`;
+    sp.style.opacity = '0';
+    return { node: sp, dx: Math.round(fx * 96), dy: Math.round(fy * 96) };
+  });
+
+  const svg = elNS('svg', { class: 'm-neko-svg', viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none' });
+  svg.append(orbitA, orbitB, starG, ...sparks.map((s) => s.node));
+  const portal = h('div', { class: 'm-neko-portal', 'aria-hidden': 'true' });
+  Object.assign(portal.style, { left: r.left + 'px', top: r.top + 'px', width: W + 'px', height: H + 'px' });
+  portal.append(svg);
+  document.body.append(portal);
+
+  targets.forEach((t) => t.classList.add('m-neko-revealing'));
+  void targets[0].offsetWidth;
+  const ease = 'cubic-bezier(.32, .08, .22, 1)';
+
+  let holeAnim = null;
+  if (under) {
+    const ur = under.getBoundingClientRect();
+    const ux = Math.round(r.left - ur.left + cx), uy = Math.round(r.top - ur.top + cy);
+    const big = 100000;
+    const holed = (ro, d) => {
+      const sv = starVerts(ux, uy, ro, d);
+      sv.push(sv[0]);
+      return `polygon(evenodd, ${-big}px ${-big}px, ${big}px ${-big}px, ${big}px ${big}px, ${-big}px ${big}px, ${-big}px ${-big}px, `
+        + sv.map(([x, y]) => `${x}px ${y}px`).join(', ') + ')';
+    };
+    holeAnim = under.animate([
+      { clipPath: holed(0, 0) },
+      { clipPath: holed(roMax, dMax) },
+    ], { duration: dur, easing: ease, fill: 'forwards' });
+  }
+
+  const reveals = targets.map((t) => {
+    const tr = t.getBoundingClientRect();
+    const tcx = Math.round(r.left - tr.left + cx), tcy = Math.round(r.top - tr.top + cy);
+    return t.animate([
+      { clipPath: polyStr(starVerts(tcx, tcy, 0, 0)) },
+      { clipPath: polyStr(starVerts(tcx, tcy, roMax, dMax)) },
+    ], { duration: dur, easing: ease, fill: 'forwards' });
+  });
+  const reveal = reveals[0];
+  const starScale = starG.animate([
+    { transform: 'scale(0)' },
+    { transform: 'scale(1)' },
+  ], { duration: dur, easing: ease, fill: 'both' });
+  const starFade = starG.animate([
+    { opacity: 0.98 },
+    { opacity: 0.94, offset: 0.78 },
+    { opacity: 0 },
+  ], { duration: dur, easing: 'linear', fill: 'both' });
+  const orbitAAnim = orbitA.animate([
+    { transform: 'scale(0.18) rotate(-26deg)', opacity: 0.92 },
+    { transform: 'scale(0.86) rotate(12deg)', opacity: 0.78, offset: 0.54 },
+    { transform: 'scale(1.32) rotate(44deg)', opacity: 0 },
+  ], { duration: Math.round(dur * 0.96), easing: ease, fill: 'both' });
+  const orbitBAnim = orbitB.animate([
+    { transform: 'scale(0.14) rotate(34deg)', opacity: 0.90 },
+    { transform: 'scale(0.82) rotate(-8deg)', opacity: 0.72, offset: 0.54 },
+    { transform: 'scale(1.26) rotate(-42deg)', opacity: 0 },
+  ], { duration: Math.round(dur * 0.96), easing: ease, fill: 'both' });
+  const sparkAnims = sparks.map(({ node, dx, dy }, idx) => node.animate([
+    { transform: 'scale(0) rotate(-30deg)', opacity: 0 },
+    { transform: `translate(${Math.round(dx * 0.45)}px, ${Math.round(dy * 0.45)}px) scale(1.18) rotate(24deg)`, opacity: 0.95, offset: 0.42 },
+    { transform: `translate(${dx}px, ${dy}px) scale(0.4) rotate(75deg)`, opacity: 0 },
+  ], { duration: Math.round(dur * 0.88), delay: Math.round(dur * (0.04 + (idx % 3) * 0.04)), easing: ease, fill: 'both' }));
+
+  let finished = false;
+  const cleanup = () => {
+    if (finished) return;
+    finished = true;
+    if (nekoActive === cleanup) nekoActive = null;
+    reveal.onfinish = reveal.oncancel = null;
+    targets.forEach((t) => t.classList.remove('m-neko-revealing'));
+    reveals.forEach((a) => a.cancel());
+    if (holeAnim) holeAnim.cancel();
+    starScale.cancel();
+    starFade.cancel();
+    orbitAAnim.cancel();
+    orbitBAnim.cancel();
+    sparkAnims.forEach((a) => a.cancel());
+    portal.remove();
+    if (onDone) onDone();
+  };
+  nekoActive = cleanup;
+  reveal.onfinish = cleanup;
+  reveal.oncancel = cleanup;
+  return { reveal, portal, cleanup };
+}
+
+// Gemini Cyber Neko: playful burst of 5 twinkling 4-point sparkles when a side-rail pill is selected
+function nekoRailSparks(el) {
+  const r = el.getBoundingClientRect();
+  const rail = $('rail');
+  const rr = rail ? rail.getBoundingClientRect() : null;
+  if (!r.width || !rr || !rr.width) return;
+  const host = h('div', { class: 'm-neko-rail-host', 'aria-hidden': 'true' });
+  Object.assign(host.style, { left: rr.left + 'px', top: rr.top + 'px', width: rr.width + 'px', height: rr.height + 'px' });
+  document.body.append(host);
+  const ox = (r.left - rr.left) + r.width * 0.5;
+  const oy = (r.top - rr.top) + r.height * 0.5;
+  const specs = [
+    [-0.36, -0.35, 9, -14, -18, 'cyan'],
+    [0.34, -0.32, 10, 16, -16, 'pink'],
+    [-0.22, 0.34, 7, -12, 14, 'lilac'],
+    [0.26, 0.30, 8, 14, 15, 'cyan'],
+    [0.04, -0.42, 8, 2, -20, 'pink'],
+  ];
+  const dur = mms(320);
+  const anims = specs.map(([fx, fy, sz, dx, dy, tone], i) => {
+    const sp = h('div', { class: `m-neko-rail-spark m-neko-rail-spark-${tone}` });
+    Object.assign(sp.style, {
+      left: Math.round(ox + r.width * fx) + 'px',
+      top: Math.round(oy + r.height * fy) + 'px',
+      width: sz + 'px',
+      height: sz + 'px',
+    });
+    host.append(sp);
+    const a = sp.animate([
+      { transform: 'translate(-50%, -50%) scale(0) rotate(-25deg)', opacity: 0 },
+      { transform: `translate(calc(-50% + ${Math.round(dx * 0.55)}px), calc(-50% + ${Math.round(dy * 0.55)}px)) scale(1.15) rotate(20deg)`, opacity: 0.95, offset: 0.42 },
+      { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(0.35) rotate(70deg)`, opacity: 0 },
+    ], { duration: dur, delay: Math.round(i * mms(18)), easing: EASE_FLUID, fill: 'both' });
+    a.onfinish = () => sp.remove();
+    return a;
+  });
+  Promise.all(anims.map((a) => a.finished.catch(() => {}))).then(() => host.remove());
+}
+
 // A frozen copy of a node at its place on screen, for an exit animation. With a host, the copy is placed inside
 // it (absolutely, the host being positioned) so the page's styles still reach it: a card copied out of the
 // list keeps its columns, a compact card its layout and pictures, a title its ink block.
@@ -597,13 +804,20 @@ function playCards(shot, user) {
       ], { duration: mms(260), easing: EASE_FLUID, fill: 'forwards' }).onfinish = () => g.remove();
       return;
     }
+    if (isNeko()) {
+      g.animate([
+        { opacity: 1, transform: 'none' },
+        { opacity: 0, transform: 'translateY(-18px) scale(0.93)' },
+      ], { duration: mms(180), easing: EASE_IN, fill: 'forwards' }).onfinish = () => g.remove();
+      return;
+    }
     const leaveTransform = isPhantom() ? 'translateX(44px) skewX(-12deg) rotate(1deg)' : 'translateX(36px) skewX(-8deg)';
     g.animate([{ opacity: 1, transform: 'none' }, { opacity: 1, offset: 0.4 }, { opacity: 0, transform: leaveTransform }],
       { duration: mms(130), easing: EASE_IN, fill: 'forwards' }).onfinish = () => g.remove();
   });
-  const enterTransform = isReload() ? 'translateY(22px) scale(0.985)' : isPhantom() ? 'translateX(-44px) skewX(-12deg) rotate(-1deg)' : 'translateX(-36px) skewX(-8deg)';
-  const enterEase = isReload() ? EASE_FLUID : isPhantom() ? EASE_SNAP : EASE_OUT;
-  const enterDur = isReload() ? 240 : 200;
+  const enterTransform = isReload() ? 'translateY(22px) scale(0.985)' : isNeko() ? 'translateY(18px) scale(0.95)' : isPhantom() ? 'translateX(-44px) skewX(-12deg) rotate(-1deg)' : 'translateX(-36px) skewX(-8deg)';
+  const enterEase = isReload() ? EASE_FLUID : isNeko() ? EASE_BOUNCE : isPhantom() ? EASE_SNAP : EASE_OUT;
+  const enterDur = isReload() ? 240 : isNeko() ? 220 : 200;
   const visible = nodes.filter((n) => onScreen(n, box));
   if (shot.cls !== grid.className) {
     // another view (large cards, compact, list): the old layout fades where it is, the new one slides/surfaces in
@@ -623,7 +837,7 @@ function playCards(shot, user) {
     return;
   }
   if (user) {
-    const portalStyle = isReload() || isViridian() || isRevival() || isPhantom();
+    const portalStyle = isReload() || isViridian() || isRevival() || isPhantom() || isNeko();
     // When switching workspaces (e.g. Work wall ↔ Inbox), include the Select All bar (#batch) directly
     // inside the portal clip & targets so the transition sweeps through it instead of popping in above it.
     const br = box.getBoundingClientRect();
@@ -688,6 +902,19 @@ function playCards(shot, user) {
       }
       clearPortalAnims();
       p6EclipsePortal(portalTargets, portalRect, mms(380), under.remove, under.layer);
+      return;
+    }
+    if (isNeko()) {
+      if ($('main') && $('main').classList.contains('m-neko-revealing')) return;
+      const under = buildUnder('m-neko-under');
+      if (under.layer) {
+        under.layer.animate([
+          { opacity: 1, transform: 'none' },
+          { opacity: 0.28, transform: 'scale(0.97)' },
+        ], { duration: mms(480), easing: EASE_OUT, fill: 'forwards' });
+      }
+      clearPortalAnims();
+      nekoStarPortal(portalTargets, portalRect, mms(500), under.remove, under.layer);
       return;
     }
     if (isRevival()) {
@@ -807,6 +1034,12 @@ function playTitle(oldTitle) {
       { duration: mms(220), delay: mms(100), easing: EASE_FLUID, fill: 'backwards' });
     return;
   }
+  if (isNeko()) {
+    g.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-14px) scale(0.92)' }], { duration: mms(140), easing: EASE_IN, fill: 'forwards' }).onfinish = () => g.remove();
+    h1.animate([{ opacity: 0, transform: 'translateY(12px) scale(0.92)' }, { opacity: 1, transform: 'none' }],
+      { duration: mms(220), delay: mms(80), easing: EASE_BOUNCE, fill: 'backwards' });
+    return;
+  }
   if (isRevival()) {
     g.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scaleY(0.2)' }], { duration: mms(120), easing: EASE_IN, fill: 'forwards' }).onfinish = () => g.remove();
     h1.animate([{ opacity: 0, transform: 'scaleY(0.25) translateY(-6px)' }, { opacity: 1, offset: 0.65 }, { opacity: 1, transform: 'none' }],
@@ -858,18 +1091,22 @@ function detailIn(render) {
   render();
   if (el.hidden) return;
   if (getComputedStyle(el).position === 'fixed') {   // narrow window: the panel always lies over the cards
-    el.animate(isReload() ? [{ transform: 'translateX(48px)', opacity: 0 }, { transform: 'none', opacity: 1 }] : [{ transform: 'translateX(100%)' }, { transform: 'none' }],
-      { duration: mms(260), easing: isReload() ? EASE_FLUID : EASE_OUT });
+    el.animate(isReload() ? [{ transform: 'translateX(48px)', opacity: 0 }, { transform: 'none', opacity: 1 }]
+      : isNeko() ? [{ transform: 'translateX(56px) scale(0.98)', opacity: 0 }, { transform: 'none', opacity: 1 }]
+      : [{ transform: 'translateX(100%)' }, { transform: 'none' }],
+      { duration: mms(isNeko() ? 240 : 260), easing: isReload() ? EASE_FLUID : isNeko() ? EASE_BOUNCE : EASE_OUT });
     return;
   }
   // Keep #main at full width so its themed backdrop stays intact behind the incoming panel, while
   // immediately narrowing .wall's content (search bar, toolbar, cards) in lockstep with the panel.
-  const dur = isReload() ? 230 : 200;
-  const ease = isReload() ? EASE_FLUID : EASE_OUT;
+  const dur = isReload() ? 230 : isNeko() ? 220 : 200;
+  const ease = isReload() ? EASE_FLUID : isNeko() ? EASE_BOUNCE : EASE_OUT;
   el.classList.add('detail-arriving');
   app.classList.remove('has-detail');
-  if (wall) glideCards(() => wall.classList.add('wall-narrowing'), dur, ease);
-  el.animate(isReload() ? [{ transform: 'translateX(56px)', opacity: 0 }, { transform: 'none', opacity: 1 }] : [{ transform: 'translateX(100%)' }, { transform: 'none' }],
+  if (wall) glideCards(() => wall.classList.add('wall-narrowing'), dur, isNeko() ? GLIDE : ease);
+  el.animate(isReload() ? [{ transform: 'translateX(56px)', opacity: 0 }, { transform: 'none', opacity: 1 }]
+    : isNeko() ? [{ transform: 'translateX(64px) scale(0.985)', opacity: 0 }, { transform: 'none', opacity: 1 }]
+    : [{ transform: 'translateX(100%)' }, { transform: 'none' }],
     { duration: mms(dur), easing: ease }).onfinish = () => {
     if (run !== detailRun || el.hidden) { if (wall) wall.classList.remove('wall-narrowing'); return; }
     if (wall) wall.classList.remove('wall-narrowing');
@@ -898,8 +1135,10 @@ function detailOut(render) {
       $('app').classList.remove('has-detail');
     }, dur, ease);
   }
-  el.animate(isReload() ? [{ transform: 'none', opacity: 1 }, { transform: 'translateX(42px) translateY(18px)', opacity: 0 }] : [{ transform: 'none' }, { transform: 'translateX(100%)' }],
-    { duration: mms(isReload() ? 200 : 150), easing: isReload() ? EASE_FLUID : EASE_IN, fill: 'forwards' }).onfinish = (e) => {
+  el.animate(isReload() ? [{ transform: 'none', opacity: 1 }, { transform: 'translateX(42px) translateY(18px)', opacity: 0 }]
+    : isNeko() ? [{ transform: 'none', opacity: 1 }, { transform: 'translateX(54px) translateY(-10px) scale(0.97)', opacity: 0 }]
+    : [{ transform: 'none' }, { transform: 'translateX(100%)' }],
+    { duration: mms(isReload() ? 200 : isNeko() ? 180 : 150), easing: (isReload() || isNeko()) ? EASE_FLUID : EASE_IN, fill: 'forwards' }).onfinish = (e) => {
     if (run !== detailRun) return;
     el.classList.remove('detail-arriving');
     if (wall) wall.classList.remove('wall-narrowing');
@@ -921,6 +1160,7 @@ function railSelect() {
   if (prev === undefined || !motionOn()) return;
   const fresh = els.filter((e) => !prev.has(e.textContent));
   if (fresh.length && isReload()) document.querySelectorAll('.m-p3-bubble-host-rail').forEach((x) => x.remove());
+  if (fresh.length && isNeko()) document.querySelectorAll('.m-neko-rail-host').forEach((x) => x.remove());
   fresh.forEach(railArrive);
 }
 function railArrive(el) {
@@ -964,6 +1204,13 @@ function railArrive(el) {
       budget: 1.05,
     });
     Promise.all(anims.map((a) => a.finished.catch(() => {}))).then(() => host.remove());
+  } else if (isNeko()) {
+    el.animate([
+      { opacity: 0.35, transform: 'translateX(-10px) scale(0.90)' },
+      { opacity: 1, transform: 'translateX(3px) scale(1.03)', offset: 0.62 },
+      { opacity: 1, transform: 'none' },
+    ], { duration: mms(240), easing: EASE_BOUNCE });
+    nekoRailSparks(el);
   }
 }
 
@@ -1031,11 +1278,11 @@ function pageRevealArea() {
 let pageRun = 0;
 let pageSliding = false;
 async function pageSlide(from, to, draw) {
-  p3Stop(); p4Stop(); p5Stop(); p6Stop();
-  document.querySelectorAll('.m-shot, .m-under-clip, .m-p3-portal, .m-p4-portal, .m-p5-portal, .m-p6-portal').forEach((x) => x.remove());
+  p3Stop(); p4Stop(); p5Stop(); p6Stop(); nekoStop();
+  document.querySelectorAll('.m-shot, .m-under-clip, .m-p3-portal, .m-p4-portal, .m-p5-portal, .m-p6-portal, .m-neko-portal').forEach((x) => x.remove());
   [$('main'), $('detail'), $('batch')].forEach((n) => {
     if (!n) return;
-    n.classList.remove('m-p3-revealing', 'm-p4-revealing', 'm-p5-revealing', 'm-p6-revealing');
+    n.classList.remove('m-p3-revealing', 'm-p4-revealing', 'm-p5-revealing', 'm-p6-revealing', 'm-neko-revealing');
     n.getAnimations().forEach((a) => a.cancel());
   });
   if (!motionOn() || from === to || !S.overview || !S.overview.archive) { await draw(); return; }
@@ -1061,6 +1308,25 @@ async function pageSlide(from, to, draw) {
   freeze(from === 'wall' ? $('wall') : $('page')); freeze($('detail'));
   if (shot.children.length < 2) { await draw(); return; }
   document.body.append(shot);
+  if (isNeko()) {
+    // Gemini Cyber Neko: departing page softly floats back while the incoming view (full width including
+    // #detail when open) bursts open through an expanding 4-point Sakura/Sky-Cyan sparkle-star portal
+    // + twin counter-rotating orbital rings.
+    shot.classList.add('m-shot-under');
+    shot.querySelectorAll('[data-m-scroll]').forEach((x) => { x.scrollTop = Number(x.dataset.mScroll); });
+    await runDraw();
+    if (run !== pageRun) { shot.remove(); return; }
+    const { targets, rect } = pageRevealArea();
+    const dur = mms(520);
+    animateCopies(shot, [
+      { opacity: 1, transform: 'none' },
+      { opacity: 0.36, transform: 'scale(0.982)' },
+    ], { duration: dur, easing: EASE_OUT, fill: 'forwards' });
+    nekoStarPortal(targets, rect, dur, () => {
+      if (run === pageRun) shot.remove();
+    });
+    return;
+  }
   if (isViridian()) {
     // Persona 6 Viridian: departing view desaturates into monochrome shadow while the new view blooms
     // through an expanding neon-viridian diamond seal + rotating occult ring + crimson fate thread.
@@ -1257,8 +1523,8 @@ function barIn(bar) {
   if (!motionOn() || pageSliding) return;
   if (swapping()) {
     // Workspace switch: in portal styles, hand #batch directly to the portal transition in playCards so
-    // the ripple/blade/aperture/seal sweeps through it instead of popping in above it.
-    if (isReload() || isPhantom() || isRevival() || isViridian()) {
+    // the ripple/blade/aperture/seal/star sweeps through it instead of popping in above it.
+    if (isReload() || isPhantom() || isRevival() || isViridian() || isNeko()) {
       bar.dataset.mPortal = '1';
       return;
     }
@@ -1294,7 +1560,7 @@ function barStay(bar) {
 function dropToast(node) {
   if (!node.isConnected) return;
   if (!motionOn()) { node.remove(); return; }
-  const out = isReload() ? 'translateY(14px) scale(0.97)' : 'translateX(-60px) skewX(-8deg)';
+  const out = isReload() ? 'translateY(14px) scale(0.97)' : isNeko() ? 'translateY(-14px) scale(0.94)' : 'translateX(-60px) skewX(-8deg)';
   node.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: out }],
-    { duration: mms(300), easing: isReload() ? EASE_FLUID : EASE_IN, fill: 'forwards' }).onfinish = () => node.remove();
+    { duration: mms(300), easing: (isReload() || isNeko()) ? EASE_FLUID : EASE_IN, fill: 'forwards' }).onfinish = () => node.remove();
 }

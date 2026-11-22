@@ -797,12 +797,12 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
 }
 /* Edge and Chrome use these square bars only when the standard scrollbar-color/width are left at auto
    (the base rule at the top of this file sets them for every other look) */
-@supports selector(::-webkit-scrollbar) { :root[data-style="slash"] *, :root[data-style="phantom"] *, :root[data-style="reload"] *, :root[data-style="revival"] *, :root[data-style="viridian"] * { scrollbar-width: auto; scrollbar-color: auto; } }
-@supports not selector(::-webkit-scrollbar) { :root[data-style="slash"] *, :root[data-style="phantom"] *, :root[data-style="reload"] *, :root[data-style="revival"] *, :root[data-style="viridian"] * { scrollbar-width: thin; scrollbar-color: var(--ink) transparent; } }
+@supports selector(::-webkit-scrollbar) { :root[data-style="slash"] *, :root[data-style="phantom"] *, :root[data-style="reload"] *, :root[data-style="revival"] *, :root[data-style="viridian"] *, :root[data-style="neko"] * { scrollbar-width: auto; scrollbar-color: auto; } }
+@supports not selector(::-webkit-scrollbar) { :root[data-style="slash"] *, :root[data-style="phantom"] *, :root[data-style="reload"] *, :root[data-style="revival"] *, :root[data-style="viridian"] *, :root[data-style="neko"] * { scrollbar-width: thin; scrollbar-color: var(--ink) transparent; } }
 /* motion length: 1 normally, close to 0 when Windows asks for less motion (CSS and js/12-motion.js both read it) */
 :root { --motion: 2.25; }
 @media (prefers-reduced-motion: reduce) { :root { --motion: 0.001; } }
-:root:not([data-style="slash"]):not([data-style="phantom"]):not([data-style="reload"]):not([data-style="revival"]):not([data-style="viridian"]) { --motion: 0.001; }
+:root:not([data-style="slash"]):not([data-style="phantom"]):not([data-style="reload"]):not([data-style="revival"]):not([data-style="viridian"]):not([data-style="neko"]) { --motion: 0.001; }
 /* motion helpers (js/12-motion.js) */
 .app { overflow: hidden; }
 /* the frozen page sits in a fixed box at the window's corner, so sliding the box moves the copy with it */
@@ -4778,3 +4778,1142 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
 /* 1.9.6: the scroll areas always keep room for their scroll bar, so going from a long list (scroll bar) to a
    short one (none) no longer makes the cards a little wider and shift sideways */
 .wall-scroll, .page, .rail-scroll, .d-body { scrollbar-gutter: stable; }
+
+/* =====================================================================================
+   星浮貓娘 / Gemini Cyber Neko style (<html data-style="neko">):
+   Bilibili "Hakimi / Honor-Student Cyber-Catgirl" ACG interface ("Cold Brain, Warm Voice") —
+   strawberry milk & pastel cyber-sky (light) / starlit midnight plum & sakura neon (dark),
+   pointed nekomimi cat-ears with playful hover perk on brand emblem & headline plaques,
+   Gemini 4-point sparkles (✦), bubbly pill controls, glossy plush gacha-style cards with
+   zero-G bouncy hover & sky-cyan pop shadow, pastel prism ribbons, playful kaomoji EMPTY
+   state, rail sparkle bursts, and an expanding 4-point Gemini star + orbital ring portal
+   (js/12-motion.js nekoStarPortal).
+   ===================================================================================== */
+:root {
+  --font-neko-display: "Segoe UI Rounded", "SF Pro Rounded", "Hiragino Maru Gothic ProN", "Microsoft JhengHei UI", "Noto Sans CJK TC", sans-serif;
+  --font-neko-mono: var(--font-mono);
+}
+
+/* Pixel-synced Gemini Cyber Neko 4-Point Sparkle-Star + Twin Orbital Ring portal (js/12-motion.js) */
+.m-neko-portal {
+  position: fixed;
+  z-index: 48;
+  pointer-events: none;
+  overflow: hidden;
+}
+.m-neko-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.m-neko-star-glow {
+  fill: none;
+  stroke: var(--neko-portal-glow, color-mix(in srgb, var(--neko-pink) 42%, transparent));
+  stroke-width: 14px;
+  vector-effect: non-scaling-stroke;
+}
+.m-neko-star-outer {
+  fill: none;
+  stroke: var(--neko-portal-stroke, var(--neko-pink));
+  stroke-width: 4px;
+  vector-effect: non-scaling-stroke;
+}
+.m-neko-star-inner {
+  fill: none;
+  stroke: var(--neko-portal-cyan, var(--neko-cyan));
+  stroke-width: 1.6px;
+  stroke-dasharray: 22 8 6 8;
+  vector-effect: non-scaling-stroke;
+}
+.m-neko-orbit-a {
+  fill: none;
+  stroke: var(--neko-portal-stroke, var(--neko-pink));
+  stroke-width: 2px;
+  stroke-dasharray: 20 9 5 9;
+  vector-effect: non-scaling-stroke;
+}
+.m-neko-orbit-b {
+  fill: none;
+  stroke: var(--neko-portal-cyan, var(--neko-cyan));
+  stroke-width: 1.75px;
+  stroke-dasharray: 12 7;
+  vector-effect: non-scaling-stroke;
+}
+.m-neko-spark {
+  stroke: none;
+}
+.m-neko-spark-pink { fill: var(--neko-portal-stroke, var(--neko-pink)); }
+.m-neko-spark-cyan { fill: var(--neko-portal-cyan, var(--neko-cyan)); }
+.m-neko-spark-lilac { fill: var(--neko-lilac); }
+
+/* Rail selection Gemini 4-point sparkle burst host (js/12-motion.js nekoRailSparks) */
+.m-neko-rail-host {
+  position: fixed;
+  z-index: 60;
+  pointer-events: none;
+  overflow: hidden;
+}
+.m-neko-rail-spark {
+  position: absolute;
+  pointer-events: none;
+  opacity: 0;
+  will-change: transform, opacity;
+  clip-path: polygon(50% 0%, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0% 50%, 38% 38%);
+}
+.m-neko-rail-spark-pink { background: var(--neko-pink); }
+.m-neko-rail-spark-cyan { background: var(--neko-cyan); }
+.m-neko-rail-spark-lilac { background: var(--neko-lilac); }
+
+.main.m-neko-revealing {
+  position: relative;
+  z-index: 42;
+}
+.detail.m-neko-revealing {
+  z-index: 43;
+}
+.grid.m-neko-revealing,
+.rows.m-neko-revealing,
+.batch.m-neko-revealing {
+  position: relative;
+  z-index: 42;
+}
+.m-neko-under {
+  z-index: 38 !important;
+}
+
+@keyframes neko-toast-in {
+  0% { opacity: 0; transform: translateY(18px) scale(0.92); }
+  70% { opacity: 1; transform: translateY(-3px) scale(1.02); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes neko-dialog-in {
+  0% { opacity: 0; transform: translateY(14px) scale(0.93); }
+  70% { opacity: 1; transform: translateY(-2px) scale(1.015); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes neko-ear-perk-l {
+  0%, 100% { transform: rotate(-14deg); }
+  38% { transform: rotate(-25deg) translateY(-2px); }
+  72% { transform: rotate(-10deg) translateY(0.5px); }
+}
+@keyframes neko-ear-perk-r {
+  0%, 100% { transform: rotate(14deg); }
+  38% { transform: rotate(25deg) translateY(-2px); }
+  72% { transform: rotate(10deg) translateY(0.5px); }
+}
+
+/* Light & Warm Cyber Neko tokens: Strawberry Milk & Pastel Cyber-Sky */
+:root[data-style="neko"] {
+  --neko-portal-stroke: var(--neko-pink-deep);
+  --neko-portal-glow: color-mix(in srgb, var(--neko-pink-deep) 24%, transparent);
+  --neko-portal-cyan: var(--neko-cyan-deep);
+  --neko-pop-cyan: var(--neko-cyan-deep);
+  --neko-dot: rgba(199, 31, 107, 0.085);
+  --neko-aura-a: rgba(255, 110, 180, 0.14);
+  --neko-aura-b: rgba(108, 229, 255, 0.16);
+  --neko-border: color-mix(in srgb, var(--accent) 26%, var(--line));
+  --neko-glow: color-mix(in srgb, var(--accent) 20%, transparent);
+  --neko-shadow: rgba(42, 27, 51, 0.09);
+  --neko-gloss: rgba(255, 255, 255, 0.72);
+  --neko-ear-outer: var(--accent);
+  --neko-ear-inner: #FFD6EA;
+  --neko-plum: #1C1329;
+  --neko-plum-ink: #FFF4FA;
+  --neko-on-pink: #1A0B1E;
+}
+/* Dark & Warmdark Cyber Neko tokens: Starlit Midnight Plum & Sakura Neon */
+:root[data-style="neko"][data-theme="dark"],
+:root[data-style="neko"][data-theme="warmdark"] {
+  --neko-portal-stroke: var(--neko-pink);
+  --neko-portal-glow: color-mix(in srgb, var(--neko-pink) 36%, transparent);
+  --neko-portal-cyan: var(--neko-cyan);
+  --neko-pop-cyan: var(--neko-cyan);
+  --neko-dot: rgba(255, 142, 198, 0.09);
+  --neko-aura-a: rgba(255, 110, 180, 0.16);
+  --neko-aura-b: rgba(108, 229, 255, 0.11);
+  --neko-border: color-mix(in srgb, var(--accent) 32%, var(--line));
+  --neko-glow: color-mix(in srgb, var(--accent) 26%, transparent);
+  --neko-shadow: rgba(7, 4, 14, 0.56);
+  --neko-gloss: rgba(255, 244, 250, 0.07);
+  --neko-ear-outer: var(--accent);
+  --neko-ear-inner: #FFF0F7;
+  --neko-plum: #0E0A17;
+  --neko-plum-ink: #FFF4FA;
+  --neko-on-pink: #1A0B1E;
+}
+
+/* Palette independence: in its own palette (neko) it keeps Sakura Pink + Midnight Plum;
+   with any other palette, pink follows --accent and plum follows --rail while keeping
+   the orbital cyan/lilac Gemini cyber-neko sparkle identity. */
+:root[data-style="neko"]:not([data-palette="neko"]) {
+  --neko-pink: var(--accent);
+  --neko-pink-deep: var(--accent);
+  --neko-on-pink: var(--on-accent);
+  --neko-plum: var(--rail);
+  --neko-plum-ink: var(--rail-ink);
+  --neko-ear-inner: color-mix(in srgb, var(--accent) 24%, #FFFFFF);
+  --neko-ribbon: linear-gradient(90deg, var(--accent) 0%, var(--neko-lilac) 50%, var(--neko-cyan) 100%);
+}
+
+:root[data-style="neko"] {
+  /* ---- Starlight Polka-Dot Canvas + Zero-G Pastel Aura (window-sized 100vw) ---- */
+  & .main {
+    position: relative;
+    isolation: isolate;
+    overflow: clip;
+    background-color: var(--bg);
+    background-image:
+      radial-gradient(ellipse 58% 44% at 86% 94%, var(--neko-aura-a) 0%, transparent 66%),
+      radial-gradient(ellipse 46% 36% at 18% 8%, var(--neko-aura-b) 0%, transparent 64%),
+      radial-gradient(circle, var(--neko-dot) 1.35px, transparent 1.55px);
+    background-size: 100vw 100%, 100vw 100%, 24px 24px;
+    background-position: left top, left top, left top;
+  }
+  & .main::before, & .main::after {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+    z-index: -1;
+  }
+  /* Floating zero-G orbital constellation ring anchored to window width (never shifts when detail opens
+     and clones cleanly inside backdropLayer() during page transitions) */
+  & .main::before {
+    width: 46vmin;
+    height: 20vmin;
+    left: calc(100vw - var(--rail-w, 232px) - 49vmin);
+    top: calc(100vh - 24vmin);
+    border-radius: 50%;
+    transform: rotate(-16deg);
+    border: 1.5px dashed color-mix(in srgb, var(--accent) 26%, transparent);
+    box-shadow: 0 0 0 12px transparent, inset 0 0 0 1px color-mix(in srgb, var(--neko-pop-cyan) 22%, transparent);
+  }
+  /* Giant delicate 4-point Gemini sparkle watermark */
+  & .main::after {
+    width: 92px;
+    height: 92px;
+    left: calc(100vw - var(--rail-w, 232px) - 6vmin - 92px);
+    top: calc(100vh - 8vmin - 92px);
+    background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 24%, transparent), color-mix(in srgb, var(--neko-pop-cyan) 22%, transparent));
+    clip-path: polygon(50% 0%, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0% 50%, 40% 40%);
+  }
+
+  /* ---- Side Rail: Starlit Cyber-Neko Command Deck ---- */
+  & .rail {
+    position: relative;
+    overflow-x: hidden;
+    background-color: var(--rail);
+    background-image:
+      radial-gradient(circle 140px at 36px 52px, color-mix(in srgb, var(--neko-pink) 22%, transparent) 0%, transparent 72%),
+      radial-gradient(circle 120px at 180px 88%, color-mix(in srgb, var(--neko-cyan) 12%, transparent) 0%, transparent 70%),
+      radial-gradient(circle, rgba(255, 200, 230, 0.08) 1px, transparent 1.2px);
+    background-size: auto, auto, 18px 18px;
+    border-right: 2px solid var(--neko-pink);
+    box-shadow: inset -3px 0 0 var(--neko-plum), inset -4.5px 0 0 color-mix(in srgb, var(--neko-cyan) 65%, transparent);
+  }
+  & .brand {
+    padding: 16px var(--s4) 18px 18px;
+    position: relative;
+    overflow: visible;
+  }
+  /* Pastel hologram ribbon divider beneath brand */
+  & .brand::after {
+    content: "";
+    position: absolute;
+    left: 16px;
+    right: 16px;
+    bottom: 0;
+    height: 2px;
+    border-radius: 999px;
+    background: var(--neko-ribbon);
+    opacity: 0.85;
+  }
+  /* Nekomimi Brand Mark: glossy rounded emblem with pointed cyber cat-ears! */
+  & .brand-mark {
+    position: relative;
+    overflow: visible;
+    width: 40px;
+    height: 38px;
+    border-radius: 13px 13px 15px 15px;
+    background: linear-gradient(145deg, var(--neko-pink) 0%, color-mix(in srgb, var(--neko-pink) 72%, var(--neko-lilac)) 100%);
+    color: var(--neko-on-pink);
+    border: 2px solid color-mix(in srgb, var(--neko-cyan) 75%, #FFFFFF);
+    font-family: var(--font-neko-display);
+    font-weight: 900;
+    font-size: 16px;
+    letter-spacing: 0.02em;
+    clip-path: none;
+    box-shadow: 0 3px 0 var(--neko-cyan), 0 0 16px color-mix(in srgb, var(--neko-pink) 42%, transparent);
+  }
+  /* Pointed nekomimi cat-ears (borderless clipped triangles with inner ear blush) */
+  & .brand-mark::before,
+  & .brand-mark::after {
+    content: "";
+    position: absolute;
+    top: -11px;
+    width: 14px;
+    height: 13px;
+    pointer-events: none;
+    transform-origin: 50% 100%;
+    background:
+      radial-gradient(ellipse 42% 54% at 50% 82%, #FFE5F3 0 56%, transparent 62%),
+      linear-gradient(180deg, var(--neko-cyan) 0%, var(--neko-pink) 34%, var(--neko-pink) 100%);
+    clip-path: polygon(50% 0%, 100% 100%, 0% 100%);
+  }
+  & .brand-mark::before { left: 1px; transform: rotate(-14deg); }
+  & .brand-mark::after { right: 1px; transform: rotate(14deg); }
+  /* Playful cat-ear perk wiggle on brand hover */
+  & .brand:hover .brand-mark::before { animation: neko-ear-perk-l calc(260ms * var(--motion)) cubic-bezier(.22, 1.35, .36, 1); }
+  & .brand:hover .brand-mark::after { animation: neko-ear-perk-r calc(260ms * var(--motion)) cubic-bezier(.22, 1.35, .36, 1) calc(35ms * var(--motion)); }
+
+  & .brand-name {
+    font-family: var(--font-neko-display);
+    font-weight: 800;
+    font-size: 15px;
+    letter-spacing: 0.06em;
+    color: var(--neko-plum-ink);
+    gap: 4px;
+    min-width: 0;
+  }
+  & .brand-sub {
+    display: inline-block;
+    width: fit-content;
+    font-family: var(--font-neko-mono);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    color: var(--neko-cyan);
+    border-bottom: 1.5px solid var(--neko-pink);
+    padding-bottom: 1px;
+  }
+
+  /* Rail section headers with twinkling Gemini 4-point sparkle ✦ */
+  & .rail-title {
+    display: inline-flex;
+    align-self: flex-start;
+    align-items: center;
+    gap: 6px;
+    margin: 0 0 var(--s2) 18px;
+    padding: 0 0 3px;
+    border-bottom: 1px dashed color-mix(in srgb, var(--neko-pink) 45%, transparent);
+    color: var(--rail-muted);
+    font-family: var(--font-neko-mono);
+    font-weight: 700;
+    font-size: 10.5px;
+    letter-spacing: 0.16em;
+  }
+  & .rail-title::before {
+    content: "✦";
+    color: var(--neko-pink);
+    font-size: 11px;
+    line-height: 1;
+    flex: none;
+  }
+  & .rail-fold { padding-left: 14px; gap: 4px; }
+  & .rail-fold .rail-title { margin: 0 0 var(--s2) 0; }
+  & .rail-fold:hover .rail-title { color: var(--neko-cyan); border-bottom-color: var(--neko-cyan); }
+  & .rail-fold-count { color: var(--neko-pink); font-weight: 700; }
+  & .rail-link { color: var(--rail-muted); font-family: var(--font-neko-mono); font-size: 11px; letter-spacing: 0.06em; }
+  & .rail-link:hover, & .rail-link-on { color: var(--neko-cyan); text-decoration-color: var(--neko-pink); }
+
+  /* Rail nav items: bubbly cyber-pills with twinkling star accents */
+  & .nav {
+    position: relative;
+    isolation: isolate;
+    color: var(--rail-ink);
+    transition: color calc(120ms * var(--motion)) ease;
+  }
+  & .nav::before {
+    content: "";
+    position: absolute;
+    inset: 2px 11px 2px 10px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--neko-pink) 12%, transparent);
+    border: 1px solid transparent;
+    opacity: 0;
+    transition: opacity calc(140ms * var(--motion)) ease, border-color calc(140ms * var(--motion)) ease, background-color calc(140ms * var(--motion)) ease, transform calc(140ms * var(--motion)) cubic-bezier(.22, 1.35, .36, 1);
+    z-index: -1;
+  }
+  & .nav:hover:not(.nav-active) {
+    background: transparent;
+    color: var(--neko-plum-ink);
+  }
+  & .nav:hover:not(.nav-active)::before {
+    opacity: 1;
+    border-color: color-mix(in srgb, var(--neko-pink) 46%, transparent);
+  }
+  & .nav:hover:not(.nav-active) .nav-label { transform: translateX(3px); }
+  & .nav:hover:not(.nav-active) .nav-count { color: var(--neko-cyan); }
+
+  & .nav-active {
+    background: transparent;
+    color: var(--neko-plum-ink);
+    font-weight: 700;
+  }
+  & .nav-active::before {
+    opacity: 1;
+    background: linear-gradient(90deg, color-mix(in srgb, var(--neko-pink) 28%, transparent) 0%, color-mix(in srgb, var(--neko-lilac) 16%, transparent) 68%, color-mix(in srgb, var(--neko-cyan) 14%, transparent) 100%);
+    border-color: color-mix(in srgb, var(--neko-pink) 78%, transparent);
+    box-shadow: inset 3px 0 0 var(--neko-cyan), 0 0 16px color-mix(in srgb, var(--neko-pink) 22%, transparent);
+  }
+  & .nav-active .nav-label { transform: translateX(4px); color: var(--neko-plum-ink); }
+  & .nav-active .nav-count { color: var(--neko-cyan); font-weight: 800; }
+  /* Twinkling Gemini 4-point star marker on active nav */
+  & .nav-active .nav-mark {
+    width: 11px;
+    height: 11px;
+    align-self: center;
+    flex: none;
+    background: var(--neko-cyan);
+    clip-path: polygon(50% 0%, 63% 37%, 100% 50%, 63% 63%, 50% 100%, 37% 63%, 0% 50%, 37% 37%);
+  }
+  & .nav-box {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    border: 1.5px solid color-mix(in srgb, var(--neko-lilac) 65%, transparent);
+  }
+  & .nav-sub.nav-active .nav-box {
+    background: var(--neko-pink);
+    border-color: var(--neko-cyan);
+    box-shadow: 0 0 8px var(--neko-pink);
+  }
+  & .nav-count-hot {
+    background: var(--neko-pink);
+    color: var(--neko-on-pink) !important;
+    padding: 1px 9px;
+    font-family: var(--font-neko-mono);
+    font-weight: 800;
+    border-radius: 999px;
+    box-shadow: 2px 2px 0 var(--neko-cyan);
+  }
+  & .nav-active .nav-count-hot {
+    background: var(--neko-pink);
+    color: var(--neko-on-pink) !important;
+  }
+
+  /* Rail footer */
+  & .rail-foot {
+    border-top: 0;
+    position: relative;
+    padding-top: 16px;
+  }
+  & .rail-foot::before {
+    content: "";
+    position: absolute;
+    left: 16px;
+    right: 16px;
+    top: 0;
+    height: 2px;
+    border-radius: 999px;
+    background: var(--neko-ribbon);
+    opacity: 0.72;
+  }
+  & .dot { border-radius: 50%; }
+  & .dot-on {
+    background: var(--neko-cyan);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--neko-cyan) 28%, transparent), 0 0 10px var(--neko-cyan);
+  }
+  & .rail .btn {
+    border-radius: 999px;
+    border: 1px solid color-mix(in srgb, var(--neko-lilac) 34%, transparent);
+    background: color-mix(in srgb, var(--neko-plum) 84%, #2B1D42);
+    color: var(--neko-plum-ink);
+    font-weight: 600;
+    box-shadow: none;
+  }
+  & .rail .btn:hover {
+    border-color: var(--neko-pink);
+    color: var(--neko-cyan);
+    background: color-mix(in srgb, var(--neko-pink) 16%, transparent);
+    transform: translateY(-1px);
+  }
+  & .rail .btn-rail-on {
+    background: var(--neko-pink);
+    border-color: var(--neko-pink);
+    color: var(--neko-on-pink);
+    font-weight: 800;
+    box-shadow: 0 2px 0 var(--neko-cyan);
+  }
+  & .rail .btn-rail-on:hover {
+    background: var(--neko-pink);
+    color: var(--neko-on-pink);
+    border-color: var(--neko-cyan);
+  }
+
+  /* ---- Nekomimi Cyber Headline Plaques ---- */
+  & .wall-head {
+    padding-top: 12px;
+    transition: margin-top calc(160ms * var(--motion)) ease, opacity calc(120ms * var(--motion)) ease-out, transform calc(160ms * var(--motion)) ease;
+  }
+  & .page-head {
+    padding-top: 6px;
+  }
+  & .wall-folded .wall-head {
+    display: flex;
+    margin-top: var(--fold, -112px);
+    opacity: 0;
+    transform: translateY(-10px);
+    pointer-events: none;
+    visibility: hidden;
+    transition: margin-top calc(160ms * var(--motion)) ease, opacity calc(120ms * var(--motion)) ease-in, transform calc(160ms * var(--motion)) ease-in, visibility 0s linear calc(160ms * var(--motion));
+  }
+  & .eyebrow {
+    gap: 8px;
+    font-family: var(--font-neko-mono);
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    color: var(--accent-ink);
+  }
+  /* 4-point Gemini sparkle in eyebrow (borderless clip-path) */
+  & .hatch-mark {
+    width: 14px;
+    height: 14px;
+    background: var(--neko-ribbon);
+    clip-path: polygon(50% 0%, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0% 50%, 38% 38%);
+  }
+  & .wall-head h1, & .page-head h1 {
+    position: relative;
+    display: inline-block;
+    overflow: visible;
+    margin-top: 6px;
+    background: var(--card);
+    color: var(--ink);
+    font-family: var(--font-neko-display);
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    padding: 7px 26px 9px 22px;
+    border-radius: 16px;
+    border: 2px solid var(--accent);
+    box-shadow: 0 4px 0 var(--neko-pop-cyan), 0 8px 22px var(--neko-glow);
+  }
+  & .page-head h1 {
+    margin-top: 14px;
+  }
+  /* Pointed cyber nekomimi cat-ears perched atop the h1 headline plaque! */
+  & .wall-head h1::before,
+  & .wall-head h1::after,
+  & .page-head h1::before,
+  & .page-head h1::after {
+    content: "";
+    position: absolute;
+    top: -15px;
+    width: 20px;
+    height: 17px;
+    pointer-events: none;
+    transform-origin: 50% 100%;
+    background:
+      radial-gradient(ellipse 40% 52% at 50% 84%, var(--neko-ear-inner) 0 56%, transparent 62%),
+      linear-gradient(180deg, var(--neko-pop-cyan) 0%, var(--neko-ear-outer) 30%, var(--neko-ear-outer) 100%);
+    clip-path: polygon(50% 0%, 100% 100%, 0% 100%);
+  }
+  & .wall-head h1::before, & .page-head h1::before { left: 16px; transform: rotate(-13deg); }
+  & .wall-head h1::after, & .page-head h1::after { right: 16px; transform: rotate(13deg); }
+  & .wall-head h1:hover::before, & .page-head h1:hover::before { animation: neko-ear-perk-l calc(260ms * var(--motion)) cubic-bezier(.22, 1.35, .36, 1); }
+  & .wall-head h1:hover::after, & .page-head h1:hover::after { animation: neko-ear-perk-r calc(260ms * var(--motion)) cubic-bezier(.22, 1.35, .36, 1) calc(35ms * var(--motion)); }
+
+  & .title-row { align-items: center; gap: 16px; }
+  & .count {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 14px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--accent) 12%, var(--card));
+    color: var(--accent-ink);
+    border: 1.5px solid var(--accent);
+    font-family: var(--font-neko-mono);
+    font-weight: 800;
+    font-size: 13px;
+    letter-spacing: 0.06em;
+    box-shadow: 0 2px 0 var(--neko-pop-cyan), 0 4px 14px var(--neko-glow);
+  }
+
+  /* ---- Search Bar: Glossy Bubbly Cyber Capsule ---- */
+  & .search {
+    border-radius: 999px;
+    border: 1.5px solid var(--neko-border);
+    background: var(--card);
+    padding-left: 16px;
+    padding-right: 12px;
+    box-shadow: 0 4px 16px var(--neko-shadow);
+    transition: border-color calc(130ms * var(--motion)) ease, box-shadow calc(130ms * var(--motion)) ease;
+  }
+  & .search:focus-within {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent), 0 3px 0 var(--neko-pop-cyan), 0 8px 22px var(--neko-glow);
+  }
+  & .kbd {
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--accent) 10%, var(--card));
+    color: var(--accent-ink);
+    border: 1px solid var(--accent);
+    font-weight: 700;
+    padding: 2px 10px;
+  }
+
+  /* ---- Bubbly Pill Buttons, Chips & Segmented Controls ---- */
+  & .btn, & .chip-btn {
+    border-radius: 999px;
+    border: 1.5px solid var(--neko-border);
+    background: var(--card);
+    clip-path: none;
+    font-weight: 600;
+    transition: border-color calc(120ms * var(--motion)) ease, background-color calc(120ms * var(--motion)) ease, box-shadow calc(140ms * var(--motion)) ease, color calc(100ms * var(--motion)) ease, transform calc(140ms * var(--motion)) cubic-bezier(.22, 1.4, .36, 1);
+  }
+  & .btn:hover, & .chip-btn:hover {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 11%, var(--card));
+    color: var(--ink);
+    filter: none;
+    transform: translateY(-2px);
+    box-shadow: 0 3px 0 var(--neko-pop-cyan), 0 6px 16px var(--neko-glow);
+  }
+  & .btn:active, & .chip-btn:active { transform: translateY(0) scale(0.98); }
+
+  & .btn-primary {
+    background: var(--accent);
+    color: var(--on-accent);
+    border: 1.5px solid var(--accent);
+    padding: 0 22px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    box-shadow: 0 3px 0 var(--neko-pop-cyan), 0 6px 18px var(--neko-glow);
+  }
+  & .btn-primary:hover {
+    background: var(--ink);
+    border-color: var(--accent);
+    color: var(--on-ink);
+    box-shadow: 0 3px 0 var(--accent), 0 8px 22px var(--neko-glow);
+  }
+  & .btn-ink {
+    background: var(--ink);
+    color: var(--on-ink);
+    border-color: var(--ink);
+    box-shadow: 0 3px 0 var(--accent);
+    opacity: 1;
+  }
+  & .btn-ink:hover {
+    background: var(--accent);
+    color: var(--on-accent);
+    border-color: var(--accent);
+    box-shadow: 0 3px 0 var(--neko-pop-cyan), 0 6px 16px var(--neko-glow);
+  }
+  & .chip-btn-on {
+    background: color-mix(in srgb, var(--accent) 18%, var(--card));
+    color: var(--ink);
+    border-color: var(--accent);
+    box-shadow: 0 2px 0 var(--neko-pop-cyan);
+    font-weight: 700;
+  }
+  & .btn-danger {
+    background: var(--danger);
+    border-color: var(--danger);
+    color: #FFFFFF;
+  }
+  & .btn-danger:hover {
+    background: var(--danger);
+    color: #FFFFFF;
+    border-color: var(--ink);
+    box-shadow: 0 3px 0 var(--ink);
+  }
+  & .btn-danger-quiet { border-color: var(--danger); color: var(--danger); }
+
+  & .select, & .input {
+    border-radius: 14px;
+    border: 1.5px solid var(--neko-border);
+    background: var(--card);
+  }
+  & .select:focus, & .input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent), 0 4px 14px var(--neko-glow);
+  }
+
+  & .segs { gap: 4px; flex-wrap: wrap; }
+  & .seg {
+    border-radius: 999px;
+    border: 1.5px solid var(--neko-border);
+    background: var(--card);
+    font-weight: 600;
+    transition: background-color calc(110ms * var(--motion)) ease, border-color calc(110ms * var(--motion)) ease, color calc(110ms * var(--motion)) ease, transform calc(130ms * var(--motion)) cubic-bezier(.22, 1.35, .36, 1);
+  }
+  & .seg + .seg { border-left: 1.5px solid var(--neko-border); }
+  & .seg-text { padding: 0 15px; }
+  & .seg:hover:not(.seg-on) {
+    background: color-mix(in srgb, var(--accent) 10%, var(--card));
+    border-color: var(--accent);
+    color: var(--ink);
+    transform: translateY(-1px);
+  }
+  & .seg-on {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--on-accent);
+    font-weight: 800;
+    position: relative;
+    z-index: 1;
+    box-shadow: 0 2px 0 var(--neko-pop-cyan), 0 4px 12px var(--neko-glow);
+  }
+
+  & .chip {
+    border-radius: 999px;
+    border: 1.5px solid var(--neko-border);
+    background: var(--card);
+    font-weight: 600;
+    padding: 0 12px;
+  }
+  & .chip-on, & .chip.opt-on {
+    background: var(--accent);
+    color: var(--on-accent);
+    border-color: var(--accent);
+    font-weight: 700;
+    box-shadow: 0 2px 0 var(--neko-pop-cyan);
+  }
+
+  /* ---- Batch Bar ---- */
+  & .batch {
+    border-radius: 16px;
+    border: 1.5px solid var(--accent);
+    background: var(--panel);
+    box-shadow: 0 3px 0 var(--neko-pop-cyan), 0 8px 20px var(--neko-glow);
+  }
+
+  /* ---- Plush Gacha-Style Knowledge Cards (14px radius + Zero-G Bouncy Hover) ---- */
+  & .grid { gap: 18px; }
+  & .grid-dense { gap: 14px; }
+  & .card {
+    border-radius: 14px;
+    border: 1.5px solid var(--neko-border);
+    border-top: 3.5px solid var(--kind, var(--accent));
+    box-shadow: inset 0 1px 0 var(--neko-gloss), 0 5px 16px var(--neko-shadow);
+    transition: transform calc(160ms * var(--motion)) cubic-bezier(.22, 1.4, .36, 1), box-shadow calc(160ms * var(--motion)) ease, border-color calc(130ms * var(--motion)) ease;
+  }
+  & .grid .card:hover {
+    border-color: var(--accent);
+    transform: translateY(-5px);
+    box-shadow: inset 0 1px 0 var(--neko-gloss), 0 4px 0 var(--neko-pop-cyan), 0 14px 28px var(--neko-glow);
+  }
+  & .card-active {
+    border-color: var(--accent);
+    outline: 2px solid var(--accent);
+    outline-offset: -1px;
+    box-shadow: 0 4px 0 var(--neko-pop-cyan), 0 0 22px var(--neko-glow);
+  }
+  & .card-picked {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent), 0 4px 0 var(--neko-pop-cyan);
+  }
+  & .card .tag-type {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--neko-plum);
+    color: var(--neko-plum-ink);
+    border-radius: 0 0 12px 0;
+    border-right: 1.5px solid color-mix(in srgb, var(--neko-pink) 50%, transparent);
+    border-bottom: 2px solid var(--kind, var(--neko-pink));
+    padding: 4px 12px 4px 10px;
+    font-weight: 700;
+  }
+  & .card .tag-type::before {
+    content: "✦";
+    color: var(--kind, var(--neko-pink));
+    font-size: 10px;
+    line-height: 1;
+    flex: none;
+  }
+  & .card .tag-type .meta { color: color-mix(in srgb, var(--neko-plum-ink) 74%, transparent); }
+  & .grid-dense .cover-none {
+    border-bottom: 1px dashed var(--neko-border);
+    height: 32px;
+  }
+  & .state-badge {
+    display: inline-block;
+    border-radius: 999px;
+    background: var(--accent);
+    color: var(--on-accent);
+    padding: 1px 9px;
+    font-weight: 800;
+    letter-spacing: 0.03em;
+    box-shadow: 0 2px 0 var(--neko-pop-cyan);
+  }
+  & .cover-glyph {
+    background-color: var(--cover);
+    background-image:
+      radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--accent) 16%, transparent) 0 40px, transparent 42px),
+      radial-gradient(circle, var(--neko-dot) 1.5px, transparent 1.7px);
+    background-size: auto, 14px 14px;
+  }
+  & .glyph {
+    font-family: var(--font-neko-display);
+    font-weight: 900;
+    color: var(--ink);
+    text-shadow: 0 2px 14px var(--neko-glow);
+  }
+  & .pick-wrap {
+    z-index: 4;
+    border-radius: 0 0 0 12px;
+    border-left: 1.5px solid var(--neko-border);
+    border-bottom: 1.5px solid var(--neko-border);
+    background: var(--card);
+  }
+  & .tag {
+    border-radius: 999px;
+    border: 1px solid var(--neko-border);
+    background: color-mix(in srgb, var(--accent) 6%, var(--card));
+    font-family: var(--font-neko-mono);
+    font-size: 11px;
+    padding: 1px 9px;
+  }
+  & .tag::before {
+    content: "";
+    display: inline-block;
+    width: 5px;
+    height: 5px;
+    margin: 0 5px 1px 0;
+    vertical-align: middle;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+  & .tag-more::before { display: none; }
+  & .cat-mark {
+    width: 10px;
+    height: 10px;
+    background: var(--accent);
+    clip-path: polygon(50% 0%, 63% 37%, 100% 50%, 63% 63%, 50% 100%, 37% 63%, 0% 50%, 37% 37%);
+  }
+
+  /* ---- List View: Bubbly Cyber Index ---- */
+  & .row-head {
+    border-radius: 12px;
+    background: var(--neko-plum);
+    color: var(--neko-plum-ink);
+    border: 1.5px solid color-mix(in srgb, var(--neko-pink) 45%, transparent);
+    border-bottom: 2.5px solid var(--neko-pink);
+    font-family: var(--font-neko-mono);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+  & .rows .row-card {
+    border-radius: 12px;
+    border: 1.5px solid var(--neko-border);
+    border-left: 5px solid var(--kind, var(--accent));
+    box-shadow: none;
+  }
+  & .rows .row-card:hover {
+    background: color-mix(in srgb, var(--accent) 9%, var(--card));
+    border-color: var(--accent);
+    transform: translateY(-2px);
+    box-shadow: 0 3px 0 var(--neko-pop-cyan), 0 6px 16px var(--neko-glow);
+  }
+  & .rows .row-card.card-active {
+    background: color-mix(in srgb, var(--accent) 13%, var(--card));
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+
+  /* ---- Detail Panel: Cyber-Neko Hologram Dossier ---- */
+  & .detail {
+    border-left: 2.5px solid var(--accent);
+    background-color: var(--panel);
+    background-image: radial-gradient(circle, var(--neko-dot) 1.2px, transparent 1.4px);
+    background-size: 20px 20px;
+    box-shadow: inset 3px 0 0 var(--panel), inset 4.5px 0 0 color-mix(in srgb, var(--neko-pop-cyan) 55%, transparent), -10px 0 30px rgba(14, 10, 23, 0.36);
+  }
+  & .d-head {
+    background: linear-gradient(122deg, var(--neko-plum) 0 72%, color-mix(in srgb, var(--neko-pink) 24%, var(--neko-plum)) 72.2% 76%, var(--neko-plum) 76.2%);
+    border-bottom: 3px solid var(--neko-pink);
+    color: var(--neko-plum-ink);
+  }
+  & .d-head .d-code { color: var(--neko-cyan); font-family: var(--font-neko-mono); font-weight: 800; letter-spacing: 0.14em; }
+  & .d-head .tag-type {
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--neko-pink) 18%, transparent);
+    color: var(--neko-plum-ink);
+    border: 1.5px solid var(--neko-pink);
+    padding: 2px 12px;
+    font-weight: 700;
+  }
+  & .d-head .btn {
+    background: color-mix(in srgb, var(--neko-plum) 82%, #2B1D42);
+    color: var(--neko-plum-ink);
+    border: 1.5px solid color-mix(in srgb, var(--neko-pink) 65%, transparent);
+  }
+  & .d-head .btn:hover {
+    background: var(--neko-pink);
+    color: var(--neko-on-pink);
+    border-color: var(--neko-cyan);
+    box-shadow: 0 2px 0 var(--neko-cyan);
+  }
+  & .d-title h2 {
+    font-family: var(--font-neko-display);
+    border-bottom: 2px dashed color-mix(in srgb, var(--accent) 45%, transparent);
+    padding-bottom: 9px;
+  }
+  & .state-pill {
+    border-radius: 999px;
+    padding: 3px 13px;
+  }
+  & .state-pill-open {
+    background: var(--accent);
+    color: var(--on-accent);
+    font-weight: 800;
+    box-shadow: 0 2px 0 var(--neko-pop-cyan);
+  }
+  & .d-label {
+    display: inline-flex;
+    align-self: flex-start;
+    align-items: center;
+    gap: 7px;
+    background: color-mix(in srgb, var(--accent) 10%, var(--card));
+    color: var(--ink);
+    border: 1.5px solid var(--neko-border);
+    border-radius: 999px;
+    padding: 3px 14px;
+    font-family: var(--font-neko-mono);
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    box-shadow: 0 2px 0 var(--neko-pop-cyan);
+  }
+  & .d-label::before {
+    content: "✦";
+    width: auto;
+    height: auto;
+    background: none;
+    color: var(--accent);
+    font-size: 11px;
+    line-height: 1;
+  }
+  & .d-label .d-count {
+    color: var(--accent-ink);
+    font-weight: 800;
+  }
+  & .file, & .hit-file {
+    border-radius: 12px;
+    border: 1.5px solid var(--neko-border);
+    border-left: 4px solid var(--accent);
+    transition: transform calc(130ms * var(--motion)) cubic-bezier(.22, 1.35, .36, 1), border-color calc(120ms * var(--motion)) ease, box-shadow calc(130ms * var(--motion)) ease;
+  }
+  & .file:hover, & .hit-file:hover {
+    border-color: var(--accent);
+    transform: translateY(-2px);
+    box-shadow: 0 3px 0 var(--neko-pop-cyan), 0 6px 16px var(--neko-glow);
+  }
+  & .file-ext {
+    border-radius: 999px;
+    background: var(--accent);
+    color: var(--on-accent);
+    padding: 2px 10px;
+    font-weight: 800;
+  }
+  & .d-notes {
+    border-radius: 12px;
+    border: 1.5px solid var(--neko-border);
+    border-left: 4px solid var(--neko-pop-cyan);
+  }
+  & .d-foot {
+    border-top: 1.5px solid var(--neko-border);
+    background: var(--panel);
+  }
+
+  /* ---- Plush Panels, Settings, Vocab, Watch, Import, Onboarding ---- */
+  & .panel {
+    border-radius: 16px;
+    border: 1.5px solid var(--neko-border);
+    border-top: 3.5px solid var(--accent);
+    box-shadow: inset 0 1px 0 var(--neko-gloss), 0 6px 20px var(--neko-shadow);
+  }
+  & .panel h2 {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--font-neko-display);
+    font-weight: 800;
+    letter-spacing: 0.03em;
+  }
+  & .panel h2::before {
+    content: "✦";
+    color: var(--accent);
+    font-size: 14px;
+    line-height: 1;
+    flex: none;
+  }
+  & .page-foot { border-top: 1.5px solid var(--neko-border); }
+  & .vgroup-head { border-bottom: 2px dashed var(--accent); }
+  & .vrow-on { box-shadow: inset 4px 0 0 var(--accent); }
+  & .start {
+    border-radius: 18px;
+    border: 2px solid var(--accent);
+    box-shadow: 0 4px 0 var(--neko-pop-cyan), 0 12px 30px var(--neko-glow);
+  }
+  & .start-step {
+    border-radius: 14px;
+    border: 1.5px solid var(--neko-border);
+  }
+  & .start-no {
+    border-radius: 50%;
+    border: 1.5px solid var(--accent);
+  }
+  & .start-done .start-no {
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+  /* Playful Bilibili Hakimi Cyber-Catgirl EMPTY state */
+  & .empty { position: relative; }
+  & .empty-code {
+    position: relative;
+    isolation: isolate;
+    font-family: var(--font-neko-display);
+    font-weight: 900;
+    font-size: 46px;
+    letter-spacing: 0.14em;
+    padding: 46px 40px 58px;
+    color: var(--ink);
+    text-shadow: 0 3px 0 color-mix(in srgb, var(--neko-pop-cyan) 45%, transparent), 0 0 22px var(--neko-glow);
+  }
+  & .empty-code::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 46%;
+    width: 210px;
+    height: 112px;
+    margin: -56px 0 0 -105px;
+    border-radius: 50%;
+    transform: rotate(-14deg);
+    border: 1.5px dashed color-mix(in srgb, var(--accent) 55%, transparent);
+    z-index: -1;
+    pointer-events: none;
+  }
+  & .empty-code::after {
+    content: "✦ (=^･ω･^=) ✦";
+    position: absolute;
+    left: 50%;
+    bottom: 12px;
+    transform: translateX(-50%);
+    white-space: nowrap;
+    font-family: var(--font-neko-mono);
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    color: var(--accent-ink);
+    text-shadow: none;
+    pointer-events: none;
+  }
+
+  /* ---- Pastel-Ribbon Cyber OSD Dialogs, Popovers, Toasts, Drop Zone ---- */
+  & .dialog {
+    position: relative;
+    overflow: hidden;
+    border-radius: 18px;
+    border: 2px solid var(--accent);
+    box-shadow: 0 5px 0 var(--neko-pop-cyan), 0 22px 48px rgba(14, 10, 23, 0.52), 0 0 28px var(--neko-glow);
+    animation: neko-dialog-in calc(220ms * var(--motion)) cubic-bezier(.22, 1.35, .36, 1);
+  }
+  & .dialog::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 5px;
+    background: var(--neko-ribbon);
+    pointer-events: none;
+  }
+  & .dialog-head .micro {
+    display: inline-flex;
+    align-self: flex-start;
+    align-items: center;
+    gap: 6px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--accent) 12%, var(--card));
+    border: 1.5px solid var(--accent);
+    color: var(--accent-ink);
+    font-family: var(--font-neko-mono);
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    padding: 2px 12px;
+    margin-bottom: 6px;
+  }
+  & .dialog-head .micro::before {
+    content: "✦";
+    color: var(--accent);
+    font-size: 10px;
+  }
+  & .popover {
+    border-radius: 16px;
+    border: 1.5px solid var(--accent);
+    border-top: 3.5px solid var(--accent);
+    box-shadow: 0 4px 0 var(--neko-pop-cyan), 0 14px 30px var(--neko-shadow), 0 0 18px var(--neko-glow);
+  }
+  & .menu-item {
+    border-radius: 10px;
+    font-weight: 600;
+    transition: background-color calc(90ms * var(--motion)) ease, color calc(90ms * var(--motion)) ease;
+  }
+  & .menu-item:hover {
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+  & .toast {
+    border-radius: 999px;
+    background: var(--neko-plum);
+    color: var(--neko-plum-ink);
+    border: 1.5px solid var(--neko-pink);
+    border-left: 6px solid var(--neko-pink);
+    padding: 10px 22px 10px 18px;
+    font-weight: 700;
+    box-shadow: 0 3px 0 var(--neko-cyan), 0 10px 28px rgba(14, 10, 23, 0.5), 0 0 18px color-mix(in srgb, var(--neko-pink) 24%, transparent);
+    animation: neko-toast-in calc(230ms * var(--motion)) cubic-bezier(.22, 1.35, .36, 1);
+  }
+  & .toast::before {
+    content: "✦";
+    color: var(--neko-cyan);
+    font-size: 12px;
+    line-height: 1;
+    flex: none;
+  }
+  & .toast-action { color: var(--neko-cyan); font-family: var(--font-neko-mono); font-weight: 800; }
+  & .drop-overlay {
+    background: rgba(14, 10, 23, 0.84);
+    background-image:
+      radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--neko-pink) 22%, transparent) 0%, transparent 56%),
+      radial-gradient(circle, rgba(255, 200, 230, 0.14) 1.5px, transparent 1.7px);
+    background-size: auto, 22px 22px;
+  }
+  & .drop-box {
+    border-radius: 20px;
+    border: 2px solid var(--neko-pink);
+    background: var(--neko-plum);
+    color: var(--neko-plum-ink);
+    box-shadow: 0 5px 0 var(--neko-cyan), 0 0 36px color-mix(in srgb, var(--neko-pink) 30%, transparent);
+  }
+  & .drop-box strong { font-family: var(--font-neko-display); color: var(--neko-pink); }
+  & .drop-box .hint { color: #CDB4DC; }
+
+  /* ---- Scrollbars: Sakura Neon Pill Thumb ---- */
+  & ::-webkit-scrollbar { width: 10px; height: 10px; }
+  & ::-webkit-scrollbar-track { background: transparent; }
+  & ::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--accent) 44%, var(--line)); border: 2px solid transparent; border-radius: 999px; background-clip: padding-box; }
+  & ::-webkit-scrollbar-thumb:hover, & ::-webkit-scrollbar-thumb:active { background: var(--accent); background-clip: padding-box; }
+  & .rail ::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--neko-pink) 38%, transparent); border-radius: 999px; background-clip: padding-box; }
+  & .rail ::-webkit-scrollbar-thumb:hover { background: var(--neko-cyan); background-clip: padding-box; }
+}
+
+/* Narrow windows in Gemini Cyber Neko: compact icon rail stays cute & crisp with zero overflow */
+@media (max-width: 900px) {
+  :root[data-style="neko"] .brand { padding: 14px 0 14px; }
+  :root[data-style="neko"] .brand::after { left: 8px; right: 8px; }
+  :root[data-style="neko"] .brand-mark { width: 34px; height: 32px; font-size: 14px; border-radius: 10px 10px 12px 12px; }
+  :root[data-style="neko"] .brand-mark::before,
+  :root[data-style="neko"] .brand-mark::after { top: -9px; width: 11px; height: 10px; }
+  :root[data-style="neko"] .rail-title,
+  :root[data-style="neko"] .rail-title-row { display: none; }
+  :root[data-style="neko"] .nav::before { inset: 4px 6px; border-radius: 12px; }
+  :root[data-style="neko"] .rail-foot::before { left: 8px; right: 8px; }
+  :root[data-style="neko"] .wall-head h1,
+  :root[data-style="neko"] .page-head h1 { font-size: 26px; padding: 6px 20px 8px 16px; }
+  :root[data-style="neko"] .wall-head h1::before,
+  :root[data-style="neko"] .wall-head h1::after,
+  :root[data-style="neko"] .page-head h1::before,
+  :root[data-style="neko"] .page-head h1::after { top: -12px; width: 16px; height: 14px; }
+}
