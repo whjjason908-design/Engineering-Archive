@@ -109,7 +109,10 @@ h1, h2, p { margin: 0; }
 .seg-on { background: var(--ink); border-color: var(--ink); color: var(--on-ink); }
 
 /* ---- wall ---- */
-.wall { height: 100%; display: flex; flex-direction: column; gap: var(--s4); padding: 28px var(--s6) 0; }
+.wall { position: relative; height: 100%; display: flex; flex-direction: column; gap: var(--s4); padding: 28px var(--s6) 0; }
+/* While the detail panel slides in over the full-width main area, reserve its width inside .wall so the
+   search bar, toolbar and cards narrow immediately alongside the panel with zero empty strip behind it. */
+.wall.wall-narrowing { padding-right: calc(var(--s6) + var(--detail-w)); }
 .wall-head, .page-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--s4); }
 .title-block { display: flex; flex-direction: column; gap: var(--s1); }
 .eyebrow { display: flex; align-items: center; gap: 10px; }
@@ -324,6 +327,7 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
 /* ---- narrow windows ---- */
 @media (max-width: 1180px) {
   .app.has-detail { grid-template-columns: var(--rail-w) minmax(0, 1fr); }
+  .wall.wall-narrowing { padding-right: var(--s6); }
   .detail { position: fixed; right: 0; top: 0; z-index: 20; width: min(var(--detail-w), 100vw); box-shadow: -12px 0 0 var(--hatch); }
 }
 /* Compact rail: icons with their counts, every label still available as a tooltip. */
@@ -813,6 +817,8 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
 /* leaving cards are drawn in a layer beside the grid with the grid's old classes (js/12-motion.js) */
 .wall-scroll { position: relative; }
 .wall-scroll > .m-ghost-layer { position: absolute; inset: 0; display: block; margin: 0; padding: 0; border: 0; background: none; pointer-events: none; z-index: 2; overflow: visible; }
+.m-under-clip { position: absolute; overflow: hidden; pointer-events: none; z-index: 1; }
+.m-under-clip > .m-ghost-layer { position: absolute; inset: 0; display: block; margin: 0; padding: 0; border: 0; background: none; pointer-events: none; overflow: visible; }
 .title-row { position: relative; }
 .active-filters { position: relative; }
 .popover.m-leaving { pointer-events: none; }
@@ -916,8 +922,12 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
   position: relative;
   z-index: 42;
 }
+.detail.m-p5-revealing {
+  z-index: 43;
+}
 .grid.m-p5-revealing,
-.rows.m-p5-revealing {
+.rows.m-p5-revealing,
+.batch.m-p5-revealing {
   position: relative;
   z-index: 42;
 }
@@ -1874,14 +1884,18 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
 }
 .main.m-p3-revealing {
   position: relative;
-  z-index: 4;
+  z-index: 42;
+}
+.detail.m-p3-revealing {
+  z-index: 43;
 }
 .wall-scroll > .m-ghost-layer.m-p3-under {
   z-index: 1;
 }
 /* the new cards are above the sinking old ones; no background and no forced height (1.9.1): the old cards get a
    growing round hole instead (js p3RipplePortal), so the wall's backdrop shows inside the ripple */
-#grid.m-p3-revealing {
+#grid.m-p3-revealing,
+.batch.m-p3-revealing {
   position: relative;
   z-index: 3;
 }
@@ -1924,6 +1938,10 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
   --p3-wave-glow: color-mix(in srgb, var(--accent) 42%, transparent);
   --p3-wave-inner: color-mix(in srgb, var(--accent) 22%, transparent);
   --p3-wave-echo: color-mix(in srgb, var(--accent) 52%, transparent);
+  --p3-pt-ring: color-mix(in srgb, var(--accent) 76%, transparent);
+  --p3-pt-dot: var(--accent);
+  --p3-pt-bokeh: color-mix(in srgb, var(--accent) 16%, transparent);
+  --p3-pt-glow: color-mix(in srgb, var(--accent) 22%, transparent);
 }
 :root[data-style="reload"][data-theme="dark"],
 :root[data-style="reload"][data-theme="warmdark"] {
@@ -1939,6 +1957,10 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
   --p3-wave-glow: color-mix(in srgb, var(--accent) 56%, transparent);
   --p3-wave-inner: color-mix(in srgb, var(--accent) 24%, transparent);
   --p3-wave-echo: rgba(235, 247, 255, 0.72);
+  --p3-pt-ring: color-mix(in srgb, var(--accent-ink) 78%, #FFFFFF);
+  --p3-pt-dot: color-mix(in srgb, var(--accent-ink) 52%, #FFFFFF);
+  --p3-pt-bokeh: color-mix(in srgb, var(--accent) 24%, transparent);
+  --p3-pt-glow: color-mix(in srgb, var(--accent) 50%, transparent);
 }
 
 :root[data-style="reload"] {
@@ -2716,8 +2738,12 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
   position: relative;
   z-index: 42;
 }
+.detail.m-p4-revealing {
+  z-index: 43;
+}
 .grid.m-p4-revealing,
-.rows.m-p4-revealing {
+.rows.m-p4-revealing,
+.batch.m-p4-revealing {
   position: relative;
   z-index: 42;
 }
@@ -3743,8 +3769,12 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
   position: relative;
   z-index: 42;
 }
+.detail.m-p6-revealing {
+  z-index: 43;
+}
 .grid.m-p6-revealing,
-.rows.m-p6-revealing {
+.rows.m-p6-revealing,
+.batch.m-p6-revealing {
   position: relative;
   z-index: 42;
 }
@@ -4673,17 +4703,44 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
 /* =====================================================================================
    1.9.4 additions
    ===================================================================================== */
-/* P3 Reload: bubbles rising where something has just sunk in (js/12-motion.js p3Bubbles) */
+/* P3 Reload: graphic underwater particles — crisp hairline rings, pinpoint micro-specks and soft bokeh
+   aligned with the water-ripple wavefront (js/12-motion.js p3Bubbles) */
 .m-p3-bubble {
   position: absolute;
   border-radius: 50%;
   pointer-events: none;
-  border: 1.5px solid color-mix(in srgb, var(--accent) 55%, #FFFFFF);
-  background: radial-gradient(circle at 32% 30%, rgba(255, 255, 255, 0.85) 0 18%, color-mix(in srgb, var(--accent) 22%, transparent) 40%, transparent 72%);
-  box-shadow: 0 0 6px color-mix(in srgb, var(--accent) 35%, transparent);
+  box-sizing: border-box;
   opacity: 0;
+  will-change: transform, opacity;
 }
-.m-p3-bubble-host { position: fixed; inset: 0; z-index: 60; pointer-events: none; }
+.m-p3-bubble-ring {
+  border: 1px solid var(--p3-pt-ring, var(--accent));
+  background: color-mix(in srgb, var(--p3-pt-ring, var(--accent)) 8%, transparent);
+  box-shadow: 0 0 6px var(--p3-pt-glow, transparent);
+}
+.m-p3-bubble-dot {
+  background: var(--p3-pt-dot, var(--accent));
+  box-shadow: 0 0 5px var(--p3-pt-glow, transparent);
+}
+.m-p3-bubble-bokeh {
+  background: var(--p3-pt-bokeh, color-mix(in srgb, var(--accent) 18%, transparent));
+  box-shadow: 0 0 8px var(--p3-pt-glow, transparent);
+}
+.m-p3-bubble-host {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  overflow: hidden;
+}
+/* Side rail stays dark in light themes too: tint rail particles against the rail palette */
+.m-p3-bubble-host-rail {
+  inset: auto;
+  --p3-pt-ring: color-mix(in srgb, var(--accent) 58%, var(--rail-ink));
+  --p3-pt-dot: color-mix(in srgb, var(--accent) 42%, var(--rail-ink));
+  --p3-pt-bokeh: color-mix(in srgb, var(--accent) 26%, transparent);
+  --p3-pt-glow: color-mix(in srgb, var(--accent) 46%, transparent);
+}
 
 /* P5: the selected side-rail item's red cut-out reaches past the number, and is a little bigger */
 :root[data-style="phantom"] {
