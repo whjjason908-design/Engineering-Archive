@@ -1,0 +1,2 @@
+ENTIRELY FICTIONAL SAMPLE - not related to any real product or company.
+Used to test how very long names wrap and truncate.

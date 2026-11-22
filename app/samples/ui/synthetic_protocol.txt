@@ -1,0 +1,2 @@
+ENTIRELY SYNTHETIC
+Serial protocol study: ACK means acknowledgement. This fictional note is unrelated to real equipment.

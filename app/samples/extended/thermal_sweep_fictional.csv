@@ -1,0 +1,11 @@
+current_mA,temp_rise_C,ambient_C,note
+100,0.6,25.0,fictional
+200,1.5,25.0,fictional
+300,2.8,25.0,fictional
+400,4.5,25.0,fictional
+500,6.5,25.0,fictional
+600,8.9,25.0,fictional
+700,11.6,25.0,fictional
+800,14.7,25.0,fictional
+900,18.2,25.0,fictional
+1000,22.0,25.0,fictional

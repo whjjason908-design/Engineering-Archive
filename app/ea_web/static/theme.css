@@ -1,0 +1,231 @@
+/* ============================================================================
+   主題檔 / THEME FILE
+   ----------------------------------------------------------------------------
+   想換外觀，只需要改這個檔案。app.css 裡的版面與元件只引用這裡的變數，
+   不寫死任何顏色、字體、圓角。改完存檔，在程式視窗按 F5 就會套用。
+
+   To restyle the app, edit only this file. app.css refers to these variables
+   and hard-codes no colour, font or corner. Save, then press F5 in the window.
+
+   三個區塊 / Three blocks:
+     1. 形狀與字體（兩個主題共用）  Shape and type, shared by both themes
+     2. 淺色主題的顏色              Light colours
+     3. 深色主題的顏色              Dark colours
+   ========================================================================== */
+
+:root {
+  /* ---- 1. 形狀 / Shape -------------------------------------------------- */
+  --radius: 0px;          /* 卡片、按鈕、輸入框的圓角。想要圓潤風格可改成 8px 或 12px */
+  --cut: 14px;            /* 主要按鈕右下角的斜切大小。改成 0px 就是普通矩形 */
+  --border: 1px;          /* 一般邊框粗細 */
+  --mark: 4px;            /* 強調用粗邊（搜尋列、附件列左側） */
+  --card-shadow: 6px 6px 0 var(--hatch);   /* 卡片滑鼠移上去時的陰影 */
+  --cover-h: 148px;       /* 網格卡片的封面高度 */
+  --card-min: 228px;      /* 網格卡片的最小寬度；調小就一排放更多張 */
+  --rail-w: 232px;        /* 左側欄寬度 */
+  --detail-w: 460px;      /* 右側詳情寬度 */
+
+  /* ---- 1. 間距 / Spacing ------------------------------------------------ */
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
+  --control-h: 40px;      /* 按鈕與輸入框高度 */
+
+  /* ---- 1. 字體 / Type（只用電腦內建字體，離線可用） ----------------------- */
+  --font-body: "Microsoft JhengHei UI", "Microsoft JhengHei", "PingFang TC", "Noto Sans CJK TC", "Noto Sans TC", "Segoe UI", sans-serif;
+  --font-display: "Bahnschrift", "DIN Alternate", "Arial Narrow", "Microsoft JhengHei UI", "Noto Sans CJK TC", sans-serif;
+  --font-mono: "Cascadia Mono", "Consolas", "SF Mono", "DejaVu Sans Mono", "Microsoft JhengHei UI", "Noto Sans CJK TC", monospace;
+  --display-stretch: 80%; /* 英數標題的寬度；100% 為正常寬度 */
+  --fs-micro: 11px;       /* 裝飾用的英數小標（如 WORK WALL、檔案類型） */
+  --fs-small: 13px;       /* 標籤、提示文字、欄位名稱 */
+  --fs-body: 14px;        /* 一般內文 */
+  --fs-read: 15px;        /* 詳情面板裡要仔細閱讀的內文 */
+  --fs-card: 16px; --fs-h2: 24px; --fs-h1: 36px;
+  --tracking-micro: 0.1em; /* 小標籤的字距 */
+  --p5-gold: #FFD500;     /* 怪盜皇家裝飾金星／高亮點綴 */
+  --p5-crimson: #E60012;  /* 怪盜皇家招牌腥紅 */
+  --p3-cyan: #22D3FE;     /* 蔚藍深潛電光青藍 */
+  --p3-aqua: #7DE6FD;     /* 水下焦散微光 */
+  --p3-deep: #041024;     /* 深海暗影小時深藍 */
+  --p3-magenta: #FF2E7E;  /* P3R × 明日方舟戰術亮紅點綴 */
+  --p4-yellow: #FFD400;   /* P4 Revival 招牌電視亮黃 */
+  --p4-teal: #00D4C8;     /* P4 Revival 煥新電光青綠 */
+  --p4-teal-deep: #007A74;/* P4 Revival 淺色高對比青綠 */
+  --p4-smpte: linear-gradient(90deg, #FFD400 0 18%, #00D4C8 18% 36%, #2EE06E 36% 52%, #FF3B9A 52% 68%, #FF3B30 68% 84%, #2B7BFF 84% 100%);
+  --p6-neon: #32FF7E;     /* P6 幽影螢光翠綠 */
+  --p6-emerald: #007A3D;  /* P6 碑石深翠綠 */
+  --p6-thread: #E62E4D;   /* P6 命運紅絲點綴 */
+}
+
+/* ---- 2. 淺色 / Light ---------------------------------------------------- */
+:root, :root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #E9EAE6;          /* 頁面底色 */
+  --panel: #F4F4F1;       /* 詳情面板、對話框底色 */
+  --card: #FFFFFF;        /* 卡片、輸入框底色 */
+  --cover: #DFE1DC;       /* 封面區底色 */
+  --sheet: #F7F7F4;       /* 封面裡的「紙張」（表格、文字摘錄） */
+  --ink: #14161A;         /* 主要文字與深色塊 */
+  --on-ink: #F4F4F1;      /* 深色塊上的文字 */
+  --muted: #50555D;       /* 次要文字 */
+  --line: #C4C7C1;        /* 分隔線、邊框 */
+  --hatch: rgba(20, 22, 26, 0.10);   /* 斜線底紋與陰影 */
+  --accent: #FF6A1F;      /* 強調色：主要按鈕、選中、提醒 */
+  --on-accent: #14161A;   /* 強調色上的文字 */
+  --accent-ink: #A83500;  /* 強調色當文字用時的深色版本（確保看得清楚） */
+  --active: #E8590C;      /* 選中卡片的框（比強調色深一點，在白底上才夠明顯） */
+  --ok: #1F6B4A; --warn: #8A5A00; --danger: #B3261E;
+  --rail: #14161A;        /* 左側欄底色 */
+  --rail-ink: #ECEDE8; --rail-muted: #A4AAB2; --rail-line: #2F343A; --rail-active: #23272C;
+  --overlay: rgba(20, 22, 26, 0.55);
+  /* 檔案類型的顏色（卡片左邊的色條、類型標記、篩選的「類型」清單） */
+  --k-slides: #C9541F; --k-sheet: #1E7A4C; --k-document: #2F62C0; --k-pdf: #B3263A; --k-image: #7A55B8;
+  --k-archive: #8D691E; --k-text: #5A6B7D; --k-collection: #3D4A63; --k-note: #2E8075; --k-file: #707A88;
+}
+
+/* ---- 3. 深色 / Dark ----------------------------------------------------- */
+:root[data-theme="dark"], :root[data-theme="warmdark"] {
+  color-scheme: dark;
+  --bg: #0F1113;
+  --panel: #15181B;
+  --card: #1A1E22;
+  --cover: #23282D;
+  --sheet: #2B3137;
+  --ink: #ECEDE8;
+  --on-ink: #14161A;
+  --muted: #A4AAB2;
+  --line: #30363C;
+  --hatch: rgba(236, 237, 232, 0.10);
+  --accent: #FF6A1F;
+  --on-accent: #14161A;
+  --accent-ink: #FF9257;
+  --ok: #6FCF9F; --warn: #E5B454; --danger: #FF8A80;
+  --rail: #0A0B0D;
+  --rail-ink: #ECEDE8; --rail-muted: #A4AAB2; --rail-line: #262B30; --rail-active: #1A1E22;
+  --overlay: rgba(0, 0, 0, 0.65);
+  --k-slides: #F08A55; --k-sheet: #4CC38A; --k-document: #7FA6F5; --k-pdf: #F0707F; --k-image: #B596EC;
+  --k-archive: #D7AE58; --k-text: #9DB0C3; --k-collection: #A9B6D3; --k-note: #5CC4B6; --k-file: #A3ACB8;
+}
+
+/* ---- 4. 工業黃 / Industrial yellow --------------------------------------
+   設定 → 配色 →「工業黃」時使用（<html data-palette="yellow">）。只改顏色，形狀與間距沿用上面。
+   Used when Settings → Colours is "Industrial yellow". Colours only; shapes and spacing as above. */
+:root[data-palette="yellow"] {
+  --bg: #E3E3DE; --panel: #F1F1EC; --card: #FBFBF8; --cover: #D6D7D0; --sheet: #F2F2EE;
+  --ink: #111214; --on-ink: #F1F1EC; --muted: #4F535A; --line: #BCBEB6;
+  --accent: #FFD100; --on-accent: #111214; --accent-ink: #6E5A00;
+  --active: #111214;      /* 選中的卡片用黑框：亮黃在淺底上不夠顯眼 */
+  --rail: #111214; --rail-ink: #ECEDE8; --rail-muted: #A4AAB2; --rail-line: #2A2C30; --rail-active: #1F2124;
+}
+:root[data-palette="yellow"][data-theme="dark"], :root[data-palette="yellow"][data-theme="warmdark"] {
+  --bg: #0D0E0F; --panel: #141517; --card: #191A1C; --cover: #222327; --sheet: #2A2B2F;
+  --ink: #EDEDE8; --on-ink: #111214; --muted: #A3A6AB; --line: #2E3034;
+  --accent: #FFD100; --on-accent: #111214; --accent-ink: #FFDC4A;
+  --active: #FFD100;
+  --rail: #070708; --rail-ink: #ECEDE8; --rail-muted: #A4AAB2; --rail-line: #222428; --rail-active: #18191B;
+}
+
+/* ---- 5. 鈷藍 / Cobalt -------------------------------------------------- */
+:root[data-palette="cobalt"] {
+  --bg: #E6E9EE; --panel: #F2F4F7; --card: #FFFFFF; --cover: #DCE1E8; --sheet: #F5F7FA;
+  --ink: #121722; --on-ink: #F2F4F7; --muted: #4A5363; --line: #C2C9D4;
+  --accent: #2457D6; --on-accent: #FFFFFF; --accent-ink: #1D46AD; --active: #2457D6;
+  --rail: #101A33; --rail-ink: #E8ECF4; --rail-muted: #A3AEC4; --rail-line: #24304D; --rail-active: #1C2A4D;
+}
+:root[data-palette="cobalt"][data-theme="dark"], :root[data-palette="cobalt"][data-theme="warmdark"] {
+  --bg: #0C1018; --panel: #121826; --card: #161D2C; --cover: #1E2738; --sheet: #263044;
+  --ink: #E6EAF2; --on-ink: #0C1018; --muted: #A0AABB; --line: #2A3447;
+  --accent: #5B8CFF; --on-accent: #0C1018; --accent-ink: #8FB0FF; --active: #5B8CFF;
+  --rail: #070A12; --rail-ink: #E6EAF2; --rail-muted: #A0AABB; --rail-line: #1C2333; --rail-active: #151C2C;
+}
+
+/* ---- 6. 青綠 / Teal ---------------------------------------------------- */
+:root[data-palette="teal"] {
+  --bg: #E3EAE8; --panel: #F0F5F4; --card: #FFFFFF; --cover: #D5E0DD; --sheet: #F4F8F7;
+  --ink: #0F1A19; --on-ink: #F0F5F4; --muted: #46585A; --line: #B8C9C5;
+  --accent: #0B7A6C; --on-accent: #FFFFFF; --accent-ink: #08655A; --active: #0B7A6C;
+  --rail: #0D1F1D; --rail-ink: #E3EFEC; --rail-muted: #9DB3AF; --rail-line: #1E3532; --rail-active: #17302D;
+}
+:root[data-palette="teal"][data-theme="dark"], :root[data-palette="teal"][data-theme="warmdark"] {
+  --bg: #0A1110; --panel: #0F1817; --card: #121C1B; --cover: #1A2726; --sheet: #22302F;
+  --ink: #E3EFEC; --on-ink: #0A1110; --muted: #9DB3AF; --line: #263634;
+  --accent: #2CD3B5; --on-accent: #06201C; --accent-ink: #5FE3CB; --active: #2CD3B5;
+  --rail: #050B0A; --rail-ink: #E3EFEC; --rail-muted: #9DB3AF; --rail-line: #172422; --rail-active: #12201E;
+}
+
+/* ---- 7. 黑紅 / Black-red ---------------------------------------------------
+   黑、白與腥紅的高反差（原本的「高對比」與「怪盜紅」合併）。和怪盜皇家風格最搭，其他風格也能用；
+   淺色與深色都通過文字對比檢查。Black, white and crimson; 1.8.7 merged High contrast and Phantom crimson. */
+:root[data-palette="blackred"] {
+  --bg: #ECEAE6; --panel: #F6F5F2; --card: #FFFFFF; --cover: #DCD9D3; --sheet: #F8F7F4;
+  --ink: #0B0B0D; --on-ink: #FFFFFF; --muted: #4A4A52; --line: #9E9B94;
+  --accent: #C8001A; --on-accent: #FFFFFF; --accent-ink: #A80015; --active: #C8001A;
+  --rail: #0B0B0D; --rail-ink: #FFFFFF; --rail-muted: #C2C2CA; --rail-line: #2C2C34; --rail-active: #1E1E24;
+}
+:root[data-palette="blackred"][data-theme="dark"], :root[data-palette="blackred"][data-theme="warmdark"] {
+  --bg: #0B0B0D; --panel: #131317; --card: #18181D; --cover: #222229; --sheet: #24242C;
+  --ink: #FFFFFF; --on-ink: #0B0B0D; --muted: #B8B8C2; --line: #3C3C46;
+  --accent: #D9001B; --on-accent: #FFFFFF; --accent-ink: #FF5C6E; --active: #FF2E47;
+  --rail: #070709; --rail-ink: #FFFFFF; --rail-muted: #B8B8C2; --rail-line: #2A2A32; --rail-active: #1D1D24;
+}
+
+/* ---- 7b. 蔚藍深潛 / Abyssal cyan (Persona 3 Reload × Arknights inspired) --
+   深海午夜藍、電光青與冷白玻璃高反差，融合水下沉浸感與工業戰術介面；淺色與深色均通過 WCAG AA。 */
+:root[data-palette="reload"] {
+  --bg: #E2EEF6; --panel: #EEF6FC; --card: #FFFFFF; --cover: #D1E4F2; --sheet: #F3F9FD;
+  --ink: #07192E; --on-ink: #F2FAFF; --muted: #3A5570; --line: #94B8D4;
+  --accent: #0066B8; --on-accent: #FFFFFF; --accent-ink: #005299; --active: #0066B8;
+  --rail: #041024; --rail-ink: #EAF8FF; --rail-muted: #9AC4E2; --rail-line: #173458; --rail-active: #0D2647;
+}
+:root[data-palette="reload"][data-theme="dark"], :root[data-palette="reload"][data-theme="warmdark"] {
+  --bg: #040B1A; --panel: #08152C; --card: #0C1D3A; --cover: #12294F; --sheet: #132A4E;
+  --ink: #EBF7FF; --on-ink: #040B1A; --muted: #93B8D8; --line: #214570;
+  --accent: #22D3FE; --on-accent: #040B1A; --accent-ink: #64E4FF; --active: #22D3FE;
+  --rail: #020814; --rail-ink: #EBF7FF; --rail-muted: #93B8D8; --rail-line: #173357; --rail-active: #0D2345;
+}
+
+/* ---- 7c. 深夜電視 / Midnight Channel (Persona 4 Revival inspired) --------
+   致敬女神異聞錄 4 Revival：高壓電視亮黃、煥新電光青綠、深海電視機身黑與稻羽晴空暖白；淺色與深色均通過 WCAG AA。 */
+:root[data-palette="revival"] {
+  --bg: #F3F2EC; --panel: #FAF9F4; --card: #FFFFFF; --cover: #E3ECEB; --sheet: #F6F8F7;
+  --ink: #0E171D; --on-ink: #FAF9F4; --muted: #42535C; --line: #A9B8BC;
+  --accent: #FFD400; --on-accent: #0E171D; --accent-ink: #006660; --active: #007A74;
+  --rail: #0B1217; --rail-ink: #F2F7F8; --rail-muted: #9EB5BF; --rail-line: #1E303B; --rail-active: #15252E;
+}
+:root[data-palette="revival"][data-theme="dark"], :root[data-palette="revival"][data-theme="warmdark"] {
+  --bg: #0A1014; --panel: #0F171D; --card: #131E26; --cover: #1A2832; --sheet: #1C2B36;
+  --ink: #F3F7F8; --on-ink: #0A1014; --muted: #9FB5C0; --line: #263B47;
+  --accent: #FFD400; --on-accent: #0A1014; --accent-ink: #FFE14D; --active: #FFD400;
+  --rail: #070C10; --rail-ink: #F3F7F8; --rail-muted: #9CB2BD; --rail-line: #1B2C37; --rail-active: #13222C;
+}
+
+/* ---- 7d. 翠蝕幽影 / Viridian Eclipse (Persona 6 imaginative concept) ----
+   致敬女神異聞錄 6 先導預告：雨幕石碑單色黑白、幽影螢光翠綠與一縷命運紅絲；淺色與深色均通過 WCAG AA。 */
+:root[data-palette="viridian"] {
+  --bg: #ECEFE9; --panel: #F5F7F3; --card: #FFFFFF; --cover: #DEE5DD; --sheet: #F3F6F1;
+  --ink: #0C120E; --on-ink: #F5F7F3; --muted: #435248; --line: #A9B6AC;
+  --accent: #007A3D; --on-accent: #FFFFFF; --accent-ink: #006632; --active: #007A3D;
+  --rail: #060907; --rail-ink: #EEF4EF; --rail-muted: #9DB0A2; --rail-line: #1E2922; --rail-active: #121C16;
+}
+:root[data-palette="viridian"][data-theme="dark"], :root[data-palette="viridian"][data-theme="warmdark"] {
+  --bg: #070A08; --panel: #0B100D; --card: #101612; --cover: #17201A; --sheet: #19231D;
+  --ink: #EEF4EF; --on-ink: #070A08; --muted: #9BB0A1; --line: #28362D;
+  --accent: #32FF7E; --on-accent: #06120A; --accent-ink: #5EFF9A; --active: #32FF7E;
+  --rail: #050706; --rail-ink: #EEF4EF; --rail-muted: #98AC9E; --rail-line: #1C2720; --rail-active: #111C15;
+}
+
+/* ---- 8. 暖色背景 / Warm backgrounds ----------------------------------------
+   外觀選「暖色淺」或「暖色深」時，只換背景、卡片和文字的底色（米白紙色、深咖啡黑），
+   重點色沿用目前的配色。Settings → Appearance "Warm light" / "Warm dark": only the
+   neutrals change (paper white, coffee black); the palette's accent colours stay. */
+:root[data-theme="warm"], :root[data-theme="warm"][data-palette] {
+  color-scheme: light;
+  --bg: #ECE4D6; --panel: #F5EFE4; --card: #FBF7EF; --cover: #E2D9C9; --sheet: #F6F0E5;
+  --ink: #1F1A14; --on-ink: #F5EFE4; --muted: #594F43; --line: #CDC1AE;
+  --hatch: rgba(31, 26, 20, 0.10);
+}
+:root[data-theme="warmdark"], :root[data-theme="warmdark"][data-palette] {
+  color-scheme: dark;
+  --bg: #1D1913; --panel: #231E18; --card: #29231C; --cover: #322B23; --sheet: #3A322A;
+  --ink: #F0E8DA; --on-ink: #1D1913; --muted: #BCB1A0; --line: #40382E;
+  --hatch: rgba(240, 232, 218, 0.10);
+}
+

@@ -1,0 +1,17 @@
+# Runtime and local archive data
+Data/
+logs/
+update/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite*
+.env
+.env.*
+# Python and local build output
+__pycache__/
+*.py[cod]
+.venv/
+dist/
+*.zip
+!/app/samples/ui/synthetic_bundle.zip

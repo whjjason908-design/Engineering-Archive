@@ -1,0 +1,5 @@
+完全虛構資料 / Entirely synthetic data
+
+這是一份用來驗證原始檔案連結的筆記。
+This note exists only to test linked originals.
+The app must not change these bytes when saving or deleting cards.

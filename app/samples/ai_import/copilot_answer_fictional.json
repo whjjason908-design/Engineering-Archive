@@ -1,0 +1,36 @@
+{
+  "format": "engineering-archive-import",
+  "version": 1,
+  "cards": [
+    {
+      "title": "示波器擷取：開機突波（虛構）",
+      "summary": "虛構的開機瞬間波形截圖。峰值約 5.6 V，約 40 µs 後回到 5.0 V。用來示範 AI 摘要如何更新收件匣裡的卡片。",
+      "content_date": "2026-10-28",
+      "categories": ["實驗紀錄"],
+      "tags": ["量測:突波", "儀器:示波器"],
+      "files": ["incoming_capture_fictional.png"]
+    },
+    {
+      "title": "出貨前檢查清單（虛構）",
+      "summary": "虛構的 12 項出貨前檢查，含外觀、標籤、通電測試。",
+      "content_date": "2026/11/2",
+      "categories": ["流程與規範"],
+      "tags": ["#檢查清單"],
+      "files": ["incoming_checklist_fictional.docx"]
+    },
+    {
+      "title": "負載掃描數據（虛構）",
+      "summary": "虛構的 0–3 A 負載掃描，效率最高點在 1.2 A 附近。",
+      "content_date": "不確定",
+      "categories": ["量測數據"],
+      "tags": ["量測:效率"],
+      "files": ["incoming_sweep_fictional.xlsx"]
+    },
+    {
+      "title": "供應商規格書（虛構，檔案故意不存在）",
+      "summary": "這一筆示範找不到檔案時的提示。",
+      "categories": ["規格與資料手冊"],
+      "files": ["supplier_datasheet_not_here_fictional.pdf"]
+    }
+  ]
+}
