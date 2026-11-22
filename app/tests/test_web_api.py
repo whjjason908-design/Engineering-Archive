@@ -364,6 +364,10 @@ class WebApiTests(unittest.TestCase):
         self.assertEqual(self.call("/api/settings", {"style": "viridian", "palette": "viridian"})[0], 200)
         overview = self.call("/api/overview")[1]
         self.assertEqual((overview["style"], overview["palette"]), ("viridian", "viridian"))
+        # 星浮貓娘 (Gemini Cyber Neko)
+        self.assertEqual(self.call("/api/settings", {"style": "neko", "palette": "neko"})[0], 200)
+        overview = self.call("/api/overview")[1]
+        self.assertEqual((overview["style"], overview["palette"]), ("neko", "neko"))
         self.new_card(title="kept in backup")
         status, body, _ = self.call("/api/backup", {})
         self.assertEqual(status, 200)

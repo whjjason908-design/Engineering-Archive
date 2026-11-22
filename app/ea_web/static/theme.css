@@ -53,6 +53,12 @@
   --p6-neon: #32FF7E;     /* P6 幽影螢光翠綠 */
   --p6-emerald: #007A3D;  /* P6 碑石深翠綠 */
   --p6-thread: #E62E4D;   /* P6 命運紅絲點綴 */
+  --neko-pink: #FF6EB4;      /* 星浮貓娘招牌櫻花霓虹粉 */
+  --neko-pink-deep: #C71F6B; /* 星浮貓娘淺色高對比莓果粉 */
+  --neko-cyan: #6CE5FF;      /* 零重力軌道電光晴空青 */
+  --neko-cyan-deep: #007FA3; /* 淺色高對比軌道晴空青 */
+  --neko-lilac: #C28BFF;     /* 雙子星塵柔紫點綴 */
+  --neko-ribbon: linear-gradient(90deg, #FF6EB4 0%, #C28BFF 50%, #6CE5FF 100%);
 }
 
 /* ---- 2. 淺色 / Light ---------------------------------------------------- */
@@ -210,6 +216,21 @@
   --ink: #EEF4EF; --on-ink: #070A08; --muted: #9BB0A1; --line: #28362D;
   --accent: #32FF7E; --on-accent: #06120A; --accent-ink: #5EFF9A; --active: #32FF7E;
   --rail: #050706; --rail-ink: #EEF4EF; --rail-muted: #98AC9E; --rail-line: #1C2720; --rail-active: #111C15;
+}
+
+/* ---- 7e. 星浮櫻粉 / Sakura Neko (Gemini Cyber-Catgirl) -------------------
+   草莓牛奶淺粉／星夜深紫、櫻花霓虹粉與零重力軌道晴空青；淺色與深色均通過 WCAG AA。 */
+:root[data-palette="neko"] {
+  --bg: #FAF4F8; --panel: #FFF9FD; --card: #FFFFFF; --cover: #F0E4F0; --sheet: #FDF7FB;
+  --ink: #2A1B33; --on-ink: #FFF9FD; --muted: #5C4669; --line: #D4BED8;
+  --accent: #C71F6B; --on-accent: #FFFFFF; --accent-ink: #A8165A; --active: #C71F6B;
+  --rail: #1C1329; --rail-ink: #FFF4FA; --rail-muted: #CDB4DC; --rail-line: #34244A; --rail-active: #2B1D3F;
+}
+:root[data-palette="neko"][data-theme="dark"], :root[data-palette="neko"][data-theme="warmdark"] {
+  --bg: #130E1D; --panel: #1A1328; --card: #211832; --cover: #2C2042; --sheet: #271C3B;
+  --ink: #FFF4FA; --on-ink: #130E1D; --muted: #C4ADD4; --line: #3E2E59;
+  --accent: #FF6EB4; --on-accent: #1A0B1E; --accent-ink: #FF8EC6; --active: #FF6EB4;
+  --rail: #0E0A17; --rail-ink: #FFF4FA; --rail-muted: #C4ADD4; --rail-line: #2B1E42; --rail-active: #201533;
 }
 
 /* ---- 8. 暖色背景 / Warm backgrounds ----------------------------------------
