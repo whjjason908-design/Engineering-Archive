@@ -906,7 +906,7 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
 }
 .m-p5-blade-ink {
   fill: none;
-  stroke: #050507;
+  stroke: #050507;   /* light themes: see 1.9.5 below */
   stroke-width: 12px;
   stroke-linecap: square;
   stroke-linejoin: miter;
@@ -4768,3 +4768,13 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
     box-shadow: -1.5px -1.5px 0 var(--p4-fringe-a), 1.5px 1.5px 0 var(--p4-fringe-b);
   }
 }
+
+/* 1.9.5: on a light page the blade's black core cut across the whole screen like a flash; there it is the
+   page's own ink at half strength */
+:root[data-theme="light"] .m-p5-blade-ink, :root[data-theme="warm"] .m-p5-blade-ink {
+  stroke: color-mix(in srgb, var(--ink) 55%, transparent);
+}
+
+/* 1.9.6: the scroll areas always keep room for their scroll bar, so going from a long list (scroll bar) to a
+   short one (none) no longer makes the cards a little wider and shift sideways */
+.wall-scroll, .page, .rail-scroll, .d-body { scrollbar-gutter: stable; }

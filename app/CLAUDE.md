@@ -131,7 +131,9 @@ Chinese first, English second (every string goes through `L('中文', 'English')
   `p4Aperture` (the picture opens from the centre line; old cards get the same slit cut out via `.m-p4-holed`).
   1.9.4 rules for every transition: copies of the old view lie on `backdropLayer()` (never a flat colour) and
   are animated with `animateCopies`; a list change calls `markSwap()` so rows above the cards change height
-  at once (no sliding cards); `railSelect()` runs after each rail render (P5 stamp, P4 tune-in, P3 sink). Rules for the
+  at once (no sliding cards); old views are dimmed with `fadeOld()` (no brightness drop in light themes); never re-assign an
+  animation's `startTime` after it started (Chrome restarts clip-path animations: one unclipped frame); ghosts
+  from `ghostOf()` correct their own position after insertion; scroll areas use `scrollbar-gutter: stable`; `railSelect()` runs after each rail render (P5 stamp, P4 tune-in, P3 sink). Rules for the
   Persona styles: every colour comes from the palette (a style's own palette may keep its original tones via
   `:not([data-palette=…])` overrides); never give the revealing grid a background or min-height — the layer
   of old cards gets a growing hole instead (`.m-p3-holed`, `.m-p4-holed`, animated @property values); never
