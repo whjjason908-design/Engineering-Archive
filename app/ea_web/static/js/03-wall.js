@@ -296,11 +296,26 @@ function pageLines(lines, md, title) {
     return h('div', { class: 'pl-p', text: plain(line) });
   });
 }
+const failedCovers = new Set();
+const smallPptxCovers = new Set();
 function coverNode(card, large, eager) {
   const box = h('div', { class: 'cover' + (large ? ' cover-large' : '') });
   const c = card.cover;
+  const fallbackToText = () => {
+    const key = c.att ? (card.id + '|' + c.att + '|' + card.revision) : '';
+    if (c.mode === 'pptx' && key && excerptCache.has(key)) {
+      box.append(excerptCache.get(key) ? excerptNode(excerptCache.get(key), card.title) : glyphCover(card));
+      return;
+    }
+    box.append(glyphCover(card));
+    if (c.mode === 'pptx' && c.att) { box.dataset.excerpt = card.id + '|' + c.att + '|' + card.revision; fillExcerpt(box); }
+  };
   if (c.mode === 'manual' || c.mode === 'image' || c.mode === 'pptx') {
     const src = '/api/cover?card=' + encodeURIComponent(card.id) + (c.att ? '&att=' + encodeURIComponent(c.att) : '') + '&r=' + card.revision + (c.g ? '&g=' + c.g : '');
+    if (failedCovers.has(src) || (large && c.mode === 'pptx' && c.pref !== 'preview' && smallPptxCovers.has(src))) {
+      fallbackToText();
+      return box;
+    }
     const img = h('img', { class: 'cover-img' + (large ? ' cover-contain' : ''), alt: '', draggable: 'false', loading: large || eager ? 'eager' : 'lazy', decoding: 'async', src });
     // In the detail panel the frame takes the picture's own shape (no grey bars beside a narrow picture, no
     // empty box while it loads): the picture fades in when it is there (1.8.6).
@@ -310,15 +325,21 @@ function coverNode(card, large, eager) {
       img.addEventListener('load', ready);
       if (img.complete) ready();
     }
-    const toText = () => {
+    const toText = (small) => {
+      if (small) smallPptxCovers.add(src); else failedCovers.add(src);
       delete box.dataset.src; box.classList.remove('cover-zoom', 'cover-pic'); box.title = '';
+      const key = c.att ? (card.id + '|' + c.att + '|' + card.revision) : '';
+      if (c.mode === 'pptx' && key && excerptCache.has(key)) {
+        img.replaceWith(excerptCache.get(key) ? excerptNode(excerptCache.get(key), card.title) : glyphCover(card));
+        return;
+      }
       img.replaceWith(glyphCover(card));
-      if (c.mode === 'pptx' && c.att) { box.dataset.excerpt = card.id + '|' + c.att; fillExcerpt(box); }
+      if (c.mode === 'pptx' && c.att) { box.dataset.excerpt = card.id + '|' + c.att + '|' + card.revision; fillExcerpt(box); }
     };
     // No picture (no PowerPoint here and no preview saved in the deck): show the first slide's text instead.
-    img.addEventListener('error', toText);
+    img.addEventListener('error', () => toText(false));
     // A deck's stored preview is often tiny; enlarged in the detail panel it is a blur, so the text reads better there.
-    if (large && c.mode === 'pptx' && c.pref !== 'preview') img.addEventListener('load', () => { if (img.naturalWidth && img.naturalWidth < 480) toText(); });
+    if (large && c.mode === 'pptx' && c.pref !== 'preview') img.addEventListener('load', () => { if (img.naturalWidth && img.naturalWidth < 480) toText(true); });
     box.append(img); box.dataset.src = src;
   } else if (c.mode === 'excerpt') {
     // Already read once: draw it now. Otherwise every refresh of the wall (e.g. while files are indexed)
