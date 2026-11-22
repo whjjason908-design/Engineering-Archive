@@ -323,72 +323,70 @@ function p3RipplePortal(target, clipRect, dur, onDone, under) {
   return { reveal, portal, cleanup };
 }
 
-// P4 Revival: true CRT channel-tune vertical-aperture portal reveal. The incoming view blooms open
-// symmetrically from the horizontal center scanline via clip-path: inset(...) while twin pixel-synced
-// Broadcast Yellow + Revival Turquoise + SMPTE scan bars ride the exact top and bottom expanding edges.
-// Persona 4 Revival (1.9.4): the TV picture opens from the middle. The new view is uncovered by a slit that
-// grows from the centre line up and down at once; its two edges are bright scanlines with a red/green colour
-// fringe (the series' selection look). What was there stays put and dims, nothing is squashed, and the lines
-// live only inside the "screen" (the visible wall, or the whole main area for a page switch).
-// target: what opens (main or the grid); under: the old cards' layer, which gets the same slit cut out of it.
+// P4 Revival: CRT channel-tune vertical-aperture reveal built with two pure-transform curtain halves
+// holding the stationary previous view. As the top half sweeps up and the bottom half sweeps down,
+// counter-transforms keep the old view motionless while uncovering the already-painted new view underneath.
+// Because both curtains and twin full-width scanlines animate pure GPU transforms (zero clip-path on
+// #main/#grid), WebKitGTK, WKWebView, and Chromium stay 100% pixel-synced with zero lag or leftovers.
 let p4Active = null;
-function p4Stop() { if (p4Active) p4Active(); }
-function p4Aperture(target, rect, dur, onDone, under, host) {
+let p4PageActive = false;
+function p4Stop() { p4PageActive = false; if (p4Active) p4Active(); }
+function p4Aperture(rect, dur, oldContent, onDone) {
   p4Stop();
   document.querySelectorAll('.m-p4-portal').forEach((x) => x.remove());
-  const targets = (Array.isArray(target) ? target : [target]).filter(Boolean);
-  if (!targets.length || !rect || !rect.width || !rect.height) { if (onDone) onDone(); return; }
-  const H = rect.height, half = H / 2;
-  // a held thin line first, then the picture opens fast and settles
-  const ease = 'cubic-bezier(.55, 0, .18, 1)';
-  const anims = [];
-  targets.forEach((t) => t.classList.add('m-p4-revealing'));
-  void targets[0].offsetWidth;
-  // the fresh picture is a little overbright at first (not for main/detail: a filter there would move
-  // anything fixed inside it)
-  const glow = !targets.includes($('main')) && !targets.includes($('detail'));
-  targets.forEach((t) => {
-    const tr = t.getBoundingClientRect();
-    const oy = rect.top - tr.top;
-    const top0 = Math.round(oy + half), bot0 = Math.round(tr.height - (oy + half));
-    const top1 = Math.round(oy), bot1 = Math.round(tr.height - (oy + H));
-    anims.push(t.animate([
-      { clipPath: `inset(${top0}px 0px ${bot0}px 0px)`, ...(glow ? { filter: 'brightness(1.5)' } : {}) },
-      { clipPath: `inset(${Math.round(top0 - half * 0.86)}px 0px ${Math.round(bot0 - half * 0.86)}px 0px)`, ...(glow ? { filter: 'brightness(1.1)' } : {}), offset: 0.55 },
-      { clipPath: `inset(${top1}px 0px ${bot1}px 0px)`, ...(glow ? { filter: 'none' } : {}) },
-    ], { duration: dur, easing: ease, fill: 'both' }));
-  });
-  if (under) {
-    const ur = under.getBoundingClientRect(), c = rect.top - ur.top + half;
-    under.style.setProperty('--p4-t', c + 'px'); under.style.setProperty('--p4-b', c + 'px');
-    under.classList.add('m-p4-holed');
-    anims.push(under.animate([{ '--p4-t': c + 'px', '--p4-b': c + 'px', opacity: 1 },
-      { '--p4-t': (c - half * 0.86) + 'px', '--p4-b': (c + half * 0.86) + 'px', opacity: 0.8, offset: 0.55 },
-      { '--p4-t': (c - half - 2) + 'px', '--p4-b': (c + half + 2) + 'px', opacity: 0.6 }], { duration: dur, easing: ease, fill: 'both' }));
-  }
+  if (!rect || !rect.width || !rect.height || !oldContent) { if (onDone) onDone(); return; }
+  const W = Math.ceil(rect.width), H = Math.ceil(rect.height);
+  const topH = Math.ceil(H / 2), botH = H - topH;
+  const ease = 'cubic-bezier(.18, .88, .26, 1)';
+
   const portal = h('div', { class: 'm-p4-portal', 'aria-hidden': 'true' });
-  if (host) {
-    portal.classList.add('m-p4-portal-in');
-    Object.assign(portal.style, { left: host.scrollLeft + 'px', top: host.scrollTop + 'px', width: host.clientWidth + 'px', height: host.clientHeight + 'px' });
-  } else Object.assign(portal.style, { left: rect.left + 'px', top: rect.top + 'px', width: rect.width + 'px', height: rect.height + 'px' });
+  Object.assign(portal.style, { left: Math.round(rect.left) + 'px', top: Math.round(rect.top) + 'px', width: W + 'px', height: H + 'px' });
+
+  const topHalf = h('div', { class: 'm-p4-half' });
+  Object.assign(topHalf.style, { top: '0px', height: topH + 'px' });
+  const topInner = h('div', { class: 'm-p4-half-inner' });
+  Object.assign(topInner.style, { top: '0px', width: W + 'px', height: H + 'px' });
+  topInner.append(oldContent);
+  topHalf.append(topInner);
+
+  const botHalf = h('div', { class: 'm-p4-half' });
+  Object.assign(botHalf.style, { top: topH + 'px', height: botH + 'px' });
+  const botInner = h('div', { class: 'm-p4-half-inner' });
+  Object.assign(botInner.style, { top: (-topH) + 'px', width: W + 'px', height: H + 'px' });
+  botInner.append(oldContent.cloneNode(true));
+  botHalf.append(botInner);
+
   const veil = h('div', { class: 'm-p4-scan-veil' });
-  const topEdge = h('div', { class: 'm-p4-edge m-p4-edge-top' }), botEdge = h('div', { class: 'm-p4-edge m-p4-edge-bot' });
-  portal.append(veil, topEdge, botEdge);
-  (host || document.body).append(portal);
-  const edge = (el, sign) => el.animate([
-    { transform: 'translateY(-50%) scaleX(0.35)', opacity: 1 },
-    { transform: `translateY(-50%) translateY(${sign * half * 0.86}px) scaleX(1)`, opacity: 1, offset: 0.55 },
-    { transform: `translateY(-50%) translateY(${sign * half}px) scaleX(1)`, opacity: 0 },
-  ], { duration: dur, easing: ease, fill: 'both' });
-  anims.push(edge(topEdge, -1), edge(botEdge, 1));
-  anims.push(veil.animate([{ opacity: 1 }, { opacity: 0.6, offset: 0.5 }, { opacity: 0 }], { duration: dur, easing: 'ease-out', fill: 'both' }));
+  const topEdge = h('div', { class: 'm-p4-edge m-p4-edge-top' });
+  const botEdge = h('div', { class: 'm-p4-edge m-p4-edge-bot' });
+  topEdge.style.top = topH + 'px';
+  botEdge.style.top = topH + 'px';
+
+  portal.append(topHalf, botHalf, veil, topEdge, botEdge);
+  document.body.append(portal);
+  // Restore scroll positions on both halves (cloneNode resets scrollTop to 0)
+  portal.querySelectorAll('[data-m-scroll]').forEach((x) => { x.scrollTop = Number(x.dataset.mScroll); });
+  void portal.offsetWidth;
+
+  const dim = fadeOld('brightness(0.65) saturate(0.7)');
+  const anims = [
+    // Curtain halves sweep apart from the center line while inner content counter-translates to stay stationary
+    topHalf.animate([{ transform: 'translateY(0px)' }, { transform: `translateY(${-topH}px)` }], { duration: dur, easing: ease, fill: 'forwards' }),
+    topInner.animate([{ transform: 'translateY(0px)', filter: 'none' }, { transform: `translateY(${topH}px)`, filter: dim }], { duration: dur, easing: ease, fill: 'forwards' }),
+    botHalf.animate([{ transform: 'translateY(0px)' }, { transform: `translateY(${botH}px)` }], { duration: dur, easing: ease, fill: 'forwards' }),
+    botInner.animate([{ transform: 'translateY(0px)', filter: 'none' }, { transform: `translateY(${-botH}px)`, filter: dim }], { duration: dur, easing: ease, fill: 'forwards' }),
+    // Twin full-width scanlines ride the exact curtain edges on the same GPU transform curve
+    topEdge.animate([{ transform: 'translateY(-50%)' }, { transform: `translateY(calc(-50% - ${topH}px))` }], { duration: dur, easing: ease, fill: 'forwards' }),
+    botEdge.animate([{ transform: 'translateY(-50%)' }, { transform: `translateY(calc(-50% + ${botH}px))` }], { duration: dur, easing: ease, fill: 'forwards' }),
+    topEdge.animate([{ opacity: 1 }, { opacity: 0.95, offset: 0.65 }, { opacity: 0 }], { duration: dur, easing: 'linear', fill: 'forwards' }),
+    botEdge.animate([{ opacity: 1 }, { opacity: 0.95, offset: 0.65 }, { opacity: 0 }], { duration: dur, easing: 'linear', fill: 'forwards' }),
+    veil.animate([{ opacity: 0.9 }, { opacity: 0.45, offset: 0.45 }, { opacity: 0 }], { duration: dur, easing: 'ease-out', fill: 'forwards' }),
+  ];
   let finished = false;
   const cleanup = () => {
     if (finished) return;
     finished = true;
     if (p4Active === cleanup) p4Active = null;
-    targets.forEach((t) => t.classList.remove('m-p4-revealing'));
-    if (under) under.classList.remove('m-p4-holed');
     anims.forEach((a) => { a.onfinish = null; a.cancel(); });
     portal.remove();
     if (onDone) onDone();
@@ -693,10 +691,40 @@ function playCards(shot, user) {
       return;
     }
     if (isRevival()) {
-      if ($('main') && $('main').classList.contains('m-p4-revealing')) return;
-      const under = buildUnder('m-p4-under');
+      // If a page-level P4R aperture is already running, let that single curtain reveal the new cards cleanly.
+      if (p4PageActive) return;
+      const oldContent = h('div', { class: 'm-p4-ghost-wrap' });
+      const bg = backdropLayer();
+      Object.assign(bg.style, {
+        position: 'absolute',
+        left: (parseFloat(bg.style.left) - portalRect.left) + 'px',
+        top: (parseFloat(bg.style.top) - portalRect.top) + 'px',
+      });
+      oldContent.append(bg);
+      const wrap = h('div', { class: shot.cls + ' m-p4-ghost-wrap' });
+      const addGhost = (node, r) => {
+        const g = node.cloneNode(true);
+        eagerImgs(g);
+        g.removeAttribute('id'); g.querySelectorAll('[id]').forEach((x) => x.removeAttribute('id'));
+        g.removeAttribute('data-id'); g.setAttribute('aria-hidden', 'true'); g.classList.add('m-ghost');
+        Object.assign(g.style, {
+          position: 'absolute',
+          left: (r.left - portalRect.left) + 'px',
+          top: (r.top - portalRect.top) + 'px',
+          width: r.width + 'px',
+          height: r.height + 'px',
+          margin: '0',
+          pointerEvents: 'none',
+          transform: 'none',
+          opacity: '1',
+        });
+        wrap.append(g);
+      };
+      if (batchLeaving) addGhost(shot.batch.node, shot.batch.rect);
+      shot.seen.forEach(({ node, rect }) => addGhost(node, rect));
+      oldContent.append(wrap);
       clearPortalAnims();
-      p4Aperture(portalTargets, portalRect, mms(330), under.remove, under.layer, batchPortal ? null : box);
+      p4Aperture(portalRect, mms(290), oldContent);
       return;
     }
     if (isPhantom()) {
@@ -1071,16 +1099,25 @@ async function pageSlide(from, to, draw) {
     return;
   }
   if (isRevival()) {
-    // P4 Revival: the new page opens from the middle of the screen like an old TV picture (1.9.4); the old
-    // page stays underneath, on its own backdrop, and dims.
-    shot.classList.add('m-shot-under');
+    // P4 Revival: hold the frozen old page on top while drawing, then split it into two pure-transform
+    // curtain halves that pull apart from the center line — 100% pixel-synced on WebKitGTK, WKWebView, and Chromium.
+    shot.classList.add('m-shot-over');
     shot.querySelectorAll('[data-m-scroll]').forEach((x) => { x.scrollTop = Number(x.dataset.mScroll); });
     await runDraw();
     if (run !== pageRun) { shot.remove(); return; }
-    const { targets, rect } = pageRevealArea();
-    const dur = mms(380);
-    animateCopies(shot, [{ opacity: 1, filter: 'none' }, { opacity: 0.55, filter: fadeOld('brightness(0.7) saturate(0.6)') }], { duration: dur, easing: 'ease-out', fill: 'forwards' });
-    p4Aperture(targets, rect, dur, () => { if (run === pageRun) shot.remove(); });
+    const { rect } = pageRevealArea();
+    const oldContent = h('div', { class: 'm-p4-ghost-wrap' });
+    [...shot.children].forEach((c) => {
+      Object.assign(c.style, {
+        position: 'absolute',
+        left: (parseFloat(c.style.left) - rect.left) + 'px',
+        top: (parseFloat(c.style.top) - rect.top) + 'px',
+      });
+      oldContent.append(c);
+    });
+    shot.remove();
+    p4PageActive = true;
+    p4Aperture(rect, mms(340), oldContent, () => { p4PageActive = false; });
     return;
   }
   if (isPhantom()) {
