@@ -804,6 +804,10 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
 .row-main .card-match { flex-direction: row; align-items: center; gap: 6px; min-height: 0; }
 .row-topic { display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; }
 .row-topic .topic { flex-wrap: nowrap; overflow: hidden; min-height: 0; }
+/* The list's 分類·標籤 cell: the line takes the whole cell. Sized to its content instead, a card with a category and
+   no tags was only as wide as the category, and the category's max-width (55% of the line) then cut its own text
+   down to one character. */
+.row-topic .topic { flex: 1 1 auto; min-width: 0; }
 .rows .row-card .pick-wrap { position: static; border: 0; background: transparent; }
 .rows .row-card .state-badge { display: inline; margin: 0; flex: none; }
 .grid-dense .card-match .match-head, .row-main .card-match .match-head { flex: none; }
