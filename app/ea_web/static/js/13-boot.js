@@ -11,6 +11,8 @@ document.addEventListener('keydown', (e) => {
     (async () => { if (S.route !== 'wall') await go('wall'); const s = $('search'); if (s && S.route === 'wall') { s.focus(); s.select(); } })();
   } else if ((e.ctrlKey || e.metaKey) && key === 'n' && S.overview && S.overview.archive && !$('layer').querySelector('.scrim')) {
     e.preventDefault(); openEditor(null);
+  } else if ((e.ctrlKey || e.metaKey) && key === 's' && S.route === 'editor' && S.draft && !$('layer').querySelector('.scrim')) {
+    e.preventDefault(); saveDraft(false);
   } else if (e.key.startsWith('Arrow') && moveAmongCards(e)) {
     e.preventDefault();
   } else if (e.key === 'Escape') {

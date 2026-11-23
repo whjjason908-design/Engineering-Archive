@@ -860,6 +860,64 @@ class Session:
             raise ArchiveError("cannot_read_file")
         return ("bytes", data, kind, tag, {"framable": True})
 
+    MARKDOWN = {".md", ".markdown", ".mdown", ".mkd"}
+    MAX_MARKDOWN_BYTES = 4 * 1024 * 1024
+    MAX_MARKDOWN_IMAGE_BYTES = 50 * 1024 * 1024
+
+    def _markdown_attachment(self, q):
+        card = self.need().get(q.get("card", ""))
+        att = next((x for x in card["attachments"] if x["id"] == q.get("att")), None)
+        if att is None or suffix(att["name"]) not in self.MARKDOWN:
+            raise ArchiveError("not_found")
+        return att
+
+    def markdown(self, q):
+        """A Markdown attachment's text, for the window's own renderer (read-only; the page builds DOM nodes, never HTML)."""
+        att = self._markdown_attachment(q)
+        source, sha = self.vault.read_source(att)
+        try:
+            with source.open("rb") as f:
+                data = f.read(self.MAX_MARKDOWN_BYTES + 1)
+        except FileNotFoundError as e:
+            raise ArchiveError("file_missing") from e
+        except OSError as e:
+            raise ArchiveError("cannot_read_file", str(e)) from e
+        truncated = len(data) > self.MAX_MARKDOWN_BYTES
+        data = data[:self.MAX_MARKDOWN_BYTES]
+        if data.startswith((b"\xff\xfe", b"\xfe\xff")):
+            text = data.decode("utf-16", errors="replace")
+        else:
+            text = data.decode("utf-8-sig", errors="replace")
+        return {"text": text.replace("\r\n", "\n").replace("\r", "\n"), "truncated": truncated, "copy": bool(sha)}
+
+    def markdown_image(self, q):
+        """A picture a Markdown attachment refers to by a relative path. Only pictures inside the Markdown
+        file's own folder (or its subfolders) are served, so a file cannot reach elsewhere on the disk."""
+        att = self._markdown_attachment(q)
+        ref = (q.get("ref") or "").replace("\\", "/").split("#", 1)[0].split("?", 1)[0]
+        if not ref or ref.startswith("/") or ":" in ref or suffix(ref) not in BROWSER_IMAGES:
+            raise ArchiveError("not_found")
+        try:
+            base = Path(att["path"]).parent.resolve()
+            target = (base / ref).resolve()
+            if not target.is_relative_to(base):
+                raise ArchiveError("not_found")
+            info = target.stat()
+            if info.st_size > self.MAX_MARKDOWN_IMAGE_BYTES:
+                raise ArchiveError("file_too_large")
+            tag = f"m-{info.st_size}-{info.st_mtime_ns}"
+            if q.get("_etag") == tag:
+                return ("unchanged", tag)
+            data = target.read_bytes()
+        except FileNotFoundError as e:
+            raise ArchiveError("file_missing") from e
+        except OSError as e:
+            raise ArchiveError("cannot_read_file", str(e)) from e
+        kind = sniff_image(data)
+        if kind is None:
+            raise ArchiveError("cannot_read_file")
+        return ("bytes", data, kind, tag)
+
     def excerpt(self, q):
         a = self.need()
         att = a.attachment(q.get("card", ""), q.get("att", ""))
@@ -1812,7 +1870,7 @@ def _write_name(con, name):
 
 GET_ROUTES = {"/api/overview": "overview", "/api/pulse": "pulse", "/api/cards": "cards",
               "/api/card": "card", "/api/cover": "cover", "/api/excerpt": "excerpt", "/api/watch": "watch", "/api/backups": "backups", "/api/archives": "archives",
-              "/api/vocabulary": "vocabulary", "/api/namerules": "namerules", "/api/view": "view", "/api/update": "update_info", "/api/diagnostics": "diagnostics", "/api/trash": "trash", "/api/findin": "find_in_file", "/api/hits": "hits", "/api/index": "index_status", "/api/import/prompt": "import_prompt", "/api/presets": "presets",
+              "/api/vocabulary": "vocabulary", "/api/namerules": "namerules", "/api/view": "view", "/api/markdown": "markdown", "/api/markdown/image": "markdown_image", "/api/update": "update_info", "/api/diagnostics": "diagnostics", "/api/trash": "trash", "/api/findin": "find_in_file", "/api/hits": "hits", "/api/index": "index_status", "/api/import/prompt": "import_prompt", "/api/presets": "presets",
               "/api/renders": "render_status", "/api/fullbackup": "fullbackup_status", "/api/duplicates": "duplicates",
               "/api/vault": "vault_status", "/api/folders": "folders", "/api/attachment/index-profile": "table_profile"}
 POST_ROUTES = {"/api/card/save": "card_save", "/api/card/delete": "card_delete", "/api/card/state": "card_state",

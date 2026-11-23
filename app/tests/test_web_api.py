@@ -8,6 +8,7 @@ import tempfile
 import threading
 import unittest
 import urllib.error
+import urllib.parse
 import urllib.request
 from ea_stage_a.store import Archive, ArchiveError
 from ea_stage_a.store import Archive
@@ -256,6 +257,29 @@ class WebApiTests(unittest.TestCase):
         self.assertEqual(self.call(f"/api/view?card={card['id']}&att={ids['note.txt']}")[0], 404)
         self.assertIn("frame-ancestors 'none'", self.call("/", raw=True)[2]["Content-Security-Policy"])
         self.assertEqual(self.call(f"/api/view?card={card['id']}&att={ids['manual.pdf']}", cookie=False)[0], 403)
+
+    def test_markdown_text_and_pictures_beside_it(self):
+        logs = self.sources / "ai-logs"
+        (logs / "assets").mkdir(parents=True)
+        (logs / "assets" / "shot.png").write_bytes(PNG)
+        (logs / "2026-01-01-fictional.md").write_bytes("\ufeff---\ntitle: 虛構測試\r\n---\n# ENTIRELY FICTIONAL\r\n```bash\necho hi\n```\n".encode("utf-8"))
+        _, saved, _ = self.call("/api/card/save", {"data": {"title": "log", "attachments": [
+            {"path": str(logs / "2026-01-01-fictional.md")}, {"path": str(self.sources / "note.txt")}]}})
+        card = saved["card"]
+        ids = {a["name"]: a["id"] for a in card["attachments"]}
+        md = f"card={card['id']}&att={ids['2026-01-01-fictional.md']}"
+        status, body, _ = self.call("/api/markdown?" + md)
+        self.assertEqual(status, 200, body)
+        self.assertTrue(body["text"].startswith("---\ntitle: 虛構測試\n---\n# ENTIRELY FICTIONAL\n```bash"))   # BOM and CRLF gone
+        self.assertEqual((body["truncated"], body["copy"]), (False, False))
+        self.assertEqual(self.call(f"/api/markdown?card={card['id']}&att={ids['note.txt']}")[0], 404)
+        status, data, headers = self.call("/api/markdown/image?" + md + "&ref=assets/shot.png", raw=True)
+        self.assertEqual((status, data, headers["Content-Type"]), (200, PNG, "image/png"))
+        self.assertEqual(self.call("/api/markdown/image?" + md + "&ref=assets%5Cshot.png", raw=True)[0], 200)   # Windows separator
+        for ref in ("../picture.png", "assets/../../picture.png", str(self.sources / "picture.png"), "/etc/passwd", "assets/missing.png",
+                    "../note.txt", "C:/x.png", ""):
+            self.assertIn(self.call("/api/markdown/image?" + md + "&ref=" + urllib.parse.quote(ref), raw=True)[0], (400, 403, 404), ref)
+        self.assertEqual(self.call("/api/markdown/image?" + md + "&ref=assets/shot.png", cookie=False)[0], 403)
 
     def test_batch_add_and_classify_then_delete_keeps_sources(self):
         source = self.sources / "note.txt"
