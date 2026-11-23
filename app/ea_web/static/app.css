@@ -886,12 +886,12 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
 }
 /* Edge and Chrome use these square bars only when the standard scrollbar-color/width are left at auto
    (the base rule at the top of this file sets them for every other look) */
-@supports selector(::-webkit-scrollbar) { :root[data-style="slash"] *, :root[data-style="phantom"] *, :root[data-style="reload"] *, :root[data-style="revival"] *, :root[data-style="viridian"] *, :root[data-style="neko"] * { scrollbar-width: auto; scrollbar-color: auto; } }
-@supports not selector(::-webkit-scrollbar) { :root[data-style="slash"] *, :root[data-style="phantom"] *, :root[data-style="reload"] *, :root[data-style="revival"] *, :root[data-style="viridian"] *, :root[data-style="neko"] * { scrollbar-width: thin; scrollbar-color: var(--ink) transparent; } }
+@supports selector(::-webkit-scrollbar) { :root[data-style="slash"] *, :root[data-style="phantom"] *, :root[data-style="reload"] *, :root[data-style="revival"] *, :root[data-style="viridian"] *, :root[data-style="neko"] *, :root[data-style="cyberpunk"] * { scrollbar-width: auto; scrollbar-color: auto; } }
+@supports not selector(::-webkit-scrollbar) { :root[data-style="slash"] *, :root[data-style="phantom"] *, :root[data-style="reload"] *, :root[data-style="revival"] *, :root[data-style="viridian"] *, :root[data-style="neko"] *, :root[data-style="cyberpunk"] * { scrollbar-width: thin; scrollbar-color: var(--ink) transparent; } }
 /* motion length: 1 normally, close to 0 when Windows asks for less motion (CSS and js/12-motion.js both read it) */
 :root { --motion: 2.25; }
 @media (prefers-reduced-motion: reduce) { :root { --motion: 0.001; } }
-:root:not([data-style="slash"]):not([data-style="phantom"]):not([data-style="reload"]):not([data-style="revival"]):not([data-style="viridian"]):not([data-style="neko"]) { --motion: 0.001; }
+:root:not([data-style="slash"]):not([data-style="phantom"]):not([data-style="reload"]):not([data-style="revival"]):not([data-style="viridian"]):not([data-style="neko"]):not([data-style="cyberpunk"]) { --motion: 0.001; }
 /* motion helpers (js/12-motion.js) */
 .app { overflow: hidden; }
 /* the frozen page sits in a fixed box at the window's corner, so sliding the box moves the copy with it */
@@ -950,6 +950,22 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
   width: 150px;
   background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--neko-pink) 24%, transparent) 30%, color-mix(in srgb, var(--neko-lilac) 26%, transparent) 52%, color-mix(in srgb, var(--neko-cyan) 28%, transparent) 72%, transparent);
   opacity: 0;
+  will-change: transform, opacity;
+}
+.m-cp-scan-host {
+  position: fixed;
+  z-index: 44;
+  pointer-events: none;
+  overflow: hidden;
+}
+.m-cp-scan-beam {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -2px;
+  width: 4px;
+  background: linear-gradient(180deg, var(--cp-portal-cyan, var(--cp-cyan)) 0%, var(--cp-portal-yellow, var(--cp-yellow)) 48%, var(--cp-portal-cyan, var(--cp-cyan)) 100%);
+  box-shadow: -5px 0 0 color-mix(in srgb, var(--cp-portal-crimson, var(--cp-crimson)) 82%, transparent), -14px 0 16px color-mix(in srgb, var(--cp-portal-crimson, var(--cp-crimson)) 34%, transparent), 0 0 14px 1px var(--cp-portal-glow, rgba(0, 240, 255, 0.36));
   will-change: transform, opacity;
 }
 /* P4 Revival Shuffle-Time 3D Tarot Card Flip (js/12-motion.js playTarotFlip) */
@@ -6151,4 +6167,1236 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
   :root[data-style="neko"] .wall-head h1::after,
   :root[data-style="neko"] .page-head h1::before,
   :root[data-style="neko"] .page-head h1::after { top: -12px; width: 16px; height: 14px; }
+}
+
+/* =====================================================================================
+   夜城協議 / Cyberpunk 2077 style (<html data-style="cyberpunk">):
+   CD Projekt Red Kiroshi Optics HUD & Netrunner Databank Shard interface —
+   crimson-obsidian Night City void (dark) / Arasaka tactical daylight slate (light),
+   signature Voltage Yellow (#FCEE0A) + Kiroshi Crimson (#FF2A4D) + Scanner Cyan (#00F0FF),
+   45° chamfered frames (corner-shape: bevel with clean WebKitGTK corner-line fallback),
+   hazard caution micro-stripes, subtle optical scanlines & HUD targeting reticles,
+   monospace // shard telemetry headers, crisp chromatic RGB lock-on feedback, and
+   stepped Kiroshi optical-scanner breach portal transitions (js/12-motion.js cpBreachPortal).
+   Engineering copy, tables, and search hits stay razor-sharp and upright.
+   ===================================================================================== */
+:root {
+  --font-cp-display: "Bahnschrift", "DIN Condensed", "DIN Alternate", "Arial Narrow", "Microsoft JhengHei UI", "Noto Sans CJK TC", sans-serif;
+  --font-cp-mono: var(--font-mono);
+}
+
+/* Pixel-synced Cyberpunk 2077 stepped Kiroshi optical-scanner breach portal (js/12-motion.js) */
+.m-cp-portal {
+  position: fixed;
+  z-index: 48;
+  pointer-events: none;
+  overflow: hidden;
+}
+.m-cp-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.m-cp-edge-glow {
+  fill: none;
+  stroke: var(--cp-portal-glow, rgba(0, 240, 255, 0.34));
+  stroke-width: 16px;
+  stroke-linejoin: miter;
+  vector-effect: non-scaling-stroke;
+}
+.m-cp-edge-crimson {
+  fill: none;
+  stroke: var(--cp-portal-crimson, var(--cp-crimson));
+  stroke-width: 4px;
+  stroke-linejoin: miter;
+  vector-effect: non-scaling-stroke;
+}
+.m-cp-edge-yellow {
+  fill: none;
+  stroke: var(--cp-portal-yellow, var(--cp-yellow));
+  stroke-width: 3.5px;
+  stroke-linejoin: miter;
+  vector-effect: non-scaling-stroke;
+}
+.m-cp-edge-cyan {
+  fill: none;
+  stroke: var(--cp-portal-cyan, var(--cp-cyan));
+  stroke-width: 2.2px;
+  stroke-linejoin: miter;
+  vector-effect: non-scaling-stroke;
+}
+.m-cp-glitch {
+  position: absolute;
+  pointer-events: none;
+  opacity: 0;
+  will-change: transform, opacity;
+}
+.m-cp-glitch-yellow { background: var(--cp-portal-yellow, var(--cp-yellow)); }
+.m-cp-glitch-cyan { background: var(--cp-portal-cyan, var(--cp-cyan)); }
+.m-cp-glitch-crimson { background: var(--cp-portal-crimson, var(--cp-crimson)); }
+
+/* Side-rail Kiroshi target-lock ping (js/12-motion.js cpRailPing) */
+.m-cp-rail-host {
+  position: fixed;
+  z-index: 60;
+  pointer-events: none;
+  overflow: hidden;
+}
+.m-cp-rail-ping {
+  position: absolute;
+  pointer-events: none;
+  transform-origin: left center;
+  border-top: 1.5px solid var(--cp-cyan);
+  border-bottom: 1.5px solid var(--cp-crimson);
+  border-right: 3px solid var(--cp-yellow);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--cp-yellow) 28%, transparent) 0%, color-mix(in srgb, var(--cp-cyan) 16%, transparent) 60%, transparent 100%);
+  will-change: transform, opacity;
+}
+
+.main.m-cp-revealing {
+  position: relative;
+  z-index: 42;
+}
+.detail.m-cp-revealing {
+  z-index: 43;
+}
+.grid.m-cp-revealing,
+.rows.m-cp-revealing,
+.batch.m-cp-revealing {
+  position: relative;
+  z-index: 42;
+}
+
+@keyframes cp-toast-in {
+  0% { opacity: 0; transform: translateX(-28px) skewX(-6deg); }
+  58% { opacity: 1; transform: translateX(4px) skewX(1.5deg); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes cp-dialog-in {
+  0% { opacity: 0; transform: translateY(-10px) scale(0.97); }
+  65% { opacity: 1; transform: translateY(2px) scale(1.005); }
+  100% { opacity: 1; transform: none; }
+}
+
+/* Light & Warm Cyberpunk 2077 tokens: Arasaka / Night City Daylight Tactical Slate */
+:root[data-style="cyberpunk"] {
+  --cp-portal-cyan: var(--cp-cyan-deep);
+  --cp-portal-yellow: var(--cp-yellow);
+  --cp-portal-crimson: var(--cp-crimson-deep);
+  --cp-portal-glow: color-mix(in srgb, var(--cp-cyan-deep) 24%, transparent);
+  --cp-pop-cyan: var(--cp-cyan-deep);
+  --cp-pop-crimson: var(--cp-crimson-deep);
+  --cp-frame: color-mix(in srgb, var(--cp-crimson-deep) 38%, var(--line));
+  --cp-frame-strong: var(--cp-crimson-deep);
+  --cp-border-hover: var(--cp-cyan-deep);
+  --cp-scanline: rgba(14, 9, 12, 0.028);
+  --cp-grid: rgba(184, 16, 44, 0.055);
+  --cp-aura-a: rgba(252, 238, 10, 0.16);
+  --cp-aura-b: rgba(184, 16, 44, 0.08);
+  --cp-glow: rgba(184, 16, 44, 0.16);
+  --cp-glow-cyan: rgba(0, 109, 122, 0.22);
+  --cp-shadow: rgba(14, 9, 12, 0.11);
+  --cp-void: #0B0609;
+  --cp-void-ink: #F5EFEF;
+  --cp-on-yellow: #0B0609;
+}
+/* Dark & Warmdark Cyberpunk 2077 tokens: Kiroshi Optics Crimson-Obsidian Void */
+:root[data-style="cyberpunk"][data-theme="dark"],
+:root[data-style="cyberpunk"][data-theme="warmdark"] {
+  --cp-portal-cyan: var(--cp-cyan);
+  --cp-portal-yellow: var(--cp-yellow);
+  --cp-portal-crimson: var(--cp-crimson);
+  --cp-portal-glow: color-mix(in srgb, var(--cp-cyan) 38%, transparent);
+  --cp-pop-cyan: var(--cp-cyan);
+  --cp-pop-crimson: var(--cp-crimson);
+  --cp-frame: color-mix(in srgb, var(--cp-crimson) 48%, var(--line));
+  --cp-frame-strong: var(--cp-crimson);
+  --cp-border-hover: var(--cp-cyan);
+  --cp-scanline: rgba(255, 42, 77, 0.045);
+  --cp-grid: rgba(255, 42, 77, 0.075);
+  --cp-aura-a: rgba(255, 42, 77, 0.17);
+  --cp-aura-b: rgba(0, 240, 255, 0.085);
+  --cp-glow: rgba(255, 42, 77, 0.28);
+  --cp-glow-cyan: rgba(0, 240, 255, 0.28);
+  --cp-shadow: rgba(4, 1, 3, 0.68);
+  --cp-void: #070305;
+  --cp-void-ink: #F5EFEF;
+  --cp-on-yellow: #0B0609;
+}
+
+/* Palette independence: in its own palette (cyberpunk) it keeps the full Voltage Yellow +
+   Kiroshi Crimson + Scanner Cyan Night City triad; with any other palette, primary accent &
+   structural frame follow --accent and --rail while keeping the tactical HUD geometry. */
+:root[data-style="cyberpunk"]:not([data-palette="cyberpunk"]) {
+  --cp-yellow: var(--accent);
+  --cp-on-yellow: var(--on-accent);
+  --cp-crimson: var(--accent);
+  --cp-crimson-deep: var(--accent-ink);
+  --cp-pop-crimson: var(--accent);
+  --cp-frame-strong: var(--accent);
+  --cp-frame: color-mix(in srgb, var(--accent) 36%, var(--line));
+  --cp-void: var(--rail);
+  --cp-void-ink: var(--rail-ink);
+  --cp-portal-yellow: var(--accent);
+  --cp-portal-crimson: var(--accent);
+  --cp-aura-a: color-mix(in srgb, var(--accent) 14%, transparent);
+  --cp-glow: color-mix(in srgb, var(--accent) 24%, transparent);
+  --cp-hazard: repeating-linear-gradient(-45deg, var(--accent) 0 7px, var(--rail) 7px 14px);
+}
+
+:root[data-style="cyberpunk"] {
+  /* ---- Kiroshi Optics Canvas: Crimson-Obsidian Vignette + Optical Scanlines (window-sized 100vw) ---- */
+  & .main {
+    position: relative;
+    isolation: isolate;
+    overflow: clip;
+    background-color: var(--bg);
+    background-image:
+      radial-gradient(ellipse 68% 42% at 50% 0%, var(--cp-aura-a) 0%, transparent 68%),
+      radial-gradient(ellipse 44% 38% at 94% 96%, var(--cp-aura-b) 0%, transparent 66%),
+      repeating-linear-gradient(0deg, var(--cp-scanline) 0 1px, transparent 1px 4px),
+      linear-gradient(90deg, var(--cp-grid) 1px, transparent 1px),
+      linear-gradient(0deg, var(--cp-grid) 1px, transparent 1px);
+    background-size: 100vw 100%, 100vw 100%, 100vw 4px, 48px 48px, 48px 48px;
+    background-position: left top;
+  }
+  & .main::before, & .main::after {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+    z-index: -1;
+  }
+  /* Top-right Kiroshi HUD calibration corner reticle (pinned to 100vw so opening #detail never shifts it) */
+  & .main::before {
+    width: 112px;
+    height: 112px;
+    left: calc(100vw - var(--rail-w, 232px) - 132px);
+    top: 18px;
+    border-top: 2px solid color-mix(in srgb, var(--cp-pop-crimson) 42%, transparent);
+    border-right: 2px solid color-mix(in srgb, var(--cp-pop-crimson) 42%, transparent);
+    background:
+      linear-gradient(var(--cp-pop-cyan), var(--cp-pop-cyan)) right 10px top 10px / 22px 2px no-repeat,
+      linear-gradient(var(--cp-yellow), var(--cp-yellow)) right 10px top 16px / 10px 2px no-repeat;
+    opacity: 0.72;
+  }
+  /* Bottom-right stepped tactical databank watermark */
+  & .main::after {
+    width: 176px;
+    height: 46px;
+    left: calc(100vw - var(--rail-w, 232px) - 202px);
+    top: calc(100vh - 70px);
+    border-bottom: 2px solid color-mix(in srgb, var(--cp-pop-crimson) 36%, transparent);
+    border-right: 2px solid color-mix(in srgb, var(--cp-pop-cyan) 42%, transparent);
+    background:
+      repeating-linear-gradient(90deg, color-mix(in srgb, var(--cp-pop-crimson) 32%, transparent) 0 4px, transparent 4px 8px) right 12px bottom 10px / 76px 8px no-repeat,
+      linear-gradient(var(--cp-yellow), var(--cp-yellow)) right 96px bottom 10px / 24px 8px no-repeat;
+    opacity: 0.65;
+  }
+
+  /* ---- Side Rail: Night City Kiroshi Command Deck ---- */
+  & .rail {
+    position: relative;
+    overflow-x: hidden;
+    background-color: var(--rail);
+    background-image:
+      linear-gradient(180deg, color-mix(in srgb, var(--cp-crimson) 18%, transparent) 0%, transparent 26%),
+      repeating-linear-gradient(0deg, rgba(255, 42, 77, 0.04) 0 1px, transparent 1px 4px);
+    border-right: 2px solid var(--cp-crimson);
+    box-shadow: inset -3px 0 0 var(--cp-void), inset -4.5px 0 0 color-mix(in srgb, var(--cp-cyan) 55%, transparent);
+  }
+  & .brand {
+    padding: 16px var(--s4) 18px 18px;
+    position: relative;
+  }
+  /* Signature Night City diagonal caution hazard stripe under brand */
+  & .brand::after {
+    content: "";
+    position: absolute;
+    left: 16px;
+    right: 16px;
+    bottom: 0;
+    height: 3px;
+    background: var(--cp-hazard);
+    opacity: 0.92;
+  }
+  /* Chamfered Voltage-Yellow Cyberware Crest */
+  & .brand-mark {
+    width: 38px;
+    height: 36px;
+    border-radius: 0;
+    background: var(--cp-yellow);
+    color: var(--cp-on-yellow);
+    font-family: var(--font-cp-display);
+    font-stretch: condensed;
+    font-weight: 900;
+    font-size: 16px;
+    letter-spacing: 0.04em;
+    clip-path: polygon(0 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%);
+    box-shadow: none;
+    filter: drop-shadow(2px 2px 0 var(--cp-crimson));
+  }
+  & .brand-name {
+    font-family: var(--font-cp-display);
+    font-stretch: condensed;
+    font-weight: 800;
+    font-size: 15px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--cp-void-ink);
+    gap: 3px;
+    min-width: 0;
+  }
+  & .brand-sub {
+    display: inline-block;
+    width: fit-content;
+    font-family: var(--font-cp-mono);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--cp-cyan);
+    border-bottom: 1.5px solid var(--cp-crimson);
+    padding-bottom: 1px;
+  }
+
+  /* Rail section headers with // databank telemetry syntax */
+  & .rail-title {
+    display: inline-flex;
+    align-self: flex-start;
+    align-items: center;
+    gap: 5px;
+    margin: 0 0 var(--s2) 18px;
+    padding: 0 4px 3px 0;
+    border-bottom: 1px solid color-mix(in srgb, var(--cp-crimson) 62%, transparent);
+    color: var(--rail-muted);
+    font-family: var(--font-cp-mono);
+    font-weight: 700;
+    font-size: 10.5px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+  }
+  & .rail-title::before {
+    content: "//";
+    color: var(--cp-crimson);
+    font-weight: 800;
+    letter-spacing: -0.05em;
+    flex: none;
+  }
+  & .rail-fold { padding-left: 14px; gap: 4px; }
+  & .rail-fold .rail-title { margin: 0 0 var(--s2) 0; }
+  & .rail-fold:hover .rail-title { color: var(--cp-cyan); border-bottom-color: var(--cp-cyan); }
+  & .rail-fold-count { color: var(--cp-yellow); font-weight: 800; }
+  & .rail-link { color: var(--rail-muted); font-family: var(--font-cp-mono); font-size: 11px; letter-spacing: 0.08em; }
+  & .rail-link:hover, & .rail-link-on { color: var(--cp-cyan); text-decoration-color: var(--cp-yellow); }
+
+  /* Rail nav items: angular Kiroshi HUD lock-on strips */
+  & .nav {
+    position: relative;
+    isolation: isolate;
+    color: var(--rail-ink);
+    transition: color calc(100ms * var(--motion)) ease;
+  }
+  & .nav::before {
+    content: "";
+    position: absolute;
+    inset: 2px 10px 2px 10px;
+    border-radius: 0;
+    background: color-mix(in srgb, var(--cp-crimson) 12%, transparent);
+    border: 1px solid transparent;
+    opacity: 0;
+    transition: opacity calc(110ms * var(--motion)) ease, border-color calc(110ms * var(--motion)) ease, background-color calc(110ms * var(--motion)) ease;
+    z-index: -1;
+  }
+  & .nav:hover:not(.nav-active) {
+    background: transparent;
+    color: var(--cp-cyan);
+  }
+  & .nav:hover:not(.nav-active)::before {
+    opacity: 1;
+    border-color: color-mix(in srgb, var(--cp-cyan) 65%, transparent);
+    background: color-mix(in srgb, var(--cp-cyan) 10%, transparent);
+  }
+  & .nav:hover:not(.nav-active) .nav-label { transform: translateX(3px); }
+  & .nav:hover:not(.nav-active) .nav-count { color: var(--cp-cyan); }
+
+  & .nav-active {
+    background: transparent;
+    color: var(--cp-void-ink);
+    font-weight: 700;
+  }
+  & .nav-active::before {
+    opacity: 1;
+    background: linear-gradient(90deg, color-mix(in srgb, var(--cp-crimson) 30%, transparent) 0%, color-mix(in srgb, var(--cp-crimson) 12%, transparent) 72%, color-mix(in srgb, var(--cp-cyan) 10%, transparent) 100%);
+    border-color: color-mix(in srgb, var(--cp-crimson) 82%, transparent);
+    box-shadow: inset 3.5px 0 0 var(--cp-yellow), inset -2px 0 0 var(--cp-cyan), 0 0 14px color-mix(in srgb, var(--cp-crimson) 24%, transparent);
+  }
+  & .nav-active .nav-label { transform: translateX(4px); color: var(--cp-void-ink); }
+  & .nav-active .nav-count { color: var(--cp-yellow); font-family: var(--font-cp-mono); font-weight: 800; }
+  & .nav-active .nav-mark {
+    width: 8px;
+    height: 8px;
+    align-self: center;
+    flex: none;
+    background: var(--cp-yellow);
+    clip-path: polygon(0 0, 100% 50%, 0 100%);
+  }
+  & .nav-box {
+    width: 7px;
+    height: 7px;
+    border-radius: 0;
+    border: 1.5px solid color-mix(in srgb, var(--cp-crimson) 75%, transparent);
+  }
+  & .nav-sub.nav-active .nav-box {
+    background: var(--cp-yellow);
+    border-color: var(--cp-cyan);
+    box-shadow: 0 0 8px color-mix(in srgb, var(--cp-yellow) 65%, transparent);
+  }
+  & .nav-count-hot {
+    background: var(--cp-yellow);
+    color: var(--cp-on-yellow) !important;
+    padding: 1px 8px;
+    font-family: var(--font-cp-mono);
+    font-weight: 800;
+    border-radius: 0;
+    clip-path: polygon(0 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%);
+    box-shadow: none;
+  }
+  & .nav-active .nav-count-hot {
+    background: var(--cp-yellow);
+    color: var(--cp-on-yellow) !important;
+  }
+
+  /* Rail footer */
+  & .rail-foot {
+    border-top: 0;
+    position: relative;
+    padding-top: 16px;
+  }
+  & .rail-foot::before {
+    content: "";
+    position: absolute;
+    left: 16px;
+    right: 16px;
+    top: 0;
+    height: 2px;
+    background: linear-gradient(90deg, var(--cp-crimson) 0 42%, var(--cp-yellow) 42% 66%, var(--cp-cyan) 66% 100%);
+    opacity: 0.85;
+  }
+  & .dot { border-radius: 0; }
+  & .dot-on {
+    background: var(--cp-cyan);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--cp-cyan) 28%, transparent), 0 0 10px var(--cp-cyan);
+  }
+  & .rail .btn {
+    border-radius: 0;
+    border: 1px solid color-mix(in srgb, var(--cp-crimson) 64%, transparent);
+    background: color-mix(in srgb, var(--cp-void) 84%, #260E16);
+    color: var(--cp-void-ink);
+    font-family: var(--font-cp-mono);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    box-shadow: none;
+  }
+  & .rail .btn:hover {
+    border-color: var(--cp-cyan);
+    color: var(--cp-cyan);
+    background: color-mix(in srgb, var(--cp-cyan) 12%, var(--cp-void));
+    transform: translateY(-1px);
+    box-shadow: 2px 2px 0 var(--cp-crimson);
+  }
+  & .rail .btn-rail-on {
+    background: var(--cp-yellow);
+    border-color: var(--cp-yellow);
+    color: var(--cp-on-yellow);
+    font-weight: 800;
+    box-shadow: 2px 2px 0 var(--cp-crimson);
+  }
+  & .rail .btn-rail-on:hover {
+    background: var(--cp-yellow);
+    color: var(--cp-on-yellow);
+    border-color: var(--cp-cyan);
+  }
+
+  /* ---- Night City Cyberware Headline Plaques ---- */
+  & .wall-head {
+    padding-top: 8px;
+    transition: margin-top calc(150ms * var(--motion)) ease, opacity calc(110ms * var(--motion)) ease-out, transform calc(150ms * var(--motion)) ease;
+  }
+  & .page-head { padding-top: 4px; }
+  & .wall-folded .wall-head {
+    display: flex;
+    margin-top: var(--fold, -112px);
+    opacity: 0;
+    transform: translateY(-10px);
+    pointer-events: none;
+    visibility: hidden;
+    transition: margin-top calc(150ms * var(--motion)) ease, opacity calc(110ms * var(--motion)) ease-in, transform calc(150ms * var(--motion)) ease-in, visibility 0s linear calc(150ms * var(--motion));
+  }
+  & .eyebrow {
+    gap: 8px;
+    font-family: var(--font-cp-mono);
+    font-weight: 800;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--cp-pop-crimson);
+  }
+  /* Angular tactical telemetry block in eyebrow */
+  & .hatch-mark {
+    width: 18px;
+    height: 10px;
+    background: var(--cp-hazard);
+    border-left: 3px solid var(--cp-pop-cyan);
+  }
+  & .wall-head h1, & .page-head h1 {
+    position: relative;
+    display: inline-block;
+    margin-top: 4px;
+    background: var(--cp-void);
+    color: var(--cp-void-ink);
+    font-family: var(--font-cp-display);
+    font-stretch: condensed;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    padding: 6px 26px 8px 18px;
+    border-radius: 0;
+    border: 1.5px solid var(--cp-crimson);
+    border-left: 6px solid var(--cp-yellow);
+    box-shadow: 4px 4px 0 var(--cp-pop-crimson), 0 0 20px var(--cp-glow);
+    transition: text-shadow calc(120ms * var(--motion)) ease, border-color calc(120ms * var(--motion)) ease;
+  }
+  & .wall-head h1:hover, & .page-head h1:hover {
+    border-color: var(--cp-cyan);
+    text-shadow: -2px 0 0 color-mix(in srgb, var(--cp-cyan) 72%, transparent), 2px 0 0 color-mix(in srgb, var(--cp-crimson) 72%, transparent);
+  }
+  /* Cyan top-right telemetry micro-notch on headline plaque */
+  & .wall-head h1::after, & .page-head h1::after {
+    content: "";
+    position: absolute;
+    top: 4px;
+    right: 6px;
+    width: 12px;
+    height: 3px;
+    background: var(--cp-cyan);
+    pointer-events: none;
+  }
+  & .title-row { align-items: center; gap: 14px; }
+  & .count {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 12px;
+    border-radius: 0;
+    background: var(--card);
+    color: var(--accent-ink);
+    border: 1.5px solid var(--cp-frame-strong);
+    border-left: 4px solid var(--cp-pop-cyan);
+    font-family: var(--font-cp-mono);
+    font-weight: 800;
+    font-size: 12.5px;
+    letter-spacing: 0.1em;
+    box-shadow: 2px 2px 0 var(--cp-pop-crimson);
+  }
+
+  /* ---- Search Bar: Kiroshi Scanner Input Terminal ---- */
+  & .search {
+    border-radius: 0;
+    border: 1.5px solid var(--cp-frame);
+    border-left: 4px solid var(--cp-frame-strong);
+    background: var(--card);
+    padding-left: 14px;
+    padding-right: 12px;
+    box-shadow: 0 4px 14px var(--cp-shadow);
+    transition: border-color calc(110ms * var(--motion)) ease, box-shadow calc(110ms * var(--motion)) ease;
+  }
+  & .search:focus-within {
+    border-color: var(--cp-border-hover);
+    border-left-color: var(--cp-yellow);
+    box-shadow: 0 0 0 1px var(--cp-border-hover), 3px 3px 0 var(--cp-pop-crimson), 0 0 18px var(--cp-glow-cyan);
+  }
+  & .search.searching::after {
+    background: linear-gradient(90deg, var(--cp-pop-crimson), var(--cp-yellow), var(--cp-pop-cyan));
+  }
+  & .kbd {
+    border-radius: 0;
+    background: var(--cp-void);
+    color: var(--cp-yellow);
+    border: 1px solid var(--cp-crimson);
+    font-family: var(--font-cp-mono);
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    padding: 2px 8px;
+  }
+
+  /* ---- Sharp Angular Chamfered Buttons, Chips & Segmented Controls ---- */
+  & .btn, & .chip-btn {
+    border-radius: 0;
+    border: 1.5px solid var(--cp-frame);
+    background: var(--card);
+    clip-path: none;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    transition: border-color calc(100ms * var(--motion)) ease, background-color calc(100ms * var(--motion)) ease, box-shadow calc(120ms * var(--motion)) ease, color calc(90ms * var(--motion)) ease, transform calc(110ms * var(--motion)) cubic-bezier(.12, .92, .22, 1);
+  }
+  & .btn:hover, & .chip-btn:hover {
+    border-color: var(--cp-border-hover);
+    background: color-mix(in srgb, var(--cp-pop-cyan) 10%, var(--card));
+    color: var(--ink);
+    filter: none;
+    transform: translate(-1px, -1px);
+    box-shadow: 3px 3px 0 var(--cp-pop-crimson), 0 0 12px var(--cp-glow-cyan);
+  }
+  & .btn:active, & .chip-btn:active { transform: translate(1px, 1px); box-shadow: none; }
+
+  /* Iconic Cyberpunk 2077 Voltage-Yellow Primary CTA */
+  & .btn-primary {
+    background: var(--accent);
+    color: var(--on-accent);
+    border: 1.5px solid var(--cp-on-yellow);
+    border-right: 4px solid var(--cp-pop-crimson);
+    padding: 0 22px;
+    font-family: var(--font-cp-display);
+    font-stretch: condensed;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    box-shadow: 3px 3px 0 var(--cp-pop-crimson);
+  }
+  & .btn-primary:hover {
+    background: var(--cp-void);
+    color: var(--cp-yellow);
+    border-color: var(--cp-cyan);
+    border-right-color: var(--cp-cyan);
+    box-shadow: 3px 3px 0 var(--cp-cyan), 0 0 16px var(--cp-glow-cyan);
+  }
+  & .btn-ink {
+    background: var(--cp-void);
+    color: var(--cp-void-ink);
+    border: 1.5px solid var(--cp-crimson);
+    box-shadow: 2px 2px 0 var(--cp-yellow);
+    opacity: 1;
+  }
+  & .btn-ink:hover {
+    background: var(--accent);
+    color: var(--on-accent);
+    border-color: var(--cp-pop-crimson);
+    box-shadow: 3px 3px 0 var(--cp-pop-cyan);
+  }
+  & .chip-btn-on {
+    background: color-mix(in srgb, var(--cp-pop-crimson) 14%, var(--card));
+    color: var(--ink);
+    border-color: var(--cp-frame-strong);
+    box-shadow: inset 3px 0 0 var(--cp-yellow), 2px 2px 0 var(--cp-pop-crimson);
+    font-weight: 800;
+  }
+  & .btn-danger {
+    background: var(--danger);
+    border-color: var(--danger);
+    color: #FFFFFF;
+  }
+  & .btn-danger:hover {
+    background: var(--cp-void);
+    color: var(--danger);
+    border-color: var(--danger);
+    box-shadow: 3px 3px 0 var(--danger);
+  }
+  & .btn-danger-quiet { border-color: var(--danger); color: var(--danger); }
+
+  & .select, & .input {
+    border-radius: 0;
+    border: 1.5px solid var(--cp-frame);
+    background: var(--card);
+  }
+  & .select:focus, & .input:focus {
+    border-color: var(--cp-border-hover);
+    box-shadow: 0 0 0 1px var(--cp-border-hover), 2px 2px 0 var(--cp-pop-crimson);
+  }
+
+  & .segs { gap: 4px; flex-wrap: wrap; }
+  & .seg {
+    border-radius: 0;
+    border: 1.5px solid var(--cp-frame);
+    background: var(--card);
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    transition: background-color calc(90ms * var(--motion)) ease, border-color calc(90ms * var(--motion)) ease, color calc(90ms * var(--motion)) ease;
+  }
+  & .seg + .seg { border-left: 1.5px solid var(--cp-frame); }
+  & .seg-text { padding: 0 14px; }
+  & .seg:hover:not(.seg-on) {
+    background: color-mix(in srgb, var(--cp-pop-cyan) 10%, var(--card));
+    border-color: var(--cp-border-hover);
+    color: var(--ink);
+  }
+  & .seg-on {
+    background: var(--accent);
+    border-color: var(--cp-on-yellow);
+    color: var(--on-accent);
+    font-weight: 800;
+    position: relative;
+    z-index: 1;
+    box-shadow: 2px 2px 0 var(--cp-pop-crimson);
+  }
+
+  & .chip {
+    border-radius: 0;
+    border: 1.5px solid var(--cp-frame);
+    background: var(--card);
+    font-family: var(--font-cp-mono);
+    font-weight: 700;
+    font-size: 12px;
+    padding: 0 11px;
+  }
+  & .chip-on, & .chip.opt-on {
+    background: var(--accent);
+    color: var(--on-accent);
+    border-color: var(--cp-on-yellow);
+    font-weight: 800;
+    box-shadow: 2px 2px 0 var(--cp-pop-crimson);
+  }
+
+  /* ---- Batch Bar: Tactical Caution Command Strip ---- */
+  & .batch {
+    position: relative;
+    border-radius: 0;
+    border: 1.5px solid var(--cp-frame-strong);
+    border-top: 4px solid var(--cp-yellow);
+    background: var(--panel);
+    box-shadow: 3px 3px 0 var(--cp-pop-crimson), 0 8px 20px var(--cp-shadow);
+  }
+
+  /* ---- Databank Shard Cards (Sharp 45° Chamfered Tactical Panels) ---- */
+  & .grid { gap: 16px; }
+  & .grid-dense { gap: 12px; }
+  & .card {
+    border-radius: 0;
+    border: 1.5px solid var(--cp-frame);
+    border-top: 3px solid var(--kind, var(--cp-frame-strong));
+    box-shadow: 0 4px 14px var(--cp-shadow);
+    transition: transform calc(130ms * var(--motion)) cubic-bezier(.12, .92, .22, 1), box-shadow calc(130ms * var(--motion)) ease, border-color calc(110ms * var(--motion)) ease;
+  }
+  & .grid .card:hover {
+    border-color: var(--cp-border-hover);
+    transform: translate(-2px, -3px);
+    box-shadow: 4px 4px 0 var(--cp-pop-crimson), 0 0 20px var(--cp-glow-cyan);
+  }
+  & .card-active {
+    border-color: var(--active, var(--accent));
+    outline: 2px solid var(--active, var(--accent));
+    outline-offset: -1px;
+    box-shadow: 4px 4px 0 var(--cp-pop-crimson), 0 0 20px var(--cp-glow);
+  }
+  & .card-picked {
+    border-color: var(--cp-border-hover);
+    box-shadow: 0 0 0 2px var(--cp-border-hover), 4px 4px 0 var(--cp-yellow);
+  }
+  & .card .tag-type {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: var(--cp-void);
+    color: var(--cp-void-ink);
+    border-radius: 0;
+    border-right: 1.5px solid color-mix(in srgb, var(--cp-crimson) 68%, transparent);
+    border-bottom: 2px solid var(--kind, var(--cp-yellow));
+    padding: 3px 12px 3px 9px;
+    font-family: var(--font-cp-mono);
+    font-weight: 800;
+    letter-spacing: 0.08em;
+  }
+  & .card .tag-type::before {
+    content: "//";
+    color: var(--kind, var(--cp-yellow));
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: -0.06em;
+    flex: none;
+  }
+  & .card .tag-type .meta { color: color-mix(in srgb, var(--cp-void-ink) 74%, transparent); }
+  & .grid-dense .cover-none {
+    border-bottom: 1px solid color-mix(in srgb, var(--cp-frame) 75%, transparent);
+    height: 30px;
+  }
+  & .state-badge {
+    display: inline-block;
+    border-radius: 0;
+    background: var(--accent);
+    color: var(--on-accent);
+    padding: 1px 8px;
+    font-family: var(--font-cp-mono);
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    box-shadow: 2px 2px 0 var(--cp-pop-crimson);
+  }
+  & .cover-glyph {
+    background-color: var(--cover);
+    background-image:
+      repeating-linear-gradient(0deg, var(--cp-scanline) 0 1px, transparent 1px 4px),
+      linear-gradient(135deg, color-mix(in srgb, var(--cp-pop-crimson) 12%, transparent) 0%, transparent 48%, color-mix(in srgb, var(--cp-pop-cyan) 10%, transparent) 100%);
+  }
+  & .glyph {
+    font-family: var(--font-cp-display);
+    font-stretch: condensed;
+    font-weight: 900;
+    letter-spacing: 0.06em;
+    color: var(--ink);
+    text-shadow: -2px 0 0 color-mix(in srgb, var(--cp-pop-cyan) 42%, transparent), 2px 0 0 color-mix(in srgb, var(--cp-pop-crimson) 42%, transparent);
+  }
+  & .pick-wrap {
+    z-index: 4;
+    border-radius: 0;
+    border-left: 1.5px solid var(--cp-frame);
+    border-bottom: 1.5px solid var(--cp-frame);
+    background: var(--card);
+  }
+  & .tag {
+    border-radius: 0;
+    border: 1px solid var(--cp-frame);
+    background: color-mix(in srgb, var(--cp-pop-crimson) 6%, var(--card));
+    font-family: var(--font-cp-mono);
+    font-size: 11px;
+    letter-spacing: 0.04em;
+    padding: 1px 8px;
+  }
+  & .tag::before {
+    content: "";
+    display: inline-block;
+    width: 4px;
+    height: 8px;
+    margin: 0 5px 1px 0;
+    vertical-align: middle;
+    background: var(--cp-pop-cyan);
+  }
+  & .tag-more::before { display: none; }
+  & .cat-mark {
+    width: 8px;
+    height: 8px;
+    background: var(--cp-pop-crimson);
+    clip-path: polygon(0 0, 100% 0, 100% 62%, 62% 100%, 0 100%);
+  }
+
+  /* ---- List View: Netrunner Index Table ---- */
+  & .row-head {
+    border-radius: 0;
+    background: var(--cp-void);
+    color: var(--cp-void-ink);
+    border: 1.5px solid color-mix(in srgb, var(--cp-crimson) 62%, transparent);
+    border-bottom: 3px solid var(--cp-yellow);
+    font-family: var(--font-cp-mono);
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+  & .rows .row-card {
+    border-radius: 0;
+    border: 1.5px solid var(--cp-frame);
+    border-left: 4px solid var(--kind, var(--cp-frame-strong));
+    box-shadow: none;
+  }
+  & .rows .row-card:hover {
+    background: color-mix(in srgb, var(--cp-pop-cyan) 8%, var(--card));
+    border-color: var(--cp-border-hover);
+    transform: translateX(2px);
+    box-shadow: 3px 3px 0 var(--cp-pop-crimson);
+  }
+  & .rows .row-card.card-active {
+    background: color-mix(in srgb, var(--cp-pop-crimson) 11%, var(--card));
+    outline: 2px solid var(--active, var(--accent));
+    outline-offset: -2px;
+  }
+
+  /* ---- Detail Panel: Cyberpunk 2077 Databank Shard Dossier ---- */
+  & .detail {
+    border-left: 2px solid var(--cp-frame-strong);
+    background-color: var(--panel);
+    background-image: repeating-linear-gradient(0deg, var(--cp-scanline) 0 1px, transparent 1px 4px);
+    box-shadow: inset 3px 0 0 var(--panel), inset 4.5px 0 0 color-mix(in srgb, var(--cp-pop-cyan) 65%, transparent), -12px 0 32px rgba(7, 3, 5, 0.45);
+  }
+  & .d-head {
+    background: linear-gradient(124deg, var(--cp-void) 0 70%, color-mix(in srgb, var(--cp-crimson) 26%, var(--cp-void)) 70.3% 75%, var(--cp-void) 75.3%);
+    border-bottom: 3px solid var(--cp-yellow);
+    color: var(--cp-void-ink);
+  }
+  & .d-head .d-code {
+    color: var(--cp-cyan);
+    font-family: var(--font-cp-mono);
+    font-weight: 800;
+    letter-spacing: 0.14em;
+  }
+  & .d-head .tag-type {
+    border-radius: 0;
+    background: color-mix(in srgb, var(--cp-crimson) 22%, transparent);
+    color: var(--cp-void-ink);
+    border: 1.5px solid var(--cp-crimson);
+    padding: 2px 10px;
+    font-family: var(--font-cp-mono);
+    font-weight: 700;
+  }
+  & .d-head .btn {
+    background: color-mix(in srgb, var(--cp-void) 82%, #280E16);
+    color: var(--cp-void-ink);
+    border: 1.5px solid color-mix(in srgb, var(--cp-crimson) 72%, transparent);
+  }
+  & .d-head .btn:hover {
+    background: var(--cp-yellow);
+    color: var(--cp-on-yellow);
+    border-color: var(--cp-cyan);
+    box-shadow: 2px 2px 0 var(--cp-cyan);
+  }
+  & .d-title h2 {
+    font-family: var(--font-cp-display);
+    font-stretch: condensed;
+    letter-spacing: 0.03em;
+    border-bottom: 2px solid color-mix(in srgb, var(--cp-frame-strong) 55%, transparent);
+    padding-bottom: 8px;
+  }
+  & .state-pill {
+    border-radius: 0;
+    font-family: var(--font-cp-mono);
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    padding: 3px 11px;
+  }
+  & .state-pill-open {
+    background: var(--accent);
+    color: var(--on-accent);
+    box-shadow: 2px 2px 0 var(--cp-pop-crimson);
+  }
+  & .d-label {
+    display: inline-flex;
+    align-self: flex-start;
+    align-items: center;
+    gap: 6px;
+    background: var(--cp-void);
+    color: var(--cp-void-ink);
+    border: 1px solid var(--cp-crimson);
+    border-left: 4px solid var(--cp-yellow);
+    border-radius: 0;
+    padding: 3px 14px 3px 10px;
+    font-family: var(--font-cp-mono);
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+  & .d-label::before {
+    content: "//";
+    width: auto;
+    height: auto;
+    background: none;
+    color: var(--cp-cyan);
+    font-size: 11px;
+    line-height: 1;
+  }
+  & .d-label .d-count { color: var(--cp-yellow); font-weight: 800; }
+  & .file, & .hit-file {
+    border-radius: 0;
+    border: 1.5px solid var(--cp-frame);
+    border-left: 4px solid var(--cp-pop-cyan);
+    transition: transform calc(110ms * var(--motion)) cubic-bezier(.12, .92, .22, 1), border-color calc(100ms * var(--motion)) ease, box-shadow calc(110ms * var(--motion)) ease;
+  }
+  & .file:hover, & .hit-file:hover {
+    border-color: var(--cp-border-hover);
+    border-left-color: var(--cp-yellow);
+    transform: translate(-1px, -1px);
+    box-shadow: 3px 3px 0 var(--cp-pop-crimson);
+  }
+  & .file-ext {
+    border-radius: 0;
+    background: var(--accent);
+    color: var(--on-accent);
+    padding: 2px 8px;
+    font-family: var(--font-cp-mono);
+    font-weight: 800;
+  }
+  & .d-notes {
+    border-radius: 0;
+    border: 1.5px solid var(--cp-frame);
+    border-left: 4px solid var(--cp-frame-strong);
+  }
+  & .d-foot {
+    border-top: 1.5px solid var(--cp-frame);
+    background: var(--panel);
+  }
+
+  /* ---- Tactical Panels, Settings, Vocab, Watch, Import, Onboarding ---- */
+  & .panel {
+    border-radius: 0;
+    border: 1.5px solid var(--cp-frame);
+    border-top: 3px solid var(--cp-frame-strong);
+    box-shadow: 0 6px 20px var(--cp-shadow);
+  }
+  & .panel h2 {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--font-cp-display);
+    font-stretch: condensed;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+  & .panel h2::before {
+    content: "//";
+    color: var(--cp-pop-crimson);
+    font-family: var(--font-cp-mono);
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: -0.06em;
+    flex: none;
+  }
+  & .page-foot { border-top: 1.5px solid var(--cp-frame); }
+  & .vgroup-head { border-bottom: 2px solid var(--cp-frame-strong); }
+  & .vrow-on { box-shadow: inset 4px 0 0 var(--cp-yellow); }
+  & .start {
+    border-radius: 0;
+    border: 2px solid var(--cp-frame-strong);
+    border-top: 5px solid var(--cp-yellow);
+    box-shadow: 4px 4px 0 var(--cp-pop-crimson), 0 12px 28px var(--cp-shadow);
+  }
+  & .start-step {
+    border-radius: 0;
+    border: 1.5px solid var(--cp-frame);
+  }
+  & .start-no {
+    border-radius: 0;
+    border: 1.5px solid var(--cp-frame-strong);
+    font-family: var(--font-cp-mono);
+    font-weight: 800;
+  }
+  & .start-done .start-no {
+    background: var(--accent);
+    color: var(--on-accent);
+    border-color: var(--cp-on-yellow);
+  }
+
+  /* Kiroshi Optical NO_SIGNAL EMPTY state */
+  & .empty { position: relative; }
+  & .empty-code {
+    position: relative;
+    isolation: isolate;
+    font-family: var(--font-cp-display);
+    font-stretch: condensed;
+    font-weight: 900;
+    font-size: 48px;
+    letter-spacing: 0.16em;
+    padding: 42px 44px 56px;
+    color: var(--ink);
+    text-shadow: -3px 0 0 color-mix(in srgb, var(--cp-pop-cyan) 55%, transparent), 3px 0 0 color-mix(in srgb, var(--cp-pop-crimson) 55%, transparent);
+  }
+  & .empty-code::before {
+    content: "";
+    position: absolute;
+    inset: 14px 12px 28px 12px;
+    border: 1.5px solid color-mix(in srgb, var(--cp-pop-crimson) 48%, transparent);
+    border-left: 4px solid var(--cp-yellow);
+    border-right: 4px solid var(--cp-pop-cyan);
+    z-index: -1;
+    pointer-events: none;
+  }
+  & .empty-code::after {
+    content: "// NO_SIGNAL [0x00] :: KIROSHI_OPTICS";
+    position: absolute;
+    left: 50%;
+    bottom: 8px;
+    transform: translateX(-50%);
+    white-space: nowrap;
+    font-family: var(--font-cp-mono);
+    font-size: 11.5px;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    color: var(--accent-ink);
+    text-shadow: none;
+    pointer-events: none;
+  }
+
+  /* ---- Breach Protocol Dialogs, Popovers, Toasts, Drop Zone ---- */
+  & .dialog {
+    position: relative;
+    overflow: hidden;
+    border-radius: 0;
+    border: 2px solid var(--cp-frame-strong);
+    box-shadow: 5px 5px 0 var(--cp-yellow), 0 22px 48px rgba(7, 3, 5, 0.62), 0 0 28px var(--cp-glow);
+    animation: cp-dialog-in calc(190ms * var(--motion)) cubic-bezier(.12, .92, .22, 1);
+  }
+  & .dialog::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 6px;
+    background: var(--cp-hazard);
+    pointer-events: none;
+  }
+  & .dialog-head .micro {
+    display: inline-flex;
+    align-self: flex-start;
+    align-items: center;
+    gap: 6px;
+    border-radius: 0;
+    background: var(--cp-void);
+    border: 1px solid var(--cp-crimson);
+    border-left: 4px solid var(--cp-yellow);
+    color: var(--cp-cyan);
+    font-family: var(--font-cp-mono);
+    font-weight: 800;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    padding: 2px 11px;
+    margin-bottom: 6px;
+  }
+  & .dialog-head .micro::before {
+    content: "//";
+    color: var(--cp-crimson);
+    font-weight: 800;
+  }
+  & .popover {
+    border-radius: 0;
+    border: 1.5px solid var(--cp-frame-strong);
+    border-top: 3px solid var(--cp-yellow);
+    box-shadow: 4px 4px 0 var(--cp-pop-crimson), 0 14px 30px var(--cp-shadow);
+  }
+  & .menu-item {
+    border-radius: 0;
+    font-weight: 700;
+    transition: background-color calc(80ms * var(--motion)) ease, color calc(80ms * var(--motion)) ease;
+  }
+  & .menu-item:hover {
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+  & .toast {
+    border-radius: 0;
+    background: var(--cp-void);
+    color: var(--cp-void-ink);
+    border: 1.5px solid var(--cp-crimson);
+    border-left: 6px solid var(--cp-yellow);
+    padding: 10px 22px 10px 16px;
+    font-family: var(--font-cp-mono);
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    box-shadow: 4px 4px 0 var(--cp-cyan), 0 12px 28px rgba(7, 3, 5, 0.62);
+    animation: cp-toast-in calc(210ms * var(--motion)) cubic-bezier(.12, .92, .22, 1);
+  }
+  & .toast::before {
+    content: "//";
+    color: var(--cp-cyan);
+    font-weight: 800;
+    letter-spacing: -0.06em;
+    flex: none;
+  }
+  & .toast-action { color: var(--cp-yellow); font-family: var(--font-cp-mono); font-weight: 800; }
+  & .drop-overlay {
+    background: rgba(7, 3, 5, 0.88);
+    background-image:
+      radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--cp-crimson) 24%, transparent) 0%, transparent 56%),
+      repeating-linear-gradient(0deg, rgba(255, 42, 77, 0.07) 0 1px, transparent 1px 4px);
+  }
+  & .drop-box {
+    border-radius: 0;
+    border: 2px solid var(--cp-yellow);
+    background: var(--cp-void);
+    color: var(--cp-void-ink);
+    box-shadow: 6px 6px 0 var(--cp-crimson), 0 0 36px color-mix(in srgb, var(--cp-cyan) 28%, transparent);
+  }
+  & .drop-box strong {
+    font-family: var(--font-cp-display);
+    font-stretch: condensed;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--cp-yellow);
+  }
+  & .drop-box .hint { color: var(--cp-cyan); font-family: var(--font-cp-mono); }
+
+  /* ---- Scrollbars: Sharp Tactical Neon Thumb ---- */
+  & ::-webkit-scrollbar { width: 10px; height: 10px; }
+  & ::-webkit-scrollbar-track { background: transparent; }
+  & ::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--cp-frame-strong) 62%, var(--line)); border: 2px solid transparent; border-radius: 0; background-clip: padding-box; }
+  & ::-webkit-scrollbar-thumb:hover, & ::-webkit-scrollbar-thumb:active { background: var(--cp-yellow); background-clip: padding-box; }
+  & .rail ::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--cp-crimson) 55%, transparent); border-radius: 0; background-clip: padding-box; }
+  & .rail ::-webkit-scrollbar-thumb:hover { background: var(--cp-cyan); background-clip: padding-box; }
+}
+
+/* Sharp machined cyberware checkboxes */
+:root[data-style="cyberpunk"] :is(.pick, .check input[type="checkbox"], .vrow-pick input, .batch input[type="checkbox"]) {
+  appearance: none; -webkit-appearance: none;
+  width: 16px; height: 16px; margin: 0; flex: none;
+  display: inline-grid; place-items: center;
+  background: var(--card); border: 1.5px solid var(--cp-frame-strong);
+  border-radius: 0; cursor: pointer;
+  transition: background-color calc(90ms * var(--motion)) ease, border-color calc(90ms * var(--motion)) ease;
+}
+:root[data-style="cyberpunk"] :is(.pick, .check input[type="checkbox"], .vrow-pick input, .batch input[type="checkbox"]):hover {
+  border-color: var(--cp-border-hover);
+}
+:root[data-style="cyberpunk"] :is(.pick, .check input[type="checkbox"], .vrow-pick input, .batch input[type="checkbox"]):is(:checked, :indeterminate) {
+  background: var(--accent); border-color: var(--cp-on-yellow);
+}
+:root[data-style="cyberpunk"] :is(.pick, .check input[type="checkbox"], .vrow-pick input, .batch input[type="checkbox"]):checked::after {
+  content: ""; width: 8px; height: 4px; border-left: 2px solid var(--on-accent); border-bottom: 2px solid var(--on-accent); transform: translateY(-1px) rotate(-45deg);
+}
+:root[data-style="cyberpunk"] :is(.pick, .check input[type="checkbox"], .vrow-pick input, .batch input[type="checkbox"]):indeterminate::after {
+  content: ""; width: 8px; height: 2px; background: var(--on-accent);
+}
+:root[data-style="cyberpunk"] :is(.pick, .check input[type="checkbox"], .vrow-pick input, .batch input[type="checkbox"]):focus-visible {
+  outline: 2px solid var(--cp-border-hover); outline-offset: 2px;
+}
+:root[data-style="cyberpunk"] .rows .row-card .pick-wrap { border: 0; background: transparent; }
+
+/* Signature Cyberpunk 2077 45° chamfered corners with intact borders (Chromium/Edge) */
+@supports (corner-shape: bevel) {
+  :root[data-style="cyberpunk"] {
+    & .brand-mark { clip-path: none; border-radius: 0 0 9px 0; corner-shape: bevel; }
+    & .nav::before { border-radius: 0 0 8px 0; corner-shape: bevel; }
+    & .nav-count-hot { clip-path: none; border-radius: 0 0 6px 0; corner-shape: bevel; }
+    & .wall-head h1, & .page-head h1 { border-radius: 0 0 14px 0; corner-shape: bevel; }
+    & .count { border-radius: 0 0 7px 0; corner-shape: bevel; }
+    & .search { border-radius: 0 0 10px 0; corner-shape: bevel; }
+    & .btn, & .chip-btn { border-radius: 0 0 8px 0; corner-shape: bevel; }
+    & .seg { border-radius: 0 0 6px 0; corner-shape: bevel; }
+    & .chip { border-radius: 0 0 6px 0; corner-shape: bevel; }
+    & .batch { border-radius: 0 0 10px 0; corner-shape: bevel; }
+    & .grid .card, & .file, & .hit-file, & .start-step { border-radius: 0 0 14px 0; corner-shape: bevel; }
+    & .card .tag-type { border-radius: 0 0 9px 0; corner-shape: bevel; }
+    & .d-label { border-radius: 0 0 9px 0; corner-shape: bevel; }
+    & .panel, & .dialog, & .start { border-radius: 0 0 16px 0; corner-shape: bevel; }
+    & .popover { border-radius: 0 0 10px 0; corner-shape: bevel; }
+    & .toast { border-radius: 0 0 10px 0; corner-shape: bevel; }
+    & .drop-box { border-radius: 0 0 18px 0; corner-shape: bevel; }
+  }
+}
+/* WebKitGTK fallback: crisp diagonal corner-tick bracket on cards so the chamfer motif stays alive without breaking borders */
+@supports not (corner-shape: bevel) {
+  :root[data-style="cyberpunk"] .grid .card::after {
+    content: "";
+    position: absolute;
+    right: 4px;
+    bottom: 4px;
+    width: 10px;
+    height: 10px;
+    pointer-events: none;
+    border-right: 2px solid var(--cp-pop-crimson);
+    border-bottom: 2px solid var(--cp-pop-crimson);
+    opacity: 0.72;
+  }
+  :root[data-style="cyberpunk"] .grid .card:hover::after,
+  :root[data-style="cyberpunk"] .grid .card.card-active::after {
+    border-color: var(--cp-border-hover);
+    opacity: 1;
+  }
+}
+
+/* Narrow windows in Cyberpunk 2077: compact tactical icon rail stays crisp with zero overflow */
+@media (max-width: 900px) {
+  :root[data-style="cyberpunk"] .brand { padding: 14px 0; }
+  :root[data-style="cyberpunk"] .brand::after { left: 8px; right: 8px; }
+  :root[data-style="cyberpunk"] .brand-mark { width: 34px; height: 32px; font-size: 14px; }
+  :root[data-style="cyberpunk"] .rail-title,
+  :root[data-style="cyberpunk"] .rail-title-row { display: none; }
+  :root[data-style="cyberpunk"] .nav::before { inset: 4px 6px; }
+  :root[data-style="cyberpunk"] .rail-foot::before { left: 8px; right: 8px; }
+  :root[data-style="cyberpunk"] .wall-head h1,
+  :root[data-style="cyberpunk"] .page-head h1 { font-size: 26px; padding: 5px 18px 6px 14px; }
 }

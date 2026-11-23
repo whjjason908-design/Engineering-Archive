@@ -59,6 +59,12 @@
   --neko-cyan-deep: #007FA3; /* 淺色高對比軌道晴空青 */
   --neko-lilac: #C28BFF;     /* 雙子星塵柔紫點綴 */
   --neko-ribbon: linear-gradient(90deg, #FF6EB4 0%, #C28BFF 50%, #6CE5FF 100%);
+  --cp-yellow: #FCEE0A;      /* 夜城協議招牌高壓賽博黃 (Cyberpunk 2077) */
+  --cp-crimson: #FF2A4D;     /* Kiroshi 義眼介面霓虹腥紅 */
+  --cp-crimson-deep: #B8102C;/* 荒坂白晝高對比戰術腥紅 */
+  --cp-cyan: #00F0FF;        /* 駭客掃描電光青 */
+  --cp-cyan-deep: #006D7A;   /* 淺色高對比掃描青 */
+  --cp-hazard: repeating-linear-gradient(-45deg, var(--cp-yellow) 0 7px, #0B0609 7px 14px);
 }
 
 /* ---- 2. 淺色 / Light ---------------------------------------------------- */
@@ -236,6 +242,22 @@
   --ink: #FFF4FA; --on-ink: #130E1D; --muted: #C4ADD4; --line: #3E2E59;
   --accent: #FF6EB4; --on-accent: #1A0B1E; --accent-ink: #FF8EC6; --active: #FF6EB4;
   --rail: #0E0A17; --rail-ink: #FFF4FA; --rail-muted: #C4ADD4; --rail-line: #2B1E42; --rail-active: #201533;
+}
+
+/* ---- 7f. 夜城協議 / Cyberpunk 2077 (Kiroshi Optics & Netrunner OS) -------
+   致敬 Cyberpunk 2077 義眼 HUD 與夜城終端：黑曜腥紅暗底／荒坂白晝底、高壓賽博黃、
+   Kiroshi 腥紅骨架與駭客掃描電光青；淺色與深色（含暖色）均通過 WCAG AA 對比檢查。 */
+:root[data-palette="cyberpunk"] {
+  --bg: #ECEAE2; --panel: #F5F3EC; --card: #FFFFFF; --cover: #DFDCD2; --sheet: #F7F5EE;
+  --ink: #0E090C; --on-ink: #F8F6F0; --muted: #4D454A; --line: #B8B0AA;
+  --accent: #FCEE0A; --on-accent: #0B0609; --accent-ink: #B8102C; --active: #C41230;
+  --rail: #0B0609; --rail-ink: #F5EFEF; --rail-muted: #B89CA3; --rail-line: #361720; --rail-active: #240F16;
+}
+:root[data-palette="cyberpunk"][data-theme="dark"], :root[data-palette="cyberpunk"][data-theme="warmdark"] {
+  --bg: #0B0609; --panel: #120A0E; --card: #170D12; --cover: #22131A; --sheet: #1E1117;
+  --ink: #F5F2EB; --on-ink: #0B0609; --muted: #BDA3AA; --line: #471D29;
+  --accent: #FCEE0A; --on-accent: #0B0609; --accent-ink: #5EF6FF; --active: #FCEE0A;
+  --rail: #070305; --rail-ink: #F5EFEF; --rail-muted: #B89CA3; --rail-line: #3A1721; --rail-active: #240E15;
 }
 
 /* ---- 8. 暖色背景 / Warm backgrounds ----------------------------------------

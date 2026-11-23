@@ -392,6 +392,10 @@ class WebApiTests(unittest.TestCase):
         self.assertEqual(self.call("/api/settings", {"style": "neko", "palette": "neko"})[0], 200)
         overview = self.call("/api/overview")[1]
         self.assertEqual((overview["style"], overview["palette"]), ("neko", "neko"))
+        # 夜城協議 (Cyberpunk 2077)
+        self.assertEqual(self.call("/api/settings", {"style": "cyberpunk", "palette": "cyberpunk"})[0], 200)
+        overview = self.call("/api/overview")[1]
+        self.assertEqual((overview["style"], overview["palette"]), ("cyberpunk", "cyberpunk"))
         self.new_card(title="kept in backup")
         status, body, _ = self.call("/api/backup", {})
         self.assertEqual(status, 200)
