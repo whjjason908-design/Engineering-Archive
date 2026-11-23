@@ -5030,7 +5030,7 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
    short one (none) no longer makes the cards a little wider and shift sideways */
 .wall-scroll, .page, .rail-scroll, .d-body { scrollbar-gutter: stable; }
 
-/* =====================================================================================
+/* ==============================================================================
    星浮貓娘 / Gemini Cyber Neko style (<html data-style="neko">):
    Bilibili "Hakimi / Honor-Student Cyber-Catgirl" ACG interface ("Cold Brain, Warm Voice") —
    strawberry milk & pastel cyber-sky (light) / starlit midnight plum & sakura neon (dark),
@@ -7405,3 +7405,9 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
    anything positioned with a z-index in the page was drawn over it while scrolling past, e.g. the selected
    Write / Side by side / Preview tab in 夜城協議 (2077), whose selected tab is position: relative; z-index: 1. */
 .page-foot { z-index: 6; }
+/* 1.9.7: the wall scrolls up and down only. Cards leaving to the side used to make it scrollable sideways for a
+   moment, which showed a horizontal scroll bar (a light strip) along the bottom. */
+.wall-scroll { overflow-x: hidden; }
+/* 1.9.7: room above the first row of cards, so cards that enter tilted or skewed are not cut at the top edge;
+   the negative margin keeps every card exactly where it was */
+.wall-scroll { padding-top: 10px; margin-top: -8px; }

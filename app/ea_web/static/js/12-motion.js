@@ -119,13 +119,13 @@ function p5SlashPortal(target, clipRect, dir, dur, onDone, underLayer) {
   const ease = 'cubic-bezier(.16, .88, .26, 1)';
   const reveals = targets.map((t) => {
     const poly = makePoly(t.getBoundingClientRect(), targetSide);
-    return t.animate([{ clipPath: poly(x0) }, { clipPath: poly(x1) }], { duration: dur, easing: ease, fill: 'forwards' });
+    return t.animate([{ clipPath: poly(x0) }, { clipPath: poly(x1) }], { duration: dur, easing: ease, fill: 'both' });
   });
   const reveal = reveals[0];
   const underAnim = (underLayer && polyUnder) ? underLayer.animate([
     { clipPath: polyUnder(x0) },
     { clipPath: polyUnder(x1) },
-  ], { duration: dur, easing: ease, fill: 'forwards' }) : null;
+  ], { duration: dur, easing: ease, fill: 'both' }) : null;
   const bladeAnim = lockstep(g, (t) => `translateX(calc(${x0}px + ${x1 - x0}px * ${t}))`, { duration: dur, easing: ease, fill: 'both' });
 
 
@@ -294,7 +294,7 @@ function p3RipplePortal(target, clipRect, dur, onDone, under) {
     return t.animate([
       { clipPath: `circle(0px at ${tox}px ${toy}px)` },
       { clipPath: `circle(${maxR}px at ${tox}px ${toy}px)` },
-    ], { duration: dur, easing: ease, fill: 'forwards' });
+    ], { duration: dur, easing: ease, fill: 'both' });
   });
   const reveal = reveals[0];
 
@@ -475,10 +475,12 @@ function p6EclipsePortal(target, clipRect, dur, onDone, under) {
   if (under) {
     const ur = under.getBoundingClientRect();
     const ux = Math.round(r.left - ur.left + cx), uy = Math.round(r.top - ur.top + cy);
-    const big = 100000;
+    // the outer ring only needs to cover the layer (1.9.7): a 100 000 px polygon made the first frame of the
+    // mask slow to draw on the GPU, and the old cards could vanish for a frame
+    const big = Math.ceil(Math.max(ur.width, ur.height) + Math.abs(ux) + Math.abs(uy) + 400);
     const holed = (k) => `polygon(evenodd, ${-big}px ${-big}px, ${big}px ${-big}px, ${big}px ${big}px, ${-big}px ${big}px, ${-big}px ${-big}px, `
       + `${ux}px ${uy - k}px, ${ux + k}px ${uy}px, ${ux}px ${uy + k}px, ${ux - k}px ${uy}px, ${ux}px ${uy - k}px)`;
-    underAnim = under.animate([{ clipPath: holed(0) }, { clipPath: holed(R) }], { duration: dur, easing: ease, fill: 'forwards' });
+    underAnim = under.animate([{ clipPath: holed(0) }, { clipPath: holed(R) }], { duration: dur, easing: ease, fill: 'both' });
   }
   const reveals = targets.map((t) => {
     const tr = t.getBoundingClientRect();
@@ -486,7 +488,7 @@ function p6EclipsePortal(target, clipRect, dur, onDone, under) {
     return t.animate([
       { clipPath: `polygon(${tcx}px ${tcy}px, ${tcx}px ${tcy}px, ${tcx}px ${tcy}px, ${tcx}px ${tcy}px)` },
       { clipPath: `polygon(${tcx}px ${tcy - R}px, ${tcx + R}px ${tcy}px, ${tcx}px ${tcy + R}px, ${tcx - R}px ${tcy}px)` },
-    ], { duration: dur, easing: ease, fill: 'forwards' });
+    ], { duration: dur, easing: ease, fill: 'both' });
   });
   const reveal = reveals[0];
   const diamondScale = lockstep(diamondG, (t) => `scale(${t})`, { duration: dur, easing: ease, fill: 'both' });
@@ -1025,7 +1027,10 @@ function playCyberScan(wall, box, grid, shot, visible, emptyEl, head, leaveBatch
 // it (absolutely, the host being positioned) so the page's styles still reach it: a card copied out of the
 // list keeps its columns, a compact card its layout and pictures, a title its ink block.
 // Cover pictures in a copy load at once: a lazy copy stays blank for a moment while it waits its turn (1.9.4).
-function eagerImgs(node) { node.querySelectorAll('img[loading="lazy"]').forEach((i) => { i.loading = 'eager'; }); }
+// 1.9.7: and decode in step with the page: the picture is already decoded for the original, but a copy with
+// decoding="async" could still show a blank card for a frame or two (seen as a flash, mostly right after a style
+// switch, when every picture had just been redrawn).
+function eagerImgs(node) { node.querySelectorAll('img').forEach((i) => { i.loading = 'eager'; i.decoding = 'sync'; }); }
 // The main area's own background and decorations as a fixed layer of the same size and place: copies of the
 // old view lie on it during a change of page, so the background never turns to plain colour (1.9.4).
 function backdropLayer() {
@@ -2267,7 +2272,7 @@ function popOut(pop) {
   Object.assign(pop.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
   document.body.append(pop);                         // out of the layer, which is emptied right after
   pop.animate([{ clipPath: 'polygon(0 0, 100% 0, 100% 100%, 0 100%)', opacity: 1 }, { clipPath: 'polygon(0 0, 100% 0, 100% 0, 0 0)', opacity: 0.2 }],
-    { duration: mms(100), easing: EASE_IN, fill: 'forwards' }).onfinish = () => pop.remove();
+    { duration: mms(100), easing: EASE_IN, fill: 'both' }).onfinish = () => pop.remove();
 }
 
 // ---------------------------------------------------------------- active filters
@@ -2280,7 +2285,7 @@ function captureChips() {
 function playChips(shot, oldHeight) {
   const box = $('active');
   if (!shot || !box || !motionOn()) return;
-  box.querySelectorAll(':scope > .m-ghost').forEach((g) => g.remove());
+  document.querySelectorAll('.m-chip-ghost').forEach((g) => g.remove());
   // The row itself opens and closes (with the gap under it), so the cards below move down or up smoothly
   // instead of jumping.
   const gap = parseFloat(getComputedStyle($('wall')).rowGap) || 0;
@@ -2299,10 +2304,13 @@ function playChips(shot, oldHeight) {
   });
   if (closing && oldHeight) {
     box.animate([{ height: oldHeight + 'px', marginBottom: '0px', overflow: 'hidden' }, { height: '0px', marginBottom: -gap + 'px', overflow: 'hidden' }],
-      { duration: mms(120), easing: EASE_IN, fill: 'forwards' }).onfinish = (e) => { box.querySelectorAll(':scope > .m-ghost').forEach((g) => g.remove()); e.target.cancel(); };
+      { duration: mms(120), easing: EASE_IN, fill: 'forwards' }).onfinish = (e) => { document.querySelectorAll('.m-chip-ghost').forEach((g) => g.remove()); e.target.cancel(); };
   }
+  // 1.9.7: leaving chips fade out on the wall, not inside the row: a row holding them is not :empty, so it kept
+  // its height through the whole change and the new cards jumped up when they were gone
   shot.filter((x) => !now.has(x.key)).forEach(({ node, rect }) => {
-    const g = ghostOf(node, rect, box);
+    const g = ghostOf(node, rect, $('wall') || box);
+    g.classList.add('m-chip-ghost');
     g.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateX(24px) skewX(-10deg)' }], { duration: mms(120), easing: EASE_IN, fill: 'forwards' }).onfinish = () => g.remove();
   });
 }

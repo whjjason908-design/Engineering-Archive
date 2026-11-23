@@ -33,7 +33,7 @@ EA 預設將使用者資料保存在 `Data/`，也可選用其他本機位置。
 
 ```sh
 python app/run_tests.py
-python app/tools/build_package.py 1.9.6 ../ea-release
+python app/tools/build_package.py 1.9.7 ../ea-release
 ```
 
 打包工具會重建發行檔案清單，並輸出可解壓執行的 Windows 發行 ZIP。
