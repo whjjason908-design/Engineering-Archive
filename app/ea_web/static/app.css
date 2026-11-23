@@ -7400,3 +7400,8 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
   :root[data-style="cyberpunk"] .wall-head h1,
   :root[data-style="cyberpunk"] .page-head h1 { font-size: 26px; padding: 5px 18px 6px 14px; }
 }
+
+/* The bottom bar of a page (Save / Cancel) stays above the page it is stuck to. Without a z-index of its own,
+   anything positioned with a z-index in the page was drawn over it while scrolling past, e.g. the selected
+   Write / Side by side / Preview tab in 夜城協議 (2077), whose selected tab is position: relative; z-index: 1. */
+.page-foot { z-index: 6; }
