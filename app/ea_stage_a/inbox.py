@@ -18,7 +18,7 @@ import time
 from uuid import uuid4
 
 from .name_rules import NameRules
-from .store import ArchiveError, CODE_ROOT, DB_NAME, fingerprint, now
+from .store import ArchiveError, CODE_ROOT, DB_NAME, fingerprint, folder_fingerprint, is_folder_sha, now
 
 STABLE_SECONDS = 2.0
 SCAN_INTERVAL_MS = 60_000
@@ -27,7 +27,9 @@ MAX_FILES = 100_000             # per watched folder (10 000 until 1.9.8; scanni
 #   file   one card per file
 #   top    one card per first-level subfolder (e.g. one per project folder); files directly in the root stay single
 #   parent one card per folder that directly holds the files
-GROUP_MODES = ("file", "top", "parent")
+#   folders (1.9.8) each first-level subfolder becomes a folder card: a link to the folder, searchable by the names
+#          inside; files are not collected one by one, and files lying directly in the watched folder are ignored
+GROUP_MODES = ("file", "top", "parent", "folders")
 MAX_GROUP_FILES = 100
 MAX_PREVIEW_FILES = 5000           # files listed one by one when adding a folder
 
@@ -149,6 +151,34 @@ class Inbox:
             except OSError as e:
                 errors.append(f"{folder}: {e}")
         return files, errors
+
+    def walk_folders(self, root, rules=None):
+        """Folder-card mode: the watched folder's first-level subfolders, each with the signature of the names inside
+        (store.folder_fingerprint). Loose files in the watched folder are not collected. Never follows junctions."""
+        root = self.validate_root(root)
+        skip = self.exclusion(root, rules)
+        found, errors = {}, []
+        try:
+            with os.scandir(root) as it:
+                entries = sorted(it, key=lambda e: e.name.casefold())
+        except OSError as e:
+            return {}, [f"{root}: {e}"]
+        for entry in entries:
+            if self.cancel.is_set():
+                raise ArchiveError("scan_cancelled")
+            p = Path(entry.path)
+            try:
+                if (not entry.is_dir(follow_symlinks=False) or temporary(entry.name) or reparse(p)
+                        or entry.name in (".git", "__pycache__") or skip(p, True) or self._excluded(p)
+                        or (p / DB_NAME).exists() or self._program_folder(p)):
+                    continue
+                found[path_key(p)] = (str(p), folder_fingerprint(p)["sha256"])
+            except (OSError, ArchiveError) as e:
+                errors.append(f"{p}: {getattr(e, 'code', e)}")
+            if len(found) >= MAX_FILES:
+                errors.append("scan_limit: " + str(MAX_FILES))
+                break
+        return found, errors
 
     def preview(self, path):
         """What watching a folder would collect, plus its layout for choosing what to leave out:
@@ -737,6 +767,52 @@ class Inbox:
             con.execute("UPDATE discovered_items SET card_id=?,disposition=?,source_state=? WHERE path_key=?", (cid, disposition, state, key))
             return result
 
+    def _accept_folder(self, key, path, sig, root):
+        """Folder-card mode: make (or update) the card that links this subfolder. Returns "added", "updated" or None."""
+        p = Path(path)
+        if self._excluded(p) or any(reparse(q) for q in (p, *p.parents)):
+            raise ArchiveError("watch_excluded", p)
+        fp = folder_fingerprint(p)
+        if fp["sha256"] != sig:
+            raise ArchiveError("file_unstable", p)              # names changed again since the walk: next pass
+        with self.archive._db() as con:
+            con.execute("BEGIN IMMEDIATE")
+            item = con.execute("SELECT * FROM discovered_items WHERE path_key=?", (key,)).fetchone()
+            if item is None or item['disposition'] in ('ignored', 'old') or item['signature'] != sig:
+                return None
+            matches = [dict(a) for a in con.execute("SELECT * FROM attachments WHERE name=? COLLATE NOCASE", (fp['name'],))
+                       if path_key(a['path']) == key and is_folder_sha(a['sha256'])]
+            if matches:
+                cid, result = matches[0]['card_id'], None
+                stale = [a for a in matches if a['sha256'] != fp['sha256']]
+                for a in stale:            # files added or removed inside: the names for search follow
+                    con.execute("UPDATE attachments SET sha256=?,size=?,mtime_ns=? WHERE id=?", (fp['sha256'], fp['size'], fp['mtime_ns'], a['id']))
+                for owner in {a['card_id'] for a in stale}:
+                    con.execute("UPDATE cards SET revision=revision+1 WHERE id=?", (owner,))
+                if stale:
+                    result = 'updated'
+                disposition = 'ignored' if self.archive._card(con, cid)['organize_state'] == 'ignored' else 'tracked'
+            else:
+                cid, aid, stamp = uuid4().hex, uuid4().hex, now()
+                preset = self.defaults(root['id'], con)
+                cats, tags, classify = self.rules_for(root['path'], preset, fp['path'])
+                named = NameRules.for_file(NameRules(self.archive).active(con), fp['path'],
+                                           [dict(r) for r in con.execute("SELECT id,path FROM watch_folders")])
+                cats += [c for c in named[0] if c not in cats]
+                tags += [x for x in named[1] if x not in tags]
+                classify = classify or named[2]
+                con.execute("INSERT INTO cards(id,title,summary,notes,content_date,created_at,updated_at,organize_state,keep_copies) VALUES (?,?,'','',?,?,?,?,0)",
+                            (cid, fp['name'], file_day(fp['mtime_ns']), stamp, stamp, 'classified' if classify else 'unclassified'))
+                con.execute("INSERT INTO attachments VALUES (?,?,?,?,?,?,?)",
+                            (aid, cid, fp['path'], fp['name'], fp['sha256'], fp['size'], fp['mtime_ns']))
+                for position, category_id in enumerate(cats):
+                    con.execute("INSERT OR IGNORE INTO card_categories VALUES (?,?,?)", (cid, category_id, position))
+                for position, tag_id in enumerate(tags):
+                    con.execute("INSERT OR IGNORE INTO card_tags VALUES (?,?,?)", (cid, tag_id, position))
+                result, disposition = 'added', 'tracked'
+            con.execute("UPDATE discovered_items SET card_id=?,disposition=?,source_state='ok' WHERE path_key=?", (cid, disposition, key))
+            return result
+
     def backfill_dates(self):
         """Once per archive (1.3.1): inbox cards made by earlier scans had no date. Give each the date of its
         newest file, the same as new scans do now, so the inbox can be sorted and filtered by date."""
@@ -843,8 +919,9 @@ class Inbox:
                     continue
                 rules = self.defaults(root['id'])
                 skip = self.exclusion(root['path'], rules)
+                folders_mode = rules.get('group') == 'folders'
                 try:
-                    files, root_errors = self.walk(root['path'], rules)
+                    files, root_errors = (self.walk_folders if folders_mode else self.walk)(root['path'], rules)
                 except (ArchiveError, OSError) as e:
                     if isinstance(e, ArchiveError) and e.code == 'scan_cancelled':
                         raise
@@ -879,7 +956,7 @@ class Inbox:
                     if item is None:
                         continue
                     try:
-                        outcome = self._accept(key, path, sig, root)
+                        outcome = (self._accept_folder if folders_mode else self._accept)(key, path, sig, root)
                         added += outcome == 'added'
                         joined += outcome == 'joined'
                         relocated += outcome == 'relocated'
@@ -903,7 +980,11 @@ class Inbox:
                         # path_key is normcase'd, so on Windows this ignores letter case like is_relative_to did.
                         lo = path_key(root['path']).rstrip(os.sep) + os.sep
                         hi = lo[:-1] + chr(ord(lo[-1]) + 1)
-                        for item in con.execute("SELECT path_key,path FROM discovered_items WHERE path_key>=? AND path_key<?", (lo, hi)).fetchall():
+                        for item in con.execute("SELECT path_key,path,signature FROM discovered_items WHERE path_key>=? AND path_key<?", (lo, hi)).fetchall():
+                            # Only entries of this folder's kind: switching a folder between file cards and folder
+                            # cards must not make the other kind look deleted (their cards would go to the trash).
+                            if is_folder_sha(item['signature']) != folders_mode:
+                                continue
                             if item['path_key'] not in files and not skip(item['path']):
                                 con.execute("UPDATE discovered_items SET source_state='missing' WHERE path_key=?", (item['path_key'],))
                                 gone.append(item['path_key'])

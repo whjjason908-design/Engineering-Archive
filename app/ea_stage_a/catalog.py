@@ -11,6 +11,7 @@ TYPES = {
     'text': ('TXT', '文字', 'Text', '#e9f1f7', '#516b84'),
     'collection': ('FILES', '混合類型', 'Mixed types', '#edf0fa', '#53688d'),
     'note': ('NOTE', '純筆記', 'Note only', '#e6f4f2', '#347a72'),
+    'folder': ('DIR', '資料夾', 'Folder', '#f3efe6', '#7a6a3f'),
     'file': ('FILE', '其他檔案', 'Other files', '#eceff3', '#657388'),
 }
 EXTENSIONS = {**dict.fromkeys(('.ppt', '.pptx', '.odp'), 'slides'),
@@ -32,6 +33,8 @@ def file_suffix(name):
 
 
 def attachment_kind(attachment):
+    if str(attachment.get('sha256') or '').startswith('folder:'):
+        return 'folder'                                  # a linked folder (folder cards, 1.9.8)
     return EXTENSIONS.get(file_suffix(attachment.get('name') or attachment.get('path', '')), 'file')
 
 

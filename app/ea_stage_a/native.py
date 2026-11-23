@@ -4,7 +4,7 @@ from pathlib import Path
 import subprocess
 import sys
 
-from .store import ArchiveError
+from .store import ArchiveError, is_folder_attachment
 
 EXECUTABLE_SUFFIXES = {".exe", ".com", ".bat", ".cmd", ".ps1", ".vbs", ".vbe", ".js", ".jse",
                        ".wsf", ".wsh", ".scr", ".msi", ".msp", ".hta", ".lnk", ".url",
@@ -67,11 +67,11 @@ def open_attachment(archive, card_id, attachment_id, *, folder=False,
         path = Path(a["path"]).parent
         if not path.is_dir():
             raise ArchiveError("missing", path)
-        if revealer is not None and Path(a["path"]).is_file():
-            revealer(Path(a["path"]))           # the folder, with the file selected
+        if revealer is not None and Path(a["path"]).exists():
+            revealer(Path(a["path"]))           # the folder, with the file (or linked folder) selected
             return str(a["path"])
     else:
-        if Path(a["path"]).suffix.lower() in EXECUTABLE_SUFFIXES:
+        if not is_folder_attachment(a) and Path(a["path"]).suffix.lower() in EXECUTABLE_SUFFIXES:
             # 1.9.3: a linked program runs, but only once the user said so for this click (the UI asks first).
             # Programs update themselves (a game patch), so no "source changed" question for them.
             if not run:

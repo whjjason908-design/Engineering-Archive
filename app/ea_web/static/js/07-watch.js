@@ -228,7 +228,7 @@ async function watchDialog(paths) {
   const since = () => (existing === 'all' ? null : existing === 'new' ? '9999' : (sinceInput.value || null));
   const total = () => {
     const c = { in: 0, skip: 0, out: 0 };
-    sections.forEach((s) => { c.in += s.tree.counts.in; c.skip += s.tree.counts.skip; c.out += s.tree.counts.out; });
+    sections.forEach((s) => { if (s.group === 'folders') return; c.in += s.tree.counts.in; c.skip += s.tree.counts.skip; c.out += s.tree.counts.out; });
     foot.textContent = sections.length ? L(`${sections.length} 個資料夾：現在收進收件匣 ${c.in} 份，略過 ${c.skip} 份（之後可補收），排除 ${c.out} 份。`, `${sections.length} folder(s): ${c.in} to the inbox now, ${c.skip} skipped (collect later), ${c.out} left out.`)
       : L('還沒有選資料夾。', 'No folder chosen yet.');
   };
@@ -243,7 +243,7 @@ async function watchDialog(paths) {
   };
   const addPreview = (p) => {
     if (sections.some((s) => s.path.toLowerCase() === p.path.toLowerCase())) { toast(L('這個資料夾已經在清單裡。', 'That folder is already listed.')); return; }
-    const sec = { path: p.path, p, cats: [], tags: [], classify: false, content: 'full', draft: { pendingCategory: '', pendingTag: '', pendingGroup: '' } };
+    const sec = { path: p.path, p, cats: [], tags: [], classify: false, content: 'full', group: 'file', draft: { pendingCategory: '', pendingTag: '', pendingGroup: '' } };
     // Folder trees list every file; if that list did not come (too many files, or an older answer), show folders and types only.
     sec.tree = p.files_complete === false || (p.count && !(p.files || []).length) ? bigTree(p, since) : watchTree(p, since);
     sec.tree.onchange = total;
@@ -256,6 +256,13 @@ async function watchDialog(paths) {
       newOnes(sec.tags, true).length ? h('div', { class: 'chips' }, newOnes(sec.tags, true).map((x) => h('button', { class: 'chip chip-on', type: 'button', onclick: () => { sec.tags.splice(sec.tags.indexOf(x), 1); drawDefaults(); } }, tagLabel(x), icon('close', 10)))) : null,
       h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: sec.classify, onchange: (e) => { sec.classify = e.target.checked; } }), L('直接完成整理，不放進收件匣', 'Mark as classified; skip the inbox')));
     drawDefaults();
+    // Files, or the first-level subfolders themselves as folder cards.
+    const kindBox = h('div', { class: 'stack' });
+    const drawKind = () => {
+      fill(kindBox, choice(L('要收什麼', 'What to collect'), [['file', L('裡面的檔案', 'The files inside')], ['folders', L('子資料夾本身（資料夾卡片）', 'The subfolders themselves (folder cards)')]], sec.group, (v) => { sec.group = v; drawKind(); total(); }),
+        sec.group === 'folders' ? h('p', { class: 'hint', text: L('第一層的每個子資料夾各成為一張資料夾卡片，現有的全部收進來，之後新增的也會自動加入。檔案清單和「資料夾裡現有的檔案」選項不套用，直接放在這裡的散檔不收。', 'Each first-level subfolder becomes a folder card: all current ones now, new ones later. The file list and the “files already in the folders” choice do not apply; loose files here are not collected.') }) : null);
+      sec.tree.el.style.display = sec.group === 'folders' ? 'none' : '';
+    };
     sec.el = h('details', { class: 'watch-sec', open: true },
       h('summary', { class: 'skip-head' }, h('span', { class: 'file-path skip-dir', text: p.path }), h('span', { class: 'count', text: L(`${p.count} 份`, `${p.count}`) }),
         h('button', { class: 'btn btn-small btn-danger-quiet', type: 'button', onclick: (e) => { e.preventDefault(); sections.splice(sections.indexOf(sec), 1); drawList(); } }, L('不加這個', 'Remove'))),
@@ -263,13 +270,13 @@ async function watchDialog(paths) {
         p.errors.length ? h('p', { class: 'warn', text: L('部分位置無法讀取：', 'Some locations could not be read: ') + p.errors.slice(0, 3).join('；') }) : null,
         p.overlaps && p.overlaps.length ? h('p', { class: 'warn', text: L(`和已在監看的「${p.overlaps.join('」「')}」重疊。重疊部分只會收錄一次，但套用哪邊的設定不一定；建議只監看其中一個，用排除處理不要的子資料夾。`, `Overlaps “${p.overlaps.join('”, “')}”, already watched. Files in the overlap are collected once, but which settings apply is not defined; consider watching just one.`) }) : null,
         p.suppressed ? h('label', { class: 'check' }, sec.comeBack, L(`其中 ${p.suppressed} 份之前刪除過卡片、列在「不再收錄」。一併重新收錄`, `${p.suppressed} had their cards deleted earlier. Collect them again too`)) : null,
-        sec.tree.el,
+        kindBox, sec.tree.el,
         h('details', { class: 'rule-box' }, h('summary', { text: L('預設分類和標籤（選填）', 'Default categories and tags (optional)') }), defaultsBox),
         h('label', { class: 'field watch-content' }, h('span', { class: 'field-label', text: L('檔案裡的文字要不要能搜尋', 'Search the text inside the files') }),
           h('select', { class: 'input input-narrow', onchange: (e) => { sec.content = e.target.value; } },
             Object.entries(CONTENT_MODES()).map(([k, [label, hint]]) => h('option', { value: k, title: hint, selected: k === 'full' }, label.replace(/^內文：|^Text: /, '')))),
           h('span', { class: 'hint', text: L('電子書或大量參考資料選「只讀目錄和開頭」，可以省很多空間；之後在監看頁的「內文搜尋…」可以改。', 'For e-books or big reference folders choose “contents and start” to save a lot of space; change it later under “Text search…”.') }))));
-    sections.push(sec); drawList();
+    drawKind(); sections.push(sec); drawList();
   };
   const previewOf = async (path) => (await api('/api/watch/preview', { path })).preview;
   const pasteBox = h('textarea', { class: 'input area mono', rows: '2', placeholder: L('或貼上資料夾路徑，一行一個', 'Or paste folder paths, one per line') });
@@ -327,6 +334,7 @@ async function watchDialog(paths) {
         const body2 = { path: s.path, ...s.tree.value(), existing, since: existing === 'since' ? sinceInput.value : undefined };
         if (s.cats.length || s.tags.length || s.classify) Object.assign(body2, { categories: s.cats, tags: s.tags, classify: s.classify });
         if (s.content !== 'full') body2.content = s.content;
+        if (s.group === 'folders') body2.group = 'folders';
         const res = await api('/api/watch/add', body2); S.watch = res; done += 1;
         if (res.excluded_inbox) leftOut.push([res.root_id, res.excluded_inbox]);
       } catch (e) { toast(s.path + '：' + e.message, 'error'); }
@@ -418,10 +426,12 @@ async function editRules(r) {
     api('/api/watch/scan', {}).catch(() => {});
   });
 }
-const GROUP_MODES = () => [['file', L('一個檔案一張', 'One per file')], ['top', L('一個子資料夾一張', 'One per subfolder')], ['parent', L('同一層資料夾一張', 'One per folder')]];
+const GROUP_MODES = () => [['file', L('一個檔案一張', 'One per file')], ['top', L('一個子資料夾一張', 'One per subfolder')], ['parent', L('同一層資料夾一張', 'One per folder')],
+  ['folders', L('子資料夾本身當卡片', 'Subfolders as folder cards')]];
 const GROUP_HINT = () => ({
   file: L('每個新檔案各自一張卡片。', 'Every new file gets its own card.'),
   top: L('監看資料夾底下的每個子資料夾（例如一個專案一個資料夾）合成一張卡片，標題用資料夾名稱，更深層的檔案也算進去。直接放在監看資料夾裡的檔案仍然一個一張。', 'Each subfolder of the watched folder (one per project, say) becomes one card titled with the folder name, including files further down. Files directly in the watched folder still get a card each.'),
+  folders: L('監看資料夾底下的每個子資料夾（只看第一層）各自成為一張「資料夾卡片」，點開直接開啟那個資料夾。卡片連結的是資料夾本身，不是裡面的檔案；裡面的檔名可以搜尋得到。直接放在監看資料夾裡的檔案不收。', 'Each first-level subfolder becomes one folder card that opens the folder itself. The card links the folder, not the files inside, but their names are searchable. Files sitting directly in the watched folder are not collected.'),
   parent: L('放在同一個資料夾裡的檔案合成一張卡片，標題用資料夾名稱；子資料夾另外一張。直接放在監看資料夾裡的檔案仍然一個一張。', 'Files sitting in the same folder share one card titled with the folder name; each subfolder gets its own. Files directly in the watched folder still get a card each.'),
 });
 async function editDefaults(r) {

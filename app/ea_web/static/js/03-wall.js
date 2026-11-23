@@ -485,6 +485,7 @@ function shortFolder(att) {
 function locText(loc) {
   if (!loc) return '';
   if (loc.member) return L('壓縮檔內 ', 'in zip: ') + loc.member + ' · ' + locText({ ...loc, member: null });
+  if (loc.type === 'names') return L('資料夾內的檔名', 'name inside the folder');
   if (loc.type === 'paras') return L(`第 ${loc.para || loc.start} 段`, `paragraph ${loc.para || loc.start}`);
   if (loc.type === 'table') {
     const [r, c] = String(loc.cell || '').split(',');

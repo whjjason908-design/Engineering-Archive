@@ -100,6 +100,12 @@ Chinese first, English second (every string goes through `L('中文', 'English')
   by a `path_key` range (`>= prefix AND < prefix-with-next-char`), never by reading a whole table per file.
   Unchanged files are skipped in `scan()` from one read of `discovered_items` and their `last_seen` written in one
   transaction. `list_cards` must not loop over all content hits per card. `tests/test_large_folders.py`.
+- **Folder cards (1.9.8)**: an attachment whose `path` is a folder. `sha256 = "folder:" + sha256(names inside)`
+  (`store.folder_fingerprint`), `size` = number of files. Use `is_folder_sha` / `is_folder_attachment` anywhere that
+  reads, copies, hashes or compares file content (vault copies, versions, duplicates, previews, find-in-file) and
+  skip those rows. Watch mode `group="folders"` (`inbox.walk_folders` / `_accept_folder`) makes one card per
+  first-level subfolder; the deleted check skips entries of the other kind so switching modes is safe. The content
+  index stores the names (`content.extract_folder`, loc type `names`). `tests/test_folder_cards.py`.
 - `ContentIndex.search` caches results per term until the index changes (`_changed()` on every write). Any new
   code that writes `segments` must call `_changed()`.
 - **Safety nets**: `ea_stage_a/backups.py` (daily `workwall-auto-YYYYMMDD.sqlite3`, pruned; `restore_copy` makes a new

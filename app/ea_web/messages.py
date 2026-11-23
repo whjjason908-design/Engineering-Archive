@@ -41,6 +41,8 @@ ERRORS = {
     "missing": ("原始檔案或資料夾不存在，請重新定位。", "Source file or folder is missing. Relocate the link."),
     "unreadable": ("無法讀取來源，請檢查權限或磁碟連線。", "Cannot read the source. Check permissions or drive availability."),
     "not_file": ("這裡請選一般檔案；資料夾請使用「監看資料夾」。", "Select a regular file here; use Watched folders for a folder."),
+    "not_folder": ("這個連結原本是資料夾，現在那裡不是資料夾。", "This link was a folder; what is there now is not a folder."),
+    "relocate_kind": ("檔案的連結請選檔案，資料夾的連結請選資料夾。", "Relink a file to a file and a folder to a folder."),
     "file_unstable": ("讀取時檔案正在變更，請稍後再試。", "The file changed during reading. Try again after it is saved."),
     "conflict": ("卡片已在其他視窗變更，尚未覆蓋。請取消編輯、重新開啟卡片後再修改。", "The card changed in another window. Nothing was overwritten. Cancel, reopen and edit again."),
     "card_missing": ("卡片已被移除，請返回工作牆。", "Card no longer exists. Return to the work wall."),

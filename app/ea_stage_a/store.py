@@ -41,6 +41,82 @@ def text(value, limit):
     return value.strip()
 
 
+# ---- folder cards (1.9.8) -----------------------------------------------------------------------------------
+# A card can link a folder instead of a file: one attachment row whose path is the folder. Its sha256 column holds
+# FOLDER_SHA + a hash of the names inside (not their contents), its size the number of files in it and mtime_ns the
+# folder's own time. No schema change; everything that would read, copy or compare file contents skips these rows.
+FOLDER_SHA = "folder:"
+MAX_FOLDER_NAMES = 20_000          # names remembered for search; a bigger folder is cut there
+_SKIP_NAMES = frozenset((".git", "__pycache__", "desktop.ini", "thumbs.db", ".ds_store"))
+
+
+def is_folder_sha(value):
+    return isinstance(value, str) and value.startswith(FOLDER_SHA)
+
+
+def is_folder_attachment(a):
+    return is_folder_sha(a.get("sha256") if isinstance(a, dict) else a["sha256"])
+
+
+def folder_listing(path, limit=MAX_FOLDER_NAMES):
+    """Names inside a folder (files, and subfolders ending in "/"), relative, "/"-separated, sorted per folder.
+    Names only: nothing is opened. Junctions and links are not followed. Returns (names, files, truncated)."""
+    names, files = [], 0
+    stack = [(str(path), "")]
+    while stack:
+        folder, rel = stack.pop()
+        try:
+            with os.scandir(folder) as it:
+                entries = sorted(it, key=lambda e: e.name.casefold())
+        except OSError:
+            continue
+        subdirs = []
+        for e in entries:
+            if e.name.casefold() in _SKIP_NAMES or e.name.startswith("~$"):
+                continue
+            try:
+                if e.is_symlink() or getattr(e.stat(follow_symlinks=False), "st_file_attributes", 0) & 0x400:
+                    continue                                   # link or junction (FILE_ATTRIBUTE_REPARSE_POINT)
+                is_dir = e.is_dir(follow_symlinks=False)
+            except OSError:
+                continue
+            if is_dir:
+                names.append(rel + e.name + "/")
+                subdirs.append((e.path, rel + e.name + "/"))
+            else:
+                names.append(rel + e.name)
+                files += 1
+            if len(names) >= limit:
+                return names, files, True
+        stack.extend(reversed(subdirs))
+    return names, files, False
+
+
+def folder_fingerprint(path):
+    p = Path(path).expanduser().absolute()
+    try:
+        info = p.stat()
+    except FileNotFoundError as e:
+        raise ArchiveError("missing", p) from e
+    except OSError as e:
+        raise ArchiveError("unreadable", p) from e
+    if not stat.S_ISDIR(info.st_mode):
+        raise ArchiveError("not_folder", p)
+    names, files, _ = folder_listing(p)
+    digest = hashlib.sha256("\n".join(names).encode("utf-8", "surrogatepass")).hexdigest()
+    return {"path": str(p), "sha256": FOLDER_SHA + digest, "size": files, "mtime_ns": info.st_mtime_ns, "name": p.name or str(p)}
+
+
+def link_fingerprint(path):
+    """A file's fingerprint, or a folder's (folder cards)."""
+    p = Path(path).expanduser().absolute()
+    try:
+        is_dir = p.is_dir()
+    except OSError:
+        is_dir = False
+    return folder_fingerprint(p) if is_dir else fingerprint(p)
+
+
 def fingerprint(path):
     """Streaming read, reject directories/devices; detect changes during read."""
     p = Path(path).expanduser().absolute()
@@ -688,7 +764,7 @@ class Archive:
                 attachment = originals[spec["id"]]
             else:
                 p = self._safe_source(text(spec.get("path", ""), 32768))
-                attachment = {"id": uuid4().hex, **fingerprint(p)}
+                attachment = {"id": uuid4().hex, **link_fingerprint(p)}
             key = os.path.normcase(attachment["path"])
             if key not in seen:
                 seen.add(key)
@@ -944,7 +1020,8 @@ class Archive:
     def kept_attachments(self):
         with self._db() as con:
             return [dict(r) for r in con.execute(
-                "SELECT a.* FROM attachments a JOIN cards c ON c.id=a.card_id WHERE c.keep_copies=1 ORDER BY a.rowid")]
+                "SELECT a.* FROM attachments a JOIN cards c ON c.id=a.card_id WHERE c.keep_copies=1 "
+                "AND a.sha256 NOT LIKE 'folder:%' ORDER BY a.rowid")]
 
     def latest_version(self, path):
         with self._db() as con:
@@ -1000,7 +1077,7 @@ class Archive:
             rows = con.execute(
                 "SELECT a.sha256, a.size, a.id AS att, a.name, a.path, c.id AS card, c.title, c.organize_state "
                 "FROM attachments a JOIN cards c ON c.id=a.card_id "
-                "WHERE a.sha256 IN (SELECT sha256 FROM attachments GROUP BY sha256 HAVING COUNT(*) > 1)"
+                "WHERE a.sha256 NOT LIKE 'folder:%' AND a.sha256 IN (SELECT sha256 FROM attachments GROUP BY sha256 HAVING COUNT(*) > 1)"
                 + (" AND a.sha256=?" if sha256 else "") + " ORDER BY a.size DESC, a.sha256, c.title",
                 (sha256,) if sha256 else ()).fetchall()
         groups = {}
@@ -1459,6 +1536,19 @@ class Archive:
 
     def check_attachment(self, card_id, attachment_id):
         a = self.attachment(card_id, attachment_id)
+        if is_folder_attachment(a):
+            # A folder's contents are expected to change: no "changed" question, the names are just followed.
+            try:
+                current = folder_fingerprint(a["path"])
+            except ArchiveError as e:
+                if e.code not in ("missing", "unreadable", "not_folder"):
+                    raise
+                return {"state": "missing" if e.code == "not_folder" else e.code, "attachment": a, "current": None}
+            if current["sha256"] != a["sha256"]:
+                with self._db() as con:
+                    con.execute("UPDATE attachments SET sha256=?,size=?,mtime_ns=? WHERE id=?",
+                                (current["sha256"], current["size"], current["mtime_ns"], a["id"]))
+            return {"state": "ok", "attachment": a, "current": current}
         try:
             current = fingerprint(a["path"])
             return {"state": "ok" if current["sha256"] == a["sha256"] else "changed",
@@ -1472,6 +1562,8 @@ class Archive:
         """The linked file was edited on purpose: remember its current content, so it is no longer
         reported as changed. Every link to the same location follows. Returns the card."""
         a = self.attachment(card_id, attachment_id)
+        if is_folder_attachment(a):
+            return self.get(card_id)            # folders are always followed (check_attachment)
         current = fingerprint(a["path"])
         with self._db() as con:
             con.execute("BEGIN IMMEDIATE")
@@ -1491,7 +1583,11 @@ class Archive:
     def relocate(self, card_id, attachment_id, new_path, expected_revision,
                  confirmed_hash=None):
         old = self.attachment(card_id, attachment_id)
-        new = fingerprint(self._safe_source(new_path))
+        new = link_fingerprint(self._safe_source(new_path))
+        if is_folder_sha(new["sha256"]) != is_folder_sha(old["sha256"]):
+            raise ArchiveError("relocate_kind", new_path)       # a file link takes a file, a folder link a folder
+        if is_folder_sha(new["sha256"]):
+            confirmed_hash = new["sha256"]                     # a folder's names may differ: never a content question
         if new["sha256"] != old["sha256"] and confirmed_hash != new["sha256"]:
             raise ArchiveError("different_content", new_path, sha256=new["sha256"])
         with self._db() as con:

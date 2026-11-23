@@ -602,6 +602,31 @@ def _join(folder, href):
     return "/".join(parts)
 
 
+FOLDER_NAMES_PER_BLOCK = 40
+
+
+def extract_folder(path):
+    """A linked folder (folder cards, 1.9.8): the names inside, so searching a file name finds the folder.
+    Names only; no file is opened. loc "names" with the position of the first name in the block."""
+    from .store import folder_listing
+    names, _, truncated = folder_listing(path)
+    for start in range(0, len(names), FOLDER_NAMES_PER_BLOCK):
+        yield {"loc": {"type": "names", "start": start + 1}, "text": "\n".join(names[start:start + FOLDER_NAMES_PER_BLOCK]), "cells": None}
+    if truncated:
+        yield {"loc": {"type": "names", "start": len(names) + 1}, "text": "…", "cells": None}
+
+
+def _folder_stamp(attachment):
+    """(size, mtime) stand-in for a folder link: its file count and part of the hash of its names, so the index is
+    read again exactly when the names inside change (the folder's own time only follows its direct children)."""
+    sha = attachment.get("sha256") or ""
+    return (int(attachment.get("size") or 0), int(sha[len("folder:"):][:15] or "0", 16))
+
+
+def _is_folder(attachment):
+    return str(attachment.get("sha256") or "").startswith("folder:")
+
+
 def extract(path, *, extension=None):
     ext = extension or Path(path).suffix.lower()
     if ext == ".pdf":
@@ -812,6 +837,12 @@ class ContentIndex:
             mode = a.get("mode") or "full"
             row = known.get(a["id"])
             profile = _profile_key(a)
+            if _is_folder(a):
+                stamp = _folder_stamp(a) if os.path.isdir(a["path"]) else None
+                if (row is None or row["path"] != a["path"] or row["version"] != EXTRACTOR_VERSION
+                        or (stamp is not None and (row["size"], row["mtime_ns"]) != stamp)):
+                    todo.append((a, stamp))
+                continue
             if ext not in SUPPORTED:
                 if row is None or row["status"] != "unsupported" or row["path"] != a["path"]:
                     todo.append((a, None))
@@ -853,6 +884,8 @@ class ContentIndex:
         status, detail, segments, chars, info = "ok", "", [], 0, {}
         extension = Path(path).suffix.lower()
         supported = extension in SUPPORTED
+        if _is_folder(attachment):
+            return self._index_folder(attachment, stamp)
         try:
             if supported and mode == "none":
                 status = "skipped"
@@ -913,6 +946,42 @@ class ContentIndex:
                             ((src, seq) + _pack(s) for seq, s in enumerate(segments)))
             con.execute("COMMIT")
         self._changed()                          # also after: a search that ran during the write is not kept
+        return status
+
+    def _index_folder(self, attachment, stamp):
+        aid, path = attachment["id"], attachment["path"]
+        status, detail, segments = "ok", "", []
+        if stamp is None:
+            with self._db() as con:
+                row = con.execute("SELECT segments FROM sources WHERE attachment_id=?", (aid,)).fetchone()
+            if row and row["segments"]:
+                return "missing"                 # keep the names searchable while the folder is away
+            status = "missing"
+        else:
+            try:
+                segments = list(extract_folder(path))
+            except OSError as e:
+                status, detail = "error", f"{type(e).__name__}: {e}"[:300]
+            if not segments and status == "ok":
+                status = "no_text"
+        stamp = stamp or (None, None)
+        self._changed()
+        with self._db() as con:
+            con.execute("BEGIN IMMEDIATE")
+            row = con.execute("SELECT id FROM sources WHERE attachment_id=?", (aid,)).fetchone()
+            values = (path, stamp[0], stamp[1], EXTRACTOR_VERSION, status, detail, len(segments),
+                      sum(len(s["text"]) for s in segments), datetime.now(timezone.utc).isoformat(timespec="seconds"), "full", "", "")
+            if row:
+                src = row["id"]
+                con.execute("DELETE FROM segments WHERE src=?", (src,))
+                con.execute("""UPDATE sources SET path=?, size=?, mtime_ns=?, version=?, status=?, detail=?, segments=?, chars=?,
+                               indexed_at=?, mode=?, copy_sha=?, profile=? WHERE id=?""", values + (src,))
+            else:
+                src = con.execute("""INSERT INTO sources (attachment_id, path, size, mtime_ns, version, status, detail, segments,
+                                     chars, indexed_at, mode, copy_sha, profile) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)""", (aid,) + values).lastrowid
+            con.executemany("INSERT INTO segments VALUES (?,?,?,?,?,?)", ((src, seq) + _pack(s) for seq, s in enumerate(segments)))
+            con.execute("COMMIT")
+        self._changed()
         return status
 
     def clear(self):
