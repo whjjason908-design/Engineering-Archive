@@ -1,2 +1,2 @@
 """HTML interface for Engineering Archive, served to a local window only."""
-__version__ = "1.9.6"
+__version__ = "1.9.7"
