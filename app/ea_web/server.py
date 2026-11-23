@@ -34,7 +34,7 @@ from ea_stage_a import backups
 from ea_stage_a.content import (ContentIndex, Encrypted, NoText, SUPPORTED as CONTENT_TYPES, TooLarge, Unsupported,
                                 TABLE_PROFILE_TYPES, decode_text, find_in_file, pdf_reader, worksheet_names)
 from ea_stage_a.archive_setup import create_archive, require_existing, save_view_mode, view_mode
-from ea_stage_a.catalog import TYPES, attachment_kind, card_kind
+from ea_stage_a.catalog import file_suffix, TYPES, attachment_kind, card_kind
 from ea_stage_a.excerpts import read_excerpt
 from ea_stage_a.inbox import Inbox, SCAN_INTERVAL_MS, path_key
 from ea_stage_a.native import EXECUTABLE_SUFFIXES, open_attachment, platform_open, platform_reveal, platform_run, recycle
@@ -70,7 +70,7 @@ PING_SECONDS = 10
 
 
 def suffix(name):
-    return PureWindowsPath(name or "").suffix.lower()
+    return file_suffix(name or "")          # = PureWindowsPath(name).suffix.lower(), without the path object
 
 
 def true_case(path):

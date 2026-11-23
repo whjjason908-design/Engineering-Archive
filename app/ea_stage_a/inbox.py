@@ -22,7 +22,7 @@ from .store import ArchiveError, CODE_ROOT, DB_NAME, fingerprint, now
 
 STABLE_SECONDS = 2.0
 SCAN_INTERVAL_MS = 60_000
-MAX_FILES = 10_000
+MAX_FILES = 100_000             # per watched folder (10 000 until 1.9.8; scanning was made linear first)
 # How new files from a watched folder become cards:
 #   file   one card per file
 #   top    one card per first-level subfolder (e.g. one per project folder); files directly in the root stay single
@@ -624,7 +624,10 @@ class Inbox:
         files straight to the wall), and have room. A card the person already organised is left alone."""
         prefix = path_key(folder).rstrip(os.sep) + os.sep
         candidates = {}
-        for row in con.execute("SELECT card_id, path FROM discovered_items WHERE card_id IS NOT NULL AND disposition='tracked'"):
+        # path_key is the primary key and begins with the folder: a range read, not every file ever seen (1.9.8)
+        upper = prefix[:-1] + chr(ord(prefix[-1]) + 1)
+        for row in con.execute("SELECT card_id, path FROM discovered_items WHERE path_key>=? AND path_key<? "
+                               "AND card_id IS NOT NULL AND disposition='tracked'", (prefix, upper)):
             if path_key(row['path']).startswith(prefix):
                 candidates.setdefault(row['card_id'], 0)
         best = None
@@ -658,7 +661,10 @@ class Inbox:
                 return None
             # Check current attachments inside this transaction, so a concurrent manual
             # save or relink does not create another auto-discovered card.
-            matches = [dict(a) for a in con.execute("SELECT * FROM attachments") if path_key(a['path']) == key]
+            # Same file name first (indexed), then the exact path test: reading every attachment for every new
+            # file made adding a large folder take time growing with the square of its size (1.9.8).
+            matches = [dict(a) for a in con.execute("SELECT * FROM attachments WHERE name=? COLLATE NOCASE", (os.path.basename(path),))
+                       if path_key(a['path']) == key]
             if matches:
                 cid = matches[0]['card_id']
                 stale = [a for a in matches if a['sha256'] != fp['sha256']]
@@ -843,13 +849,33 @@ class Inbox:
                     if isinstance(e, ArchiveError) and e.code == 'scan_cancelled':
                         raise
                     files, root_errors = {}, [str(e)]
+                # What is already known, read once: a file whose signature has not changed and that needs no
+                # work only gets its last-seen time, written for all such files in one transaction at the end.
+                # Before 1.9.8 every file of every watched folder was its own write transaction every minute.
+                with self.archive._db() as con:
+                    known = {r['path_key']: (r['signature'], r['disposition'], r['source_state'], r['stable_since'])
+                             for r in con.execute("SELECT path_key,signature,disposition,source_state,stable_since FROM discovered_items")}
+                quiet, fresh = [], []
                 for key, (path, sig) in files.items():
                     if self.cancel.is_set():
                         raise ArchiveError('scan_cancelled')
                     if key in observed:
                         continue
                     observed.add(key)
-                    item = self._observe(key, path, sig, self.clock())
+                    seen = known.get(key)
+                    if seen is None:
+                        fresh.append((key, path, sig, self.clock()))   # first sight: recorded together below
+                        continue
+                    if seen[0] == sig:
+                        # Unchanged: exactly what _observe would conclude, without its own write.
+                        quiet.append(key)
+                        if seen[1] in ('ignored', 'old') or (seen[1] == 'tracked' and seen[2] == 'ok'):
+                            continue
+                        if self.clock() - seen[3] < STABLE_SECONDS:
+                            continue                   # still settling
+                        item = True                    # stable and waiting: _accept re-reads it in its transaction
+                    else:
+                        item = self._observe(key, path, sig, self.clock())
                     if item is None:
                         continue
                     try:
@@ -864,11 +890,21 @@ class Inbox:
                         with self.archive._db() as con:
                             con.execute("UPDATE discovered_items SET source_state=? WHERE path_key=?", (code, key))
                         root_errors.append(f"{path}: {code}")
+                if quiet or fresh:
+                    stamp = now()
+                    with self.archive._db() as con:
+                        con.executemany("UPDATE discovered_items SET last_seen=? WHERE path_key=?", [(stamp, k) for k in quiet])
+                        con.executemany("INSERT OR IGNORE INTO discovered_items(path_key,path,signature,stable_since,first_seen,last_seen) VALUES (?,?,?,?,?,?)",
+                                        [(k, pth, sg, ts, stamp, stamp) for k, pth, sg, ts in fresh])
                 gone = []
                 with self.archive._db() as con:
                     if not root_errors and os.path.isdir(root['path']):
-                        for item in con.execute("SELECT path_key,path FROM discovered_items").fetchall():
-                            if Path(item['path']).is_relative_to(Path(root['path'])) and item['path_key'] not in files and not skip(item['path']):
+                        # Only rows under this folder: a range on the primary key, compared as text (1.9.8);
+                        # path_key is normcase'd, so on Windows this ignores letter case like is_relative_to did.
+                        lo = path_key(root['path']).rstrip(os.sep) + os.sep
+                        hi = lo[:-1] + chr(ord(lo[-1]) + 1)
+                        for item in con.execute("SELECT path_key,path FROM discovered_items WHERE path_key>=? AND path_key<?", (lo, hi)).fetchall():
+                            if item['path_key'] not in files and not skip(item['path']):
                                 con.execute("UPDATE discovered_items SET source_state='missing' WHERE path_key=?", (item['path_key'],))
                                 gone.append(item['path_key'])
                     con.execute("UPDATE watch_folders SET last_scan=?,error=? WHERE id=?",

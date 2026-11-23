@@ -94,6 +94,12 @@ Chinese first, English second (every string goes through `L('中文', 'English')
   (`Inbox.content_mode`); the server passes it as attachment `mode` to `plan`/`index`. An attachment's
   `tableindex:` setting retains long-range numbers in selected sheets/columns, up to the index size limit.
   `find_in_file` searches a file directly, subject to parser and result limits.
+- **Scale (1.9.8)**: a watched folder may hold `inbox.MAX_FILES` = 100 000 files. Anything done per file in a scan
+  must be O(1): look attachments up by `name COLLATE NOCASE` (index `attachments_name`) or `sha256` (index
+  `attachments_sha`, both made by `Archive._lookup_indexes`, not part of the schema version), and discovered files
+  by a `path_key` range (`>= prefix AND < prefix-with-next-char`), never by reading a whole table per file.
+  Unchanged files are skipped in `scan()` from one read of `discovered_items` and their `last_seen` written in one
+  transaction. `list_cards` must not loop over all content hits per card. `tests/test_large_folders.py`.
 - `ContentIndex.search` caches results per term until the index changes (`_changed()` on every write). Any new
   code that writes `segments` must call `_changed()`.
 - **Safety nets**: `ea_stage_a/backups.py` (daily `workwall-auto-YYYYMMDD.sqlite3`, pruned; `restore_copy` makes a new

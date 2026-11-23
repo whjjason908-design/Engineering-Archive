@@ -76,7 +76,7 @@ ERRORS.update({
     "not_found": ("找不到這個項目。", "Not found."),
     "choose_archive": ("這個資料夾裡有好幾個資料庫，請選要開啟哪一個。", "This folder holds several archives. Choose one to open."),
     "not_demo": ("示範資料夾 Data\\Demo 裡有不是示範產生的內容，所以沒有刪除它。請手動檢查這個資料夾。", "Data\\Demo contains files the demo did not create, so it was not removed. Please check that folder."),
-    "scan_limit": ("檔案太多，這個資料夾只收錄前 10,000 份。請改監看較小的子資料夾。", "Too many files; only the first 10,000 were collected. Watch a smaller subfolder instead."),
+    "scan_limit": ("檔案太多，這個資料夾只收錄前 100,000 份。請改監看較小的子資料夾。", "Too many files; only the first 100,000 were collected. Watch a smaller subfolder instead."),
     "folder_unavailable": ("這個資料夾目前無法讀取，可能已移動、改名，或磁碟沒有連接。", "This folder cannot be read right now. It may have moved, been renamed, or its drive is disconnected."),
     "import_unreadable": ("讀不出 JSON。請確認貼上的是 AI 回覆的 JSON 部分（可以包含 ``` 標記）。", "Could not read JSON. Paste the JSON part of the AI's answer (``` fences are fine)."),
     "import_too_many": ("一次最多匯入 500 張卡片，請分批。", "At most 500 cards per import. Split it into batches."),

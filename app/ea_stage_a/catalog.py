@@ -21,8 +21,18 @@ EXTENSIONS = {**dict.fromkeys(('.ppt', '.pptx', '.odp'), 'slides'),
               **dict.fromkeys(('.txt', '.md', '.log'), 'text'), '.pdf': 'pdf'}
 
 
+def file_suffix(name):
+    """PureWindowsPath(name).suffix.lower() without building a path object (1.9.8: the wall describes every
+    attachment of every card on each refresh; with tens of thousands of cards the path objects alone took
+    seconds). tests/test_catalog checks it gives the same answer for awkward names."""
+    if '\\' in name or '/' in name or ':' in name:
+        return PureWindowsPath(name).suffix.lower()   # paths keep pathlib's own rules for drives, UNC and "."
+    i = name.rfind('.')                              # a plain file name: pathlib's rule, a dot neither first nor last
+    return name[i:].lower() if 0 < i < len(name) - 1 else ''
+
+
 def attachment_kind(attachment):
-    return EXTENSIONS.get(PureWindowsPath(attachment.get('name') or attachment.get('path', '')).suffix.lower(), 'file')
+    return EXTENSIONS.get(file_suffix(attachment.get('name') or attachment.get('path', '')), 'file')
 
 
 def card_kind(attachments):
