@@ -344,7 +344,11 @@ else:
         aid = c["attachments"][0]["id"]
         with patch("ea_stage_a.store.fingerprint", side_effect=ArchiveError("unreadable")):
             self.assertEqual(self.archive.check_attachment(c["id"], aid)["state"], "unreadable")
-        self.code("not_file", lambda: self.card(attachments=[{"path": str(self.base)}]))
+        # 1.9.8: a folder is linked as a folder card; something that is neither file nor folder is still refused
+        folder = self.card(attachments=[{"path": str(self.base)}])["attachments"][0]
+        self.assertTrue(folder["sha256"].startswith("folder:"))
+        if os.path.exists("/dev/null"):
+            self.code("not_file", lambda: self.card(attachments=[{"path": "/dev/null"}]))
 
 
 if __name__ == "__main__":

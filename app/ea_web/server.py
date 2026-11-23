@@ -36,10 +36,10 @@ from ea_stage_a.content import (ContentIndex, Encrypted, NoText, SUPPORTED as CO
 from ea_stage_a.archive_setup import create_archive, require_existing, save_view_mode, view_mode
 from ea_stage_a.catalog import file_suffix, TYPES, attachment_kind, card_kind
 from ea_stage_a.excerpts import read_excerpt
-from ea_stage_a.inbox import Inbox, SCAN_INTERVAL_MS, path_key
+from ea_stage_a.inbox import GROUP_MODES, Inbox, SCAN_INTERVAL_MS, path_key
 from ea_stage_a.native import EXECUTABLE_SUFFIXES, open_attachment, platform_open, platform_reveal, platform_run, recycle
 from ea_stage_a.search import query_terms
-from ea_stage_a.store import Archive, ArchiveError, DB_NAME, folder_tree, norm, normalize_categories, normalize_tags
+from ea_stage_a.store import Archive, ArchiveError, DB_NAME, folder_tree, is_folder_attachment, norm, normalize_categories, normalize_tags
 
 from . import __version__, diagnostics, dialogs, updater
 from .config import DATA_DIR, demo_directory, find_archives, is_demo_archive, remember_directory
@@ -564,13 +564,16 @@ class Session:
 
     def card_view(self, card, manual, *, full=False):
         attachments = [{"id": a["id"], "name": a["name"], "path": a["path"], "size": a["size"],
-                        "kind": attachment_kind(a), "ext": suffix(a["name"])[1:].upper()}
+                        "kind": attachment_kind(a), "ext": "DIR" if is_folder_attachment(a) else suffix(a["name"])[1:].upper(),
+                        # a linked folder: "size" is the number of files inside, not bytes
+                        **({"folder": True, "files": a["size"]} if is_folder_attachment(a) else {})}
                        for a in card["attachments"]]
         if full:
             versions = self.need().versions_for([a["path"] for a in attachments])
             profiles = self.need().table_profiles(a["id"] for a in attachments)
             for item, att in zip(attachments, card["attachments"]):
-                item["present"] = os.path.isfile(att["path"])
+                item["present"] = os.path.isdir(att["path"]) if is_folder_attachment(att) else os.path.isfile(att["path"])
+                item["folder"] = is_folder_attachment(att)
                 item["managed_drop"] = Path(att["path"]).parent == self.drop_folder()
                 saved = self.vault.available_versions(att, versions.get(att["path"], []))
                 preferred = next((v for v in saved if v["sha256"] == att["sha256"]), saved[0] if saved else None)
@@ -738,7 +741,10 @@ class Session:
                 if not isinstance(it, dict) or not isinstance(it.get("path"), str):
                     raise ArchiveError("invalid_request")
                 p = Path(it["path"])
-                if p.is_dir():
+                if p.is_dir() and it.get("link"):
+                    # a folder card: the card links the folder itself, not the files inside it
+                    card = a.save({"title": p.name, "attachments": [{"path": str(p)}], "organize_state": state})
+                elif p.is_dir():
                     files, _ = intake.folder_files(p)
                     if not files:
                         raise ArchiveError("missing", p)
@@ -792,6 +798,8 @@ class Session:
         # The same content linked from other cards (copies in other folders, or the same file twice).
         elsewhere = {}
         for att in card["attachments"]:
+            if is_folder_attachment(att):
+                continue                                   # a folder has no content to compare
             for g in a.duplicates(att["sha256"]):
                 for it in g["items"]:
                     if it["card"] != card["id"]:
@@ -1118,7 +1126,9 @@ class Session:
         a = self.need()
         path = b.get("path")
         if not path:
-            chosen = self.picker("file", b.get("title") or "Relocate", None)
+            # a folder link is relocated to a folder, a file link to a file
+            kind = "folder" if b.get("folder") else "file"
+            chosen = self.picker(kind, b.get("title") or "Relocate", None)
             if not chosen:
                 return {"cancelled": True}
             path = chosen[0]
@@ -1165,19 +1175,25 @@ class Session:
         skip = b.get("skip_files", [])
         if not isinstance(skip, list) or len(skip) > 20000 or any(not isinstance(x, str) for x in skip):
             raise ArchiveError("invalid_request")
+        group = b.get("group")
+        if group is not None and group not in GROUP_MODES:
+            raise ArchiveError("invalid_request")
+        folders = group == "folders"           # folder cards: every current subfolder, files are not collected
         defaults = None
         if any(k in b for k in ("categories", "tags", "classify")):
             defaults = (normalize_categories(b.get("categories", [])), normalize_tags(b.get("tags", [])), bool(b.get("classify")))
         rules = {"exclude_dirs": dirs, "exclude_exts": exts}
-        if existing != "all":
+        if existing != "all" and not folders:
             self.inbox.skip_existing(b.get("path", ""), rules, before)
-        self.inbox.skip_files(b.get("path", ""), skip, rules)
+        if not folders:
+            self.inbox.skip_files(b.get("path", ""), skip, rules)
         self.inbox.add_root(b.get("path", ""))
-        if defaults:
+        if defaults or group:
             key = self.inbox.validate_root(b.get("path", ""))
             root = next(r for r in self.inbox.roots() if r["path"] == path_key(key))
             d = self.inbox.readable(self.inbox.defaults(root["id"]))
-            self.inbox.set_defaults(root["id"], defaults[0], defaults[2], d["group"], d["keep"], dirs, exts, tags=defaults[1])
+            cats, tags, classify = defaults if defaults else (d["categories"], None, d["classify"])
+            self.inbox.set_defaults(root["id"], cats, classify, group or d["group"], d["keep"], dirs, exts, tags=tags)
         key = self.inbox.validate_root(b.get("path", ""))
         root = next(r for r in self.inbox.roots() if r["path"] == path_key(key))
         if dirs or exts:

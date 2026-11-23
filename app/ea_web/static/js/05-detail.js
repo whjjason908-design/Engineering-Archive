@@ -86,13 +86,15 @@ function attachmentAction(att, { primary = false, copySha = '', compact = false 
   const needsPath = att.present === false && !saved;
   const label = saved ? L('開啟保存副本', 'Open saved copy')
     : needsPath ? L('重新定位附件', 'Relocate file')
-      : PROGRAM.test(att.name || '') ? L('啟動程式', 'Run program') : L('開啟原檔', 'Open original');
+      : att.folder ? L('開啟資料夾', 'Open folder')
+        : PROGRAM.test(att.name || '') ? L('啟動程式', 'Run program') : L('開啟原檔', 'Open original');
   return h('button', { class: 'btn' + (primary ? ' btn-primary' : '') + (compact ? ' btn-small' : ''),
     type: 'button', title: att.name, onclick: () => needsPath ? relocate(att) : openAttachment(att, false, undefined, saved || undefined) },
   primary ? icon('folder', 15) : null, label);
 }
 
 function fileStatus(att) {
+  if (att.folder) return L(`資料夾 · ${att.files || 0} 個檔案`, `Folder · ${att.files || 0} file${att.files === 1 ? '' : 's'}`);
   if (att.saved_copy) return att.saved_copy.current ? L('已保存副本', 'Saved copy') : L('有舊版副本', 'Older copy available');
   if (att.managed_drop) return L('EA 代存', 'Stored by EA');
   return L('僅連結', 'Link only');
@@ -155,14 +157,15 @@ async function checkAttachment(att) {
 async function relocate(att, extra) {
   const c = S.detail;
   try {
-    const r = await api('/api/attachment/relocate', { card: c.id, att: att.id, revision: c.revision, title: L('選擇這份附件的新位置', 'Choose the new location of this file'), ...(extra || {}) });
+    const r = await api('/api/attachment/relocate', { card: c.id, att: att.id, revision: c.revision, folder: !!att.folder,
+      title: att.folder ? L('選擇這個資料夾的新位置', 'Choose the new location of this folder') : L('選擇這份附件的新位置', 'Choose the new location of this file'), ...(extra || {}) });
     if (r.cancelled) return;
     toast(L('已更新連結位置。', 'Link updated.')); await refresh();
   } catch (e) {
     if (e.code === 'different_content' && e.info.sha256) {
       if (await confirmBox(L('內容不同', 'Different content'), e.message, L('仍要連結', 'Link anyway'))) await relocate(att, { path: e.info.path, confirmed_hash: e.info.sha256 });
     } else if (e.code === 'picker_unavailable') {
-      const path = await promptBox(L('重新定位', 'Relocate'), L('貼上檔案的完整路徑', 'Paste the full path of the file'), '', L('連結', 'Link'));
+      const path = await promptBox(L('重新定位', 'Relocate'), att.folder ? L('貼上資料夾的完整路徑', 'Paste the full path of the folder') : L('貼上檔案的完整路徑', 'Paste the full path of the file'), '', L('連結', 'Link'));
       if (path) await relocate(att, { path: cleanPath(path) });
     } else toast(e.message, 'error');
   }
@@ -288,16 +291,17 @@ function renderDetail() {
     h('div', { class: 'file-folder', title: att.path }, h('bdi', { dir: 'ltr', text: folderOf(att) })),
     att.present === false ? h('div', { class: 'file-kept-note warn', text: att.saved_copy
       ? L('原檔找不到，可從副本開啟。', 'Original missing. A copy is available.')
-      : L('原檔待重新定位。', 'The original needs a new location.') }) : null,
+      : att.folder ? L('資料夾找不到了（被移動、改名或刪除），可以重新定位。', 'The folder is gone (moved, renamed or deleted); relocate it.')
+        : L('原檔待重新定位。', 'The original needs a new location.') }) : null,
     att.table_profile ? h('div', { class: 'file-kept-note hint', text: L('完整索引 · ', 'Full indexing · ') +
       [att.table_profile.sheet || L('全部', 'All'), att.table_profile.columns.join(', ')].filter(Boolean).join(' · ') }) : null,
     h('div', { class: 'file-actions' },
       attachmentAction(att),
-      VIEWABLE.test(att.name) && (att.present || att.saved_copy) ? h('button', { class: 'btn', type: 'button', title: L('在程式裡直接看，不用開其他軟體', 'Look at it here, without another program'), onclick: () => viewer(c, att) }, L('預覽', 'Preview')) : null,
+      !att.folder && VIEWABLE.test(att.name) && (att.present || att.saved_copy) ? h('button', { class: 'btn', type: 'button', title: L('在程式裡直接看，不用開其他軟體', 'Look at it here, without another program'), onclick: () => viewer(c, att) }, L('預覽', 'Preview')) : null,
       h('button', { class: 'btn', type: 'button', onclick: () => openAttachment(att, true) }, L('所在資料夾', 'Show folder')),
-      SEARCHABLE.test(att.name) ? h('button', { class: 'btn', type: 'button', title: L('直接在這個檔案裡找字，不受索引設定和數據上限影響', 'Search this file directly, whatever the index keeps'), onclick: () => findInFile(c, att) }, L('在檔案裡找…', 'Find in file…')) : null,
+      !att.folder && SEARCHABLE.test(att.name) ? h('button', { class: 'btn', type: 'button', title: L('直接在這個檔案裡找字，不受索引設定和數據上限影響', 'Search this file directly, whatever the index keeps'), onclick: () => findInFile(c, att) }, L('在檔案裡找…', 'Find in file…')) : null,
       menuButton(L('更多', 'More'), [{ label: L('檢查來源', 'Check source'), run: () => checkAttachment(att) }, { label: L('重新定位…', 'Relocate…'), run: () => relocate(att) },
-        INDEXABLE_TABLE.test(att.name) ? { label: L('表格索引範圍…', 'Table indexing…'), run: () => editTableIndex(c, att) } : null,
+        !att.folder && INDEXABLE_TABLE.test(att.name) ? { label: L('表格索引範圍…', 'Table indexing…'), run: () => editTableIndex(c, att) } : null,
         { label: L('複製完整路徑', 'Copy full path'), run: () => navigator.clipboard.writeText(att.path).then(() => toast(L('已複製路徑。', 'Path copied.')), () => toast(att.path)) }])),
     (att.versions || []).length ? h('div', { class: 'file-versions' },
       h('button', { class: 'link', type: 'button', onclick: () => versionsDialog(att) }, L(`保存的版本 ${att.versions.length}…`, `${att.versions.length} saved version${att.versions.length > 1 ? 's' : ''}…`))) : null,
