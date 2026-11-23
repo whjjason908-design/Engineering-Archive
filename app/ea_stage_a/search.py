@@ -9,8 +9,15 @@ def _fold_width(value):
     return unicodedata.normalize("NFKC", str(value)).replace("μ", "u")
 
 
-def norm(value):
+@lru_cache(maxsize=262_144)
+def _norm_text(value):
     return _fold_width(value).casefold().replace("μ", "u").strip()
+
+
+def norm(value):
+    # Cached (1.9.8): a search compares every card's title, notes, tags and file names with each term, and
+    # the same texts come back for the next keystroke.
+    return _norm_text(value) if isinstance(value, str) else _norm_text(str(value))
 
 
 _DECIMAL = r"[+-]?[0-9]+(?:\.[0-9]+)?"

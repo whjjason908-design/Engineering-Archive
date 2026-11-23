@@ -271,6 +271,18 @@ class Archive:
             self._validate_existing()
         else:
             self._create()
+        self._lookup_indexes()
+
+    def _lookup_indexes(self):
+        """Indexes for finding an attachment by file name or content (1.9.8). Not part of the schema version:
+        older versions open the file as before (they only check tables and columns), and the indexes are
+        rebuilt here if missing. Watching folders of tens of thousands of files needs them."""
+        try:
+            with self._db() as con:
+                con.execute("CREATE INDEX IF NOT EXISTS attachments_name ON attachments(name COLLATE NOCASE)")
+                con.execute("CREATE INDEX IF NOT EXISTS attachments_sha ON attachments(sha256)")
+        except sqlite3.Error:
+            pass                                   # read-only or busy: everything still works, only slower
 
     @contextmanager
     def _db(self):
@@ -1015,6 +1027,7 @@ class Archive:
         if query and not terms:
             return []
         hits = content(terms) if (content and terms) else {}
+        hit_order = {term: {aid: i for i, aid in enumerate(found)} for term, found in hits.items()}
         with self._db() as con:
             result = []
             for card in self._load_cards(con):
@@ -1034,7 +1047,12 @@ class Archive:
                 inside, satisfied = [], True
                 for term in terms:
                     in_fields = any(matches_term(value, term) for _, value in fields)
-                    found = next(((aid, h[0]) for aid, h in hits.get(term, {}).items() if aid in names), None)
+                    # The card's own attachments looked up in the hits, earliest hit first, as before; walking all
+                    # hits for every card took seconds when a word is in most files (1.9.8).
+                    term_hits, order = hits.get(term, {}), hit_order.get(term, {})
+                    mine = [aid for aid in names if aid in term_hits]
+                    first = min(mine, key=order.__getitem__) if mine else None
+                    found = (first, term_hits[first][0]) if first else None
                     if found:
                         aid, hit = found
                         if not any(m["att"] == aid and m["loc"] == hit["loc"] for m in inside):
