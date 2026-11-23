@@ -15,7 +15,8 @@ const isReload = () => S.style === 'reload';
 const isRevival = () => S.style === 'revival';
 const isViridian = () => S.style === 'viridian';
 const isNeko = () => S.style === 'neko';
-const motionOn = () => (S.style === 'slash' || S.style === 'phantom' || S.style === 'reload' || S.style === 'revival' || S.style === 'viridian' || S.style === 'neko') && motionScale() > 0.01;
+const isCyberpunk = () => S.style === 'cyberpunk';
+const motionOn = () => (S.style === 'slash' || S.style === 'phantom' || S.style === 'reload' || S.style === 'revival' || S.style === 'viridian' || S.style === 'neko' || S.style === 'cyberpunk') && motionScale() > 0.01;
 const mms = (base) => base * motionScale();
 // Smaller in-wall transitions run at a clearly readable, tactile pace (~420–620ms wall-clock under
 // --motion: 2.25) while still collapsing to 0 under Standard / reduced motion.
@@ -24,6 +25,7 @@ const EASE_OUT = 'cubic-bezier(.15, .7, .3, 1)';     // arrives fast, settles
 const EASE_SNAP = 'cubic-bezier(.12, .95, .24, 1.08)'; // P5R snappy comic overshoot
 const EASE_FLUID = 'cubic-bezier(.22, .61, .36, 1)';   // P3R calm submerged buoyancy
 const EASE_BOUNCE = 'cubic-bezier(.22, 1.32, .36, 1)'; // Gemini Cyber Neko zero-G springy bounce
+const EASE_CYBER = 'cubic-bezier(.12, .92, .22, 1)';   // Cyberpunk 2077 crisp Kiroshi optic hardware lock
 const EASE_IN = 'cubic-bezier(.7, 0, .85, .3)';      // leaves slowly, speeds away
 const GLIDE = 'cubic-bezier(.2, .8, .2, 1)';
 const onScreen = (node, box) => { const r = node.getBoundingClientRect(), b = box.getBoundingClientRect(); return r.width > 0 && r.bottom > b.top && r.top < b.bottom; };
@@ -730,6 +732,295 @@ function nekoRailSparks(el) {
   Promise.all(anims.map((a) => a.finished.catch(() => {}))).then(() => host.remove());
 }
 
+// Cyberpunk 2077 (Kiroshi Optics / Breach Protocol): pixel-synced stepped angular chamfer-scanner
+// portal reveal. The incoming view sweeps open across a notched tactical 45°-stepped HUD seam while
+// a lockstep SVG optical laser (Scanner Cyan leading edge + Voltage Yellow bracket step + Kiroshi
+// Crimson chromatic wake) and brief telemetry glitch-bars flash cleanly across the viewport.
+let cpActive = null;
+function cpStop() { if (cpActive) cpActive(); }
+function cpBreachPortal(target, clipRect, dir, dur, onDone, underLayer) {
+  cpStop();
+  document.querySelectorAll('.m-cp-portal').forEach((x) => x.remove());
+  const targets = (Array.isArray(target) ? target : [target]).filter(Boolean);
+  if (!targets.length) { if (onDone) onDone(); return null; }
+  const r = clipRect || targets[0].getBoundingClientRect();
+  if (!r.width || !r.height) { if (onDone) onDone(); return null; }
+
+  const W = Math.ceil(r.width), H = Math.ceil(r.height);
+  // Signature stepped CP2077 visor notch (two crisp 45° tactical jogs down the vertical scan seam)
+  const jog = Math.round(Math.min(W * 0.045, 34));
+  const y1 = Math.round(H * 0.24);
+  const y2 = y1 + jog;
+  const y3 = Math.round(H * 0.72);
+  const y4 = y3 + jog;
+  const dxA = dir === 'right' ? jog : -jog;
+  const dxB = 0;
+
+  const pad = jog + 44;
+  const x0 = dir === 'right' ? -pad : W + pad;
+  const x1 = dir === 'right' ? W + pad : -pad;
+
+  const makePoly = (rect, side) => {
+    const ox = Math.round(r.left - rect.left), oy = Math.round(r.top - rect.top);
+    const L = ox - pad - 120, R = ox + W + pad + 120;
+    const tY = oy, bY = oy + H;
+    return (x) => {
+      const p0 = `${ox + x + dxA}px ${tY}px`;
+      const p1 = `${ox + x + dxA}px ${oy + y1}px`;
+      const p2 = `${ox + x + dxB}px ${oy + y2}px`;
+      const p3 = `${ox + x + dxB}px ${oy + y3}px`;
+      const p4 = `${ox + x + dxA}px ${oy + y4}px`;
+      const p5 = `${ox + x + dxA}px ${bY}px`;
+      return side === 'left'
+        ? `polygon(${L}px ${tY}px, ${p0}, ${p1}, ${p2}, ${p3}, ${p4}, ${p5}, ${L}px ${bY}px)`
+        : `polygon(${p0}, ${R}px ${tY}px, ${R}px ${bY}px, ${p5}, ${p4}, ${p3}, ${p2}, ${p1})`;
+    };
+  };
+  const targetSide = dir === 'right' ? 'left' : 'right';
+  const polyUnder = underLayer ? makePoly(underLayer.getBoundingClientRect(), dir === 'right' ? 'right' : 'left') : null;
+
+  const NS = 'http://www.w3.org/2000/svg';
+  const elNS = (tag, attrs) => {
+    const n = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v));
+    return n;
+  };
+  const d = `M ${dxA} -8 L ${dxA} ${y1} L ${dxB} ${y2} L ${dxB} ${y3} L ${dxA} ${y4} L ${dxA} ${H + 8}`;
+  const wake = dir === 'right' ? -9 : 9;
+  const leadOff = dir === 'right' ? 3 : -3;
+  const beamG = elNS('g', { class: 'm-cp-beam' });
+  beamG.style.transform = `translateX(${x0}px)`;
+  beamG.append(
+    elNS('path', { d, class: 'm-cp-edge-glow', transform: `translate(${Math.round(wake * 0.5)}, 0)` }),
+    elNS('path', { d, class: 'm-cp-edge-crimson', transform: `translate(${wake}, 0)` }),
+    elNS('path', { d, class: 'm-cp-edge-yellow' }),
+    elNS('path', { d, class: 'm-cp-edge-cyan', transform: `translate(${leadOff}, 0)` }),
+  );
+  const svg = elNS('svg', { class: 'm-cp-svg', viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none' });
+  svg.append(beamG);
+
+  // Brief horizontal Kiroshi telemetry glitch slices flashing along the sweep
+  const portal = h('div', { class: 'm-cp-portal', 'aria-hidden': 'true' });
+  Object.assign(portal.style, { left: r.left + 'px', top: r.top + 'px', width: W + 'px', height: H + 'px' });
+  portal.append(svg);
+
+  const sliceSpecs = [
+    [0.14, 0.12, 128, 3, 'yellow'],
+    [0.58, 0.28, 164, 2, 'cyan'],
+    [0.24, 0.52, 96, 3, 'crimson'],
+    [0.68, 0.74, 148, 2, 'yellow'],
+    [0.36, 0.86, 112, 2, 'cyan'],
+  ];
+  const sliceAnims = sliceSpecs.map(([fx, fy, w, ht, tone], i) => {
+    const bar = h('div', { class: `m-cp-glitch m-cp-glitch-${tone}` });
+    Object.assign(bar.style, {
+      left: Math.round(W * fx) + 'px',
+      top: Math.round(H * fy) + 'px',
+      width: w + 'px',
+      height: ht + 'px',
+    });
+    portal.append(bar);
+    const shift = (dir === 'right' ? 1 : -1) * (28 + (i % 3) * 18);
+    return bar.animate([
+      { transform: `translateX(${-shift}px) scaleX(0.3)`, opacity: 0 },
+      { transform: 'translateX(0px) scaleX(1)', opacity: 0.85, offset: 0.32 },
+      { transform: `translateX(${shift}px) scaleX(0.45)`, opacity: 0 },
+    ], { duration: Math.round(dur * 0.52), delay: Math.round(dur * (0.06 + i * 0.07)), easing: EASE_CYBER, fill: 'both' });
+  });
+
+  document.body.append(portal);
+  targets.forEach((t) => t.classList.add('m-cp-revealing'));
+  void targets[0].offsetWidth;
+
+  const ease = EASE_CYBER;
+  const reveals = targets.map((t) => {
+    const poly = makePoly(t.getBoundingClientRect(), targetSide);
+    return t.animate([{ clipPath: poly(x0) }, { clipPath: poly(x1) }], { duration: dur, easing: ease, fill: 'forwards' });
+  });
+  const reveal = reveals[0];
+  const underAnim = (underLayer && polyUnder) ? underLayer.animate([
+    { clipPath: polyUnder(x0) },
+    { clipPath: polyUnder(x1) },
+  ], { duration: dur, easing: ease, fill: 'forwards' }) : null;
+  const beamAnim = lockstep(beamG, (t) => `translateX(calc(${x0}px + ${x1 - x0}px * ${t}))`, { duration: dur, easing: ease, fill: 'both' });
+
+  let finished = false;
+  const cleanup = () => {
+    if (finished) return;
+    finished = true;
+    if (cpActive === cleanup) cpActive = null;
+    reveal.onfinish = reveal.oncancel = null;
+    targets.forEach((t) => t.classList.remove('m-cp-revealing'));
+    reveals.forEach((a) => a.cancel());
+    if (underAnim) underAnim.cancel();
+    beamAnim.cancel();
+    sliceAnims.forEach((a) => a.cancel());
+    portal.remove();
+    if (onDone) onDone();
+  };
+  cpActive = cleanup;
+  reveal.onfinish = cleanup;
+  reveal.oncancel = cleanup;
+  return { reveal, portal, cleanup };
+}
+
+// Cyberpunk 2077: Kiroshi target-lock telemetry ping on side-rail item selection
+function cpRailPing(el) {
+  const r = el.getBoundingClientRect();
+  const rail = $('rail');
+  const rr = rail ? rail.getBoundingClientRect() : null;
+  if (!r.width || !rr || !rr.width) return;
+  const host = h('div', { class: 'm-cp-rail-host', 'aria-hidden': 'true' });
+  Object.assign(host.style, { left: rr.left + 'px', top: rr.top + 'px', width: rr.width + 'px', height: rr.height + 'px' });
+  const ping = h('div', { class: 'm-cp-rail-ping' });
+  Object.assign(ping.style, {
+    left: Math.round(r.left - rr.left + 8) + 'px',
+    top: Math.round(r.top - rr.top + 2) + 'px',
+    width: Math.max(24, Math.round(r.width - 16)) + 'px',
+    height: Math.max(20, Math.round(r.height - 4)) + 'px',
+  });
+  host.append(ping);
+  document.body.append(host);
+  const a = ping.animate([
+    { transform: 'scaleX(0.18)', opacity: 0.95 },
+    { transform: 'scaleX(1.02)', opacity: 0.72, offset: 0.45 },
+    { transform: 'scaleX(1.06)', opacity: 0 },
+  ], { duration: sms(210), easing: EASE_CYBER, fill: 'both' });
+  a.onfinish = () => host.remove();
+  a.oncancel = () => host.remove();
+}
+
+// Cyberpunk 2077: beam-locked Kiroshi optical scan-wipe for in-wall switches (workspaces, categories,
+// filters, view modes). The departing cards wipe away on the trailing edge of the laser beam while
+// gliding/fading out, and the incoming cards wipe in on the exact leading edge of the beam while
+// gliding/fading into lock-on — pixel-synced via lockstep() on both Chromium and WebKitGTK.
+let cpSmallActive = null;
+function cpSmallStop() { if (cpSmallActive) cpSmallActive(); }
+function playCyberScan(wall, box, grid, shot, visible, emptyEl, head, leaveBatch) {
+  cpSmallStop();
+  document.querySelectorAll('.m-cp-scan-host').forEach((x) => x.remove());
+  const wr = wall.getBoundingClientRect();
+  const oldRect = shot.boxRect || box.getBoundingClientRect();
+  const newRect = box.getBoundingClientRect();
+  const gr = grid.getBoundingClientRect();
+  const W = Math.ceil(newRect.width);
+  if (!W || !newRect.height) return;
+
+  const dur = sms(360);
+  const ease = 'cubic-bezier(.22, .68, .28, 1)';
+  const anims = [];
+  const cleanNodes = [];
+  let done = false;
+  const cleanup = () => {
+    if (done) return;
+    done = true;
+    if (cpSmallActive === cleanup) cpSmallActive = null;
+    anims.forEach((a) => { a.onfinish = a.oncancel = null; a.cancel(); });
+    cleanNodes.forEach((n) => n.remove());
+  };
+  cpSmallActive = cleanup;
+
+  // 1. Mount departing layer + ghost cards AND scanner beam host first, then flush layout once so
+  //    exitClip wipe, grid reveal, and lockstep(beam) start on the exact same frame with 0px drift.
+  const leaving = shot.seen.length ? shot.seen : (shot.empty ? [shot.empty] : []);
+  let exitClip = null;
+  const ghosts = [];
+  const oW = Math.ceil(oldRect.width);
+  const oH = Math.ceil(oldRect.height);
+  if (leaving.length) {
+    exitClip = h('div', { class: 'm-wall-exit-clip', 'aria-hidden': 'true' });
+    Object.assign(exitClip.style, {
+      left: Math.round(oldRect.left - wr.left) + 'px',
+      top: Math.round(oldRect.top - wr.top) + 'px',
+      width: oW + 'px',
+      height: oH + 'px',
+    });
+    const layer = h('div', { class: shot.cls + ' m-ghost-layer', 'aria-hidden': 'true' });
+    exitClip.append(layer);
+    wall.append(exitClip);
+    cleanNodes.push(exitClip);
+    leaving.forEach(({ node, rect }) => {
+      ghosts.push({ g: ghostOf(node, rect, layer), rect });
+    });
+  }
+  leaveBatch();
+
+  const hostTop = Math.min(oldRect.top, newRect.top);
+  const hostBot = Math.max(oldRect.bottom, newRect.bottom);
+  const host = h('div', { class: 'm-cp-scan-host', 'aria-hidden': 'true' });
+  Object.assign(host.style, {
+    left: Math.round(newRect.left) + 'px',
+    top: Math.round(hostTop) + 'px',
+    width: W + 'px',
+    height: Math.ceil(hostBot - hostTop) + 'px',
+  });
+  const beam = h('div', { class: 'm-cp-scan-beam' });
+  host.append(beam);
+  document.body.append(host);
+  cleanNodes.push(host);
+
+  const gx0 = Math.round(newRect.left - gr.left);
+  const gx1 = gx0 + W;
+  const gLeft = gx0 - 24;
+  const gH = Math.ceil(Math.max(gr.height, newRect.height)) + 64;
+  const incoming = visible.length ? visible : (emptyEl ? [emptyEl] : []);
+  const incomingRects = incoming.map((n) => ({ n, r: n.getBoundingClientRect() }));
+
+  // Single layout flush right before launching every synchronized animation in one task
+  void grid.offsetWidth;
+
+  // 2. Departing layer wipes out on the trailing edge of the beam while old cards drift & fade out
+  if (exitClip) {
+    anims.push(exitClip.animate([
+      { clipPath: `polygon(0px 0px, ${oW}px 0px, ${oW}px ${oH}px, 0px ${oH}px)` },
+      { clipPath: `polygon(${W}px 0px, ${Math.max(oW, W)}px 0px, ${Math.max(oW, W)}px ${oH}px, ${W}px ${oH}px)` },
+    ], { duration: dur, easing: ease, fill: 'forwards' }));
+    ghosts.forEach(({ g, rect }) => {
+      const frac = Math.max(0, Math.min(0.85, (rect.left - oldRect.left) / W));
+      const d0 = Math.round(dur * frac * 0.55);
+      const cdur = Math.max(100, Math.round(dur * 0.48));
+      anims.push(g.animate([
+        { transform: 'none', opacity: 1 },
+        { transform: 'translateX(22px) scale(0.985)', opacity: 0.18 },
+      ], { duration: cdur, delay: d0, easing: EASE_IN, fill: 'forwards' }));
+    });
+  }
+
+  // 3. Incoming grid wipes in on the exact leading edge of the beam while new cards glide & materialize
+  const revealAnim = grid.animate([
+    { clipPath: `polygon(${gLeft}px -32px, ${gx0}px -32px, ${gx0}px ${gH}px, ${gLeft}px ${gH}px)` },
+    { clipPath: `polygon(${gLeft}px -32px, ${gx1}px -32px, ${gx1}px ${gH}px, ${gLeft}px ${gH}px)` },
+  ], { duration: dur, easing: ease, fill: 'forwards' });
+  anims.push(revealAnim);
+
+  if (head) {
+    anims.push(head.animate([
+      { transform: 'translateX(-16px)', opacity: 0.35 },
+      { transform: 'none', opacity: 1 },
+    ], { duration: Math.round(dur * 0.55), easing: EASE_CYBER, fill: 'backwards' }));
+  }
+  incomingRects.forEach(({ n, r }) => {
+    const frac = Math.max(0, Math.min(0.80, (r.left - newRect.left) / W));
+    const d0 = Math.round(dur * frac * 0.68);
+    anims.push(n.animate([
+      { transform: 'translateX(-22px) scale(0.985)', opacity: 0.22 },
+      { transform: 'translateX(2px)', opacity: 1, offset: 0.74 },
+      { transform: 'none', opacity: 1 },
+    ], { duration: sms(210), delay: d0, easing: EASE_CYBER, fill: 'backwards' }));
+  });
+
+  // 4. Pixel-locked Kiroshi optical scanner beam riding the exact wipe seam via lockstep()
+  anims.push(lockstep(beam, (t) => `translateX(calc(${W}px * ${t}))`, { duration: dur, easing: ease, fill: 'both' }));
+  anims.push(beam.animate([
+    { opacity: 0.96 },
+    { opacity: 0.94, offset: 0.84 },
+    { opacity: 0 },
+  ], { duration: dur, easing: 'linear', fill: 'both' }));
+
+  revealAnim.onfinish = cleanup;
+  revealAnim.oncancel = cleanup;
+}
+
 // A frozen copy of a node at its place on screen, for an exit animation. With a host, the copy is placed inside
 // it (absolutely, the host being positioned) so the page's styles still reach it: a card copied out of the
 // list keeps its columns, a compact card its layout and pictures, a title its ink block.
@@ -1080,6 +1371,15 @@ function smallLeaveFrames() {
     ],
     dur: 135, easing: EASE_IN, step: 10, maxStagger: 30,
   };
+  if (isCyberpunk()) return {
+    // Cyberpunk 2077: used for #batch bar & single-card removals (workspace switches use playCyberScan);
+    // negative inset margins preserve the 3px crimson offset shadow during the wipe.
+    frames: [
+      { clipPath: 'inset(-12px -16px -16px 0%)', transform: 'none', opacity: 1 },
+      { clipPath: 'inset(-12px -16px -16px 100%)', transform: 'translateX(14px)', opacity: 0.2 },
+    ],
+    dur: 360, easing: 'cubic-bezier(.22, .68, .28, 1)', step: 10, maxStagger: 32,
+  };
   // Slash: crisp angled drafting-louver wipe-shut
   return {
     frames: [
@@ -1136,6 +1436,15 @@ function smallEnterSpec() {
       { transform: 'none', opacity: 1 },
     ],
     dur: 255, wait: 145, easing: EASE_BOUNCE, mode: 'diag', step: 26, maxStagger: 155,
+  };
+  if (isCyberpunk()) return {
+    // Cyberpunk 2077: used for #batch bar reveal in sync with playCyberScan;
+    // negative inset margins preserve the 3px crimson offset shadow from frame 0.
+    frames: [
+      { clipPath: 'inset(-12px 100% -16px -12px)', transform: 'translateX(-12px)', opacity: 1 },
+      { clipPath: 'inset(-12px -16px -16px -12px)', transform: 'none', opacity: 1 },
+    ],
+    dur: 360, wait: 0, easing: 'cubic-bezier(.22, .68, .28, 1)', mode: 'diag', step: 22, maxStagger: 135,
   };
   // Slash: crisp architectural louver wipe-open
   return {
@@ -1254,6 +1563,7 @@ function playCards(shot, user) {
   const bar = $('batch');
   if (bar) delete bar.dataset.mPortal;
   tarotStop();
+  cpSmallStop();
   clearPendingDrops();
   if (!shot || !motionOn()) return;
   // If a full-screen pageSlide portal/slide is already revealing the wall, let that single transition own it.
@@ -1261,7 +1571,7 @@ function playCards(shot, user) {
   const main = $('main');
   if (main && (main.classList.contains('m-p3-revealing') || main.classList.contains('m-p5-revealing')
     || main.classList.contains('m-p6-revealing') || main.classList.contains('m-neko-revealing')
-    || main.classList.contains('m-sliding'))) return;
+    || main.classList.contains('m-cp-revealing') || main.classList.contains('m-sliding'))) return;
   const grid = $('grid'), box = $('wall-scroll'), wall = $('wall'); if (!grid || !box || !wall) return;
   const run = ++cardRun;
   document.querySelectorAll('.m-ghost-layer, .m-wall-exit-clip, .m-tarot-layer, .m-under-clip, .m-small-fx').forEach((g) => g.remove());   // leftovers of an overtaken change
@@ -1308,6 +1618,12 @@ function playCards(shot, user) {
   const enter = smallEnterSpec();
   const visible = nodes.filter((n) => onScreen(n, box));
   if (shot.cls !== grid.className) {
+    if (isCyberpunk()) {
+      const emptyEl = visible.length ? null : grid.querySelector(':scope > .empty');
+      const head = grid.querySelector(':scope > .row-head');
+      playCyberScan(wall, box, grid, shot, visible, emptyEl, head, leaveBatch);
+      return;
+    }
     // another view (large cards, compact, list): old layout exits in-theme and the new layout enters in-theme
     leave(shot.seen, false);
     const wait = shot.seen.length ? sms(enter.wait) : 0;
@@ -1324,6 +1640,12 @@ function playCards(shot, user) {
       const emptyEl = visible.length ? null : grid.querySelector(':scope > .empty');
       const head = grid.querySelector(':scope > .row-head');
       playTarotFlip(wall, box, shot, visible, emptyEl, head, leaveBatch);
+      return;
+    }
+    if (isCyberpunk()) {
+      const emptyEl = visible.length ? null : grid.querySelector(':scope > .empty');
+      const head = grid.querySelector(':scope > .row-head');
+      playCyberScan(wall, box, grid, shot, visible, emptyEl, head, leaveBatch);
       return;
     }
     const leaving = shot.seen.length ? shot.seen : (shot.empty ? [shot.empty] : []);
@@ -1487,6 +1809,20 @@ function playTitle(oldTitle) {
     ], { duration: sms(230), delay: sms(130), easing: EASE_BOUNCE, fill: 'backwards' });
     return;
   }
+  if (isCyberpunk()) {
+    // Crisp left-to-right optical scan wipe on the title block with zero filter/drop-shadow
+    // so the title text keeps its exact natural brightness without flashing bright-then-dim.
+    const wipeEase = 'cubic-bezier(.22, .68, .28, 1)';
+    g.animate([
+      { clipPath: 'inset(-8px -12px -8px 0%)', transform: 'none', opacity: 1 },
+      { clipPath: 'inset(-8px -12px -8px 100%)', transform: 'translateX(14px)', opacity: 0.25 },
+    ], { duration: sms(190), easing: wipeEase, fill: 'forwards' }).onfinish = () => g.remove();
+    block.animate([
+      { clipPath: 'inset(-8px 100% -8px -12px)', transform: 'translateX(-14px)', opacity: 1 },
+      { clipPath: 'inset(-8px -12px -8px -12px)', transform: 'none', opacity: 1 },
+    ], { duration: sms(240), delay: sms(45), easing: wipeEase, fill: 'backwards' });
+    return;
+  }
   g.animate([
     { clipPath: 'polygon(0 0, 100% 0, 100% 100%, 0 100%)', transform: 'none', opacity: 1 },
     { clipPath: 'polygon(100% 0, 100% 0, 90% 100%, 90% 100%)', transform: 'translateX(18px)', opacity: 0 },
@@ -1525,19 +1861,21 @@ function detailIn(render) {
   if (getComputedStyle(el).position === 'fixed') {   // narrow window: the panel always lies over the cards
     el.animate(isReload() ? [{ transform: 'translateX(48px)', opacity: 0 }, { transform: 'none', opacity: 1 }]
       : isNeko() ? [{ transform: 'translateX(56px) scale(0.98)', opacity: 0 }, { transform: 'none', opacity: 1 }]
+      : isCyberpunk() ? [{ transform: 'translateX(72px)', opacity: 0 }, { transform: 'translateX(-3px)', opacity: 1, offset: 0.78 }, { transform: 'none', opacity: 1 }]
       : [{ transform: 'translateX(100%)' }, { transform: 'none' }],
-      { duration: mms(isNeko() ? 240 : 260), easing: isReload() ? EASE_FLUID : isNeko() ? EASE_BOUNCE : EASE_OUT });
+      { duration: mms(isCyberpunk() ? 200 : isNeko() ? 240 : 260), easing: isReload() ? EASE_FLUID : isNeko() ? EASE_BOUNCE : isCyberpunk() ? EASE_CYBER : EASE_OUT });
     return;
   }
   // Keep #main at full width so its themed backdrop stays intact behind the incoming panel, while
   // immediately narrowing .wall's content (search bar, toolbar, cards) in lockstep with the panel.
-  const dur = isReload() ? 230 : isNeko() ? 220 : 200;
-  const ease = isReload() ? EASE_FLUID : isNeko() ? EASE_BOUNCE : EASE_OUT;
+  const dur = isReload() ? 230 : isNeko() ? 220 : isCyberpunk() ? 185 : 200;
+  const ease = isReload() ? EASE_FLUID : isNeko() ? EASE_BOUNCE : isCyberpunk() ? EASE_CYBER : EASE_OUT;
   el.classList.add('detail-arriving');
   app.classList.remove('has-detail');
   if (wall) glideCards(() => wall.classList.add('wall-narrowing'), dur, isNeko() ? GLIDE : ease);
   el.animate(isReload() ? [{ transform: 'translateX(56px)', opacity: 0 }, { transform: 'none', opacity: 1 }]
     : isNeko() ? [{ transform: 'translateX(64px) scale(0.985)', opacity: 0 }, { transform: 'none', opacity: 1 }]
+    : isCyberpunk() ? [{ transform: 'translateX(84px)', opacity: 0 }, { transform: 'none', opacity: 1 }]
     : [{ transform: 'translateX(100%)' }, { transform: 'none' }],
     { duration: mms(dur), easing: ease }).onfinish = () => {
     if (run !== detailRun || el.hidden) { if (wall) wall.classList.remove('wall-narrowing'); return; }
@@ -1569,8 +1907,9 @@ function detailOut(render) {
   }
   el.animate(isReload() ? [{ transform: 'none', opacity: 1 }, { transform: 'translateX(42px) translateY(18px)', opacity: 0 }]
     : isNeko() ? [{ transform: 'none', opacity: 1 }, { transform: 'translateX(54px) translateY(-10px) scale(0.97)', opacity: 0 }]
+    : isCyberpunk() ? [{ transform: 'none', opacity: 1 }, { transform: 'translateX(76px)', opacity: 0 }]
     : [{ transform: 'none' }, { transform: 'translateX(100%)' }],
-    { duration: mms(isReload() ? 200 : isNeko() ? 180 : 150), easing: (isReload() || isNeko()) ? EASE_FLUID : EASE_IN, fill: 'forwards' }).onfinish = (e) => {
+    { duration: mms(isReload() ? 200 : isNeko() ? 180 : isCyberpunk() ? 140 : 150), easing: (isReload() || isNeko()) ? EASE_FLUID : EASE_IN, fill: 'forwards' }).onfinish = (e) => {
     if (run !== detailRun) return;
     el.classList.remove('detail-arriving');
     if (wall) wall.classList.remove('wall-narrowing');
@@ -1593,6 +1932,7 @@ function railSelect() {
   const fresh = els.filter((e) => !prev.has(e.textContent));
   if (fresh.length && isReload()) document.querySelectorAll('.m-p3-bubble-host-rail').forEach((x) => x.remove());
   if (fresh.length && isNeko()) document.querySelectorAll('.m-neko-rail-host').forEach((x) => x.remove());
+  if (fresh.length && isCyberpunk()) document.querySelectorAll('.m-cp-rail-host').forEach((x) => x.remove());
   fresh.forEach(railArrive);
 }
 function railArrive(el) {
@@ -1649,6 +1989,13 @@ function railArrive(el) {
       { transform: 'none' },
     ], { duration: sms(140), easing: EASE_BOUNCE });
     nekoRailSparks(el);
+  } else if (isCyberpunk()) {
+    el.animate([
+      { transform: 'translateX(-8px)' },
+      { transform: 'translateX(2px)', offset: 0.52 },
+      { transform: 'none' },
+    ], { duration: sms(135), easing: EASE_CYBER });
+    cpRailPing(el);
   }
 }
 
@@ -1716,11 +2063,11 @@ function pageRevealArea() {
 let pageRun = 0;
 let pageSliding = false;
 async function pageSlide(from, to, draw) {
-  p3Stop(); p4Stop(); p5Stop(); p6Stop(); nekoStop(); tarotStop(); clearPendingDrops(); clearPendingTitle(); clearBarDrop();
-  document.querySelectorAll('.m-shot, .m-under-clip, .m-wall-exit-clip, .m-tarot-layer, .m-small-fx, .m-ghost-layer, .m-p3-portal, .m-p4-portal, .m-p5-portal, .m-p6-portal, .m-neko-portal').forEach((x) => x.remove());
+  p3Stop(); p4Stop(); p5Stop(); p6Stop(); nekoStop(); cpStop(); cpSmallStop(); tarotStop(); clearPendingDrops(); clearPendingTitle(); clearBarDrop();
+  document.querySelectorAll('.m-shot, .m-under-clip, .m-wall-exit-clip, .m-tarot-layer, .m-small-fx, .m-ghost-layer, .m-p3-portal, .m-p4-portal, .m-p5-portal, .m-p6-portal, .m-neko-portal, .m-cp-portal, .m-cp-scan-host').forEach((x) => x.remove());
   [$('main'), $('detail'), $('batch')].forEach((n) => {
     if (!n) return;
-    n.classList.remove('m-p3-revealing', 'm-p4-revealing', 'm-p5-revealing', 'm-p6-revealing', 'm-neko-revealing');
+    n.classList.remove('m-p3-revealing', 'm-p4-revealing', 'm-p5-revealing', 'm-p6-revealing', 'm-neko-revealing', 'm-cp-revealing');
     n.getAnimations().forEach((a) => a.cancel());
   });
   if (!motionOn() || from === to || !S.overview || !S.overview.archive) { await draw(); return; }
@@ -1748,6 +2095,25 @@ async function pageSlide(from, to, draw) {
     freeze(from === 'wall' ? $('wall') : $('page')); freeze($('detail'));
     if (shot.children.length < 2) { await draw(); return; }
     document.body.append(shot);
+    if (isCyberpunk()) {
+      // Cyberpunk 2077: departing view briefly de-syncs underneath while the new view sweeps open
+      // behind a lockstep stepped Kiroshi optical laser seam (Cyan + Voltage Yellow + Crimson wake).
+      shot.classList.add('m-shot-under');
+      shot.querySelectorAll('[data-m-scroll]').forEach((x) => { x.scrollTop = Number(x.dataset.mScroll); });
+      await runDraw();
+      if (run !== pageRun) { shot.remove(); return; }
+      const { targets, rect } = pageRevealArea();
+      const dir = to === 'wall' ? 'right' : 'left';
+      const dur = mms(360);
+      animateCopies(shot, [
+        { opacity: 1, transform: 'none', filter: 'none' },
+        { opacity: 0.42, transform: `translateX(${dir === 'right' ? 14 : -14}px) scale(0.992)`, filter: fadeOld('saturate(0.72) brightness(0.76)') },
+      ], { duration: dur, easing: EASE_CYBER, fill: 'forwards' });
+      cpBreachPortal(targets, rect, dir, dur, () => {
+        if (run === pageRun) shot.remove();
+      });
+      return;
+    }
     if (isNeko()) {
       // Gemini Cyber Neko: departing page softly floats back while the incoming view (full width including
       // #detail when open) bursts open through an expanding 4-point Sakura/Sky-Cyan sparkle-star portal
@@ -1972,6 +2338,15 @@ function barIn(bar) {
   clearBarDrop(bar);
   if (!motionOn() || pageSliding) return;
   if (swapping()) {
+    if (isCyberpunk()) {
+      // Wipe #batch open left-to-right in exact sync with playCyberScan's laser sweep,
+      // keeping negative inset padding so the crimson shadow redline reveals immediately with no pop-in delay.
+      bar.animate([
+        { clipPath: 'inset(-12px 100% -16px -12px)', transform: 'translateX(-12px)', opacity: 1 },
+        { clipPath: 'inset(-12px -16px -16px -12px)', transform: 'none', opacity: 1 },
+      ], { duration: sms(360), easing: 'cubic-bezier(.22, .68, .28, 1)', fill: 'backwards' });
+      return;
+    }
     // Workspace switch: arrive in sync with the incoming cards (after departing cards have cleared).
     const enter = smallEnterSpec();
     const delay = sms(enter.wait);
@@ -2016,7 +2391,7 @@ function barStay(bar) {
 function dropToast(node) {
   if (!node.isConnected) return;
   if (!motionOn()) { node.remove(); return; }
-  const out = isReload() ? 'translateY(14px) scale(0.97)' : isNeko() ? 'translateY(-14px) scale(0.94)' : 'translateX(-60px) skewX(-8deg)';
+  const out = isReload() ? 'translateY(14px) scale(0.97)' : isNeko() ? 'translateY(-14px) scale(0.94)' : isCyberpunk() ? 'translateX(-48px) skewX(-6deg)' : 'translateX(-60px) skewX(-8deg)';
   node.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: out }],
-    { duration: mms(300), easing: (isReload() || isNeko()) ? EASE_FLUID : EASE_IN, fill: 'forwards' }).onfinish = () => node.remove();
+    { duration: mms(isCyberpunk() ? 220 : 300), easing: (isReload() || isNeko()) ? EASE_FLUID : EASE_IN, fill: 'forwards' }).onfinish = () => node.remove();
 }

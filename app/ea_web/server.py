@@ -120,13 +120,13 @@ def sniff_image(data):
 
 
 # Colour sets in theme.css (data-palette on <html>); each has a light and a dark version.
-PALETTES = ("blackred", "reload", "revival", "viridian", "neko", "orange", "yellow", "cobalt", "teal")
+PALETTES = ("blackred", "reload", "revival", "viridian", "neko", "cyberpunk", "orange", "yellow", "cobalt", "teal")
 # 1.8.7: 高對比 (contrast) and 怪盜紅 (phantom) looked the same and became one, 黑紅 (blackred).
 OLD_PALETTES = {"contrast": "blackred", "phantom": "blackred"}
 # Backgrounds (data-theme): cool light and dark, and the warm versions of both.
 THEMES = ("light", "warm", "dark", "warmdark")
 # Shape and motion (data-style): the plain interface, 斜鋒 (Slash), or 怪盜皇家 (Persona 5 Royal inspired).
-STYLES = ("standard", "slash", "phantom", "reload", "revival", "viridian", "neko")   # reload = 蔚藍深潛 (P3 Reload) 1.9.0, revival = 深夜電視 (P4 Revival) 1.9.1, viridian = 翠蝕幽影 (P6 concept) 1.9.2, neko = 星浮貓娘 (Gemini Cyber Neko)
+STYLES = ("standard", "slash", "phantom", "reload", "revival", "viridian", "neko", "cyberpunk")   # reload = 蔚藍深潛 (P3 Reload) 1.9.0, revival = 深夜電視 (P4 Revival) 1.9.1, viridian = 翠蝕幽影 (P6 concept) 1.9.2, neko = 星浮貓娘 (Gemini Cyber Neko), cyberpunk = 夜城協議 (Cyberpunk 2077)
 
 class Session:
     """One open archive plus its background scan. Thread-safe for request threads."""
