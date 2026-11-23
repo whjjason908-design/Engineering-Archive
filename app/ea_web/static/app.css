@@ -906,8 +906,132 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
 /* leaving cards are drawn in a layer beside the grid with the grid's old classes (js/12-motion.js) */
 .wall-scroll { position: relative; }
 .wall-scroll > .m-ghost-layer { position: absolute; inset: 0; display: block; margin: 0; padding: 0; border: 0; background: none; pointer-events: none; z-index: 2; overflow: visible; }
+.wall > .m-ghost-layer { position: absolute; inset: 0; display: block; margin: 0; padding: 0; border: 0; background: none; pointer-events: none; z-index: 6; overflow: visible; }
+.m-wall-exit-clip { position: absolute; overflow: hidden; pointer-events: none; z-index: 5; }
+.m-wall-exit-clip > .m-ghost-layer { position: absolute; inset: 0; display: block; margin: 0; padding: 0; border: 0; background: none; pointer-events: none; overflow: visible; }
 .m-under-clip { position: absolute; overflow: hidden; pointer-events: none; z-index: 1; }
 .m-under-clip > .m-ghost-layer { position: absolute; inset: 0; display: block; margin: 0; padding: 0; border: 0; background: none; pointer-events: none; overflow: visible; }
+.wall-head { position: relative; }
+/* Small in-wall transition accents (js/12-motion.js playCards): feathered edges so nothing looks cropped */
+.m-small-fx {
+  position: fixed;
+  z-index: 44;
+  pointer-events: none;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 10%, #000 90%, transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 10%, #000 90%, transparent 100%);
+}
+.m-p3-caustic {
+  position: absolute;
+  top: -15%;
+  bottom: -15%;
+  left: -18%;
+  width: 140px;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--p3-cyan, var(--accent)) 22%, transparent) 38%, color-mix(in srgb, var(--p3-aqua, #fff) 42%, transparent) 52%, color-mix(in srgb, var(--p3-cyan, var(--accent)) 18%, transparent) 66%, transparent);
+  opacity: 0;
+  will-change: transform, opacity;
+}
+.m-p6-glint {
+  position: absolute;
+  top: 4%;
+  bottom: 4%;
+  left: 0;
+  width: 2px;
+  background: linear-gradient(180deg, transparent, var(--p6-portal-stroke, var(--p6-neon)) 24%, var(--p6-portal-stroke, var(--p6-neon)) 76%, transparent);
+  box-shadow: -3px 0 0 color-mix(in srgb, var(--p6-thread, #E62E4D) 65%, transparent), 0 0 12px 2px var(--p6-portal-glow, color-mix(in srgb, var(--p6-neon) 40%, transparent));
+  opacity: 0;
+  will-change: transform, opacity;
+}
+.m-neko-holo-sweep {
+  position: absolute;
+  top: -15%;
+  bottom: -15%;
+  left: -18%;
+  width: 150px;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--neko-pink) 24%, transparent) 30%, color-mix(in srgb, var(--neko-lilac) 26%, transparent) 52%, color-mix(in srgb, var(--neko-cyan) 28%, transparent) 72%, transparent);
+  opacity: 0;
+  will-change: transform, opacity;
+}
+/* P4 Revival Shuffle-Time 3D Tarot Card Flip (js/12-motion.js playTarotFlip) */
+.m-tarot-layer {
+  position: absolute;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 7;
+}
+.m-tarot-stage {
+  position: absolute;
+  perspective: 1100px;
+  pointer-events: none;
+}
+.m-tarot-card {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+.m-tarot-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.m-tarot-front > * {
+  position: static !important;
+  width: 100% !important;
+  height: 100% !important;
+  margin: 0 !important;
+  box-sizing: border-box !important;
+}
+/* Theme-adaptive Persona Arcana Tarot Back: sunlit ivory-gold in light themes, velvet midnight-indigo in dark */
+:root {
+  --tarot-bg-a: #FFF9E6;
+  --tarot-bg-b: #F2DF9F;
+  --tarot-bg-c: #E6C972;
+  --tarot-lattice: rgba(24, 29, 40, 0.085);
+  --tarot-border: #1C222D;
+  --tarot-frame: #C88A00;
+  --tarot-frame-2: var(--p4-teal-deep, #007A74);
+  --tarot-light: #FFFDF6;
+  --tarot-dark: #1A202C;
+  --tarot-shadow: rgba(20, 24, 34, 0.22);
+}
+:root[data-theme="dark"], :root[data-theme="warmdark"] {
+  --tarot-bg-a: #1C2740;
+  --tarot-bg-b: #101728;
+  --tarot-bg-c: #080C16;
+  --tarot-lattice: rgba(255, 212, 0, 0.065);
+  --tarot-border: var(--accent);
+  --tarot-frame: var(--accent);
+  --tarot-frame-2: var(--p4-teal, #00D4C8);
+  --tarot-light: color-mix(in srgb, var(--accent) 82%, #FFF9D6);
+  --tarot-dark: #0A0E18;
+  --tarot-shadow: rgba(0, 0, 0, 0.48);
+}
+.m-tarot-back {
+  transform: rotateY(180deg);
+  background:
+    repeating-linear-gradient(45deg, transparent 0 13px, var(--tarot-lattice) 13px 14px),
+    repeating-linear-gradient(-45deg, transparent 0 13px, var(--tarot-lattice) 13px 14px),
+    radial-gradient(circle at 50% 46%, var(--tarot-bg-a) 0%, var(--tarot-bg-b) 62%, var(--tarot-bg-c) 100%);
+  border: 2px solid var(--tarot-border);
+  box-shadow:
+    inset 0 0 0 4px var(--tarot-bg-b),
+    inset 0 0 0 5.5px var(--tarot-frame),
+    0 10px 26px var(--tarot-shadow);
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+.m-tarot-back-x {
+  transform: rotateX(180deg);
+}
+.m-tarot-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
 .title-row { position: relative; }
 .active-filters { position: relative; }
 .popover.m-leaving { pointer-events: none; }
@@ -3720,6 +3844,25 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
    along every cut edge, so buttons, settings segments, chips, cards, the search box, panels and dialogs looked
    as if part of their frame was missing. corner-shape: bevel cuts the corner and draws the border along the
    cut. Browsers without it keep the clip-path version. Radii: "h / v" per corner (TL TR BR BL). */
+@supports not (corner-shape: bevel) {
+  /* Complete the 12px bottom-right chamfer border line when clip-path cuts through border-right/bottom (WebKitGTK) */
+  :root[data-style="reload"] .grid .card::before {
+    content: "";
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: 14px;
+    height: 14px;
+    pointer-events: none;
+    z-index: 4;
+    background: linear-gradient(135deg, transparent 43%, var(--p3-border-soft) 45%, var(--p3-border-soft) 56%, transparent 58%);
+  }
+  :root[data-style="reload"] .grid .card:hover::before,
+  :root[data-style="reload"] .grid .card.card-active::before,
+  :root[data-style="reload"] .grid .card.card-picked::before {
+    background: linear-gradient(135deg, transparent 42%, var(--accent) 44%, var(--accent) 58%, transparent 60%);
+  }
+}
 @supports (corner-shape: bevel) {
   :root[data-style="reload"] {
     & .rail-title { clip-path: none; border-radius: 0 0 6px 0 / 0 0 100% 0; corner-shape: bevel; }

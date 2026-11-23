@@ -255,11 +255,14 @@ function renderDetail() {
   // while it slides in over the wall (12-motion.js detailIn) the wall keeps its width; the room is made via .wall-narrowing
   if (!open) { el.classList.remove('detail-arriving'); const w = $('wall'); if (w) w.classList.remove('wall-narrowing'); }
   $('app').classList.toggle('has-detail', open && !el.classList.contains('detail-arriving'));
-  if (!open) { fill(el); return; }
-  const previous = el.dataset.card === c.id ? el.querySelector('.d-body')?.scrollTop : 0;
-  el.dataset.card = c.id;
+  if (!open) { delete el.dataset.sig; fill(el); return; }
   const result = S.query && S.cards.find((card) => card.id === c.id);
   const match = result ? result.matches.find((m) => m.field === 'content') : null;
+  const sig = JSON.stringify([c.id, c.revision, c.organize_state, c.cover, c.attachments.length, S.lang, S.theme, S.palette, S.style, S.query || '', match ? match.att : '']);
+  if (el.dataset.sig === sig && el.children.length) return;
+  const previous = el.dataset.card === c.id ? el.querySelector('.d-body')?.scrollTop : 0;
+  el.dataset.card = c.id;
+  el.dataset.sig = sig;
   const stateText = { classified: L('已整理', 'Organized'), unclassified: L('未整理（在收件匣）', 'Not organized (inbox)'), ignored: L('已忽略', 'Ignored') }[c.organize_state];
   // A type-only cover repeats the label above, so the detail shows a cover only when it has real content.
   const showCover = ['image', 'pptx', 'manual', 'excerpt'].includes(c.cover.mode);

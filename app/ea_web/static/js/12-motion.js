@@ -17,6 +17,9 @@ const isViridian = () => S.style === 'viridian';
 const isNeko = () => S.style === 'neko';
 const motionOn = () => (S.style === 'slash' || S.style === 'phantom' || S.style === 'reload' || S.style === 'revival' || S.style === 'viridian' || S.style === 'neko') && motionScale() > 0.01;
 const mms = (base) => base * motionScale();
+// Smaller in-wall transitions run at a clearly readable, tactile pace (~420–620ms wall-clock under
+// --motion: 2.25) while still collapsing to 0 under Standard / reduced motion.
+const sms = (base) => Math.round(base * Math.min(motionScale(), 2.0));
 const EASE_OUT = 'cubic-bezier(.15, .7, .3, 1)';     // arrives fast, settles
 const EASE_SNAP = 'cubic-bezier(.12, .95, .24, 1.08)'; // P5R snappy comic overshoot
 const EASE_FLUID = 'cubic-bezier(.22, .61, .36, 1)';   // P3R calm submerged buoyancy
@@ -779,226 +782,583 @@ function ghostOf(node, rect, host) {
   }
   return g;
 }
-// ---------------------------------------------------------------- cards
-// renderWall and renderResults call captureCards() before they replace the cards and playCards() after.
+// ---------------------------------------------------------------- cards (smaller in-wall transitions)
+// Full-screen route switches (Wall ↔ Settings / Watched / Import / Editor / Trash / Vocab) use each
+// theme's signature full-viewport portal in pageSlide(). Smaller in-wall switches (Work wall ↔ Inbox ↔
+// Ignored, categories, saved views, filters, search, sort) use a snappy, game-authentic per-theme
+// mechanism (comic paper-cut wipe, hydro-glass shard, 3D Shuffle-Time card flip, monolith shutter,
+// holographic 3D gacha-card pop, drafting louver) instead of a dull slide or cropped full-screen portal.
 function captureCards() {
   const grid = $('grid'), box = $('wall-scroll');
   if (!grid || !box || !motionOn()) return null;
   const nodes = [...grid.querySelectorAll(':scope > .card')];
   const bar = $('batch');
   const batch = bar && !bar.hidden && bar.offsetHeight ? { node: bar, rect: bar.getBoundingClientRect() } : null;
-  return { cls: grid.className, all: nodes.map((n) => n.dataset.id), batch, seen: nodes.filter((n) => onScreen(n, box)).slice(0, 80).map((n) => ({ id: n.dataset.id, node: n, rect: n.getBoundingClientRect() })) };
+  const emptyEl = grid.querySelector(':scope > .empty');
+  const empty = emptyEl && onScreen(emptyEl, box) ? { node: emptyEl, rect: emptyEl.getBoundingClientRect() } : null;
+  return {
+    cls: grid.className,
+    all: nodes.map((n) => n.dataset.id),
+    boxRect: box.getBoundingClientRect(),
+    batch,
+    empty,
+    seen: nodes.filter((n) => onScreen(n, box)).slice(0, 80).map((n) => ({ id: n.dataset.id, node: n, rect: n.getBoundingClientRect() })),
+  };
 }
+
+// P4 Revival: Theme-adaptive Persona-inspired Arcana Tarot Card Back (adapts seamlessly to Light & Dark themes
+// via --tarot-* CSS variables in app.css). Inspired by classic dual-tone Persona tarot backs & golden P4 cards.
+let tarotActive = null;
+function tarotStop() { if (tarotActive) tarotActive(); }
+function tarotBackNode(flipX) {
+  const NS = 'http://www.w3.org/2000/svg';
+  const elNS = (tag, attrs) => {
+    const n = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v));
+    return n;
+  };
+  const svg = elNS('svg', { class: 'm-tarot-svg', viewBox: '0 0 180 240', preserveAspectRatio: 'xMidYMid meet' });
+  const frame = 'var(--tarot-frame)';
+  const frame2 = 'var(--tarot-frame-2)';
+  const light = 'var(--tarot-light)';
+  const dark = 'var(--tarot-dark)';
+  const clipL = 'm-tarot-l-' + Math.random().toString(36).slice(2, 7);
+  const clipR = 'm-tarot-r-' + Math.random().toString(36).slice(2, 7);
+
+  const defs = elNS('defs', {});
+  const cL = elNS('clipPath', { id: clipL });
+  cL.append(elNS('rect', { x: 0, y: 0, width: 90, height: 240 }));
+  const cR = elNS('clipPath', { id: clipR });
+  cR.append(elNS('rect', { x: 90, y: 0, width: 90, height: 240 }));
+  defs.append(cL, cR);
+  svg.append(defs);
+
+  // Clean outer double-filigree Arcana border + Art-Deco corner crests
+  svg.append(
+    elNS('rect', { x: 11, y: 11, width: 158, height: 218, rx: 3, fill: 'none', stroke: frame, 'stroke-width': 1.5, opacity: 0.92 }),
+    elNS('rect', { x: 17, y: 17, width: 146, height: 206, rx: 2, fill: 'none', stroke: frame2, 'stroke-width': 0.9, opacity: 0.72 }),
+    // Symmetrical corner fan-brackets (nod to classic tarot corner ornaments, kept crisp & modern)
+    elNS('path', { d: 'M17 42 Q30 30 42 17 M17 32 Q25 25 32 17', fill: 'none', stroke: frame, 'stroke-width': 1.4 }),
+    elNS('path', { d: 'M138 17 Q150 30 163 42 M148 17 Q155 25 163 32', fill: 'none', stroke: frame, 'stroke-width': 1.4 }),
+    elNS('path', { d: 'M17 198 Q30 210 42 223 M17 208 Q25 215 32 223', fill: 'none', stroke: frame, 'stroke-width': 1.4 }),
+    elNS('path', { d: 'M138 223 Q150 210 163 198 M148 223 Q155 215 163 208', fill: 'none', stroke: frame, 'stroke-width': 1.4 }),
+    // Top & bottom Arcana crest emblems
+    elNS('circle', { cx: 90, cy: 33, r: 7, fill: 'none', stroke: frame, 'stroke-width': 1.3 }),
+    elNS('polygon', { points: '90,28 93,33 90,38 87,33', fill: frame }),
+    elNS('path', { d: 'M56 33 H78 M102 33 H124', fill: 'none', stroke: frame2, 'stroke-width': 1, opacity: 0.75 }),
+    elNS('circle', { cx: 90, cy: 207, r: 7, fill: 'none', stroke: frame, 'stroke-width': 1.3 }),
+    elNS('polygon', { points: '90,202 93,207 90,212 87,207', fill: frame }),
+    elNS('path', { d: 'M56 207 H78 M102 207 H124', fill: 'none', stroke: frame2, 'stroke-width': 1, opacity: 0.75 }),
+  );
+
+  // Subtle central halo rings
+  svg.append(
+    elNS('circle', { cx: 90, cy: 120, r: 58, fill: 'none', stroke: frame, 'stroke-width': 1.1, opacity: 0.55 }),
+    elNS('circle', { cx: 90, cy: 120, r: 53, fill: 'none', stroke: frame2, 'stroke-width': 0.9, 'stroke-dasharray': '3 4', opacity: 0.65 }),
+  );
+
+  // Duotone split Persona Sun-Eclipse Medallion (left = light disk with dark rays, right = dark disk with light rays)
+  const med = elNS('g', {});
+  const leftDisk = elNS('circle', { cx: 90, cy: 120, r: 46, fill: light, 'clip-path': `url(#${clipL})` });
+  const rightDisk = elNS('circle', { cx: 90, cy: 120, r: 46, fill: dark, 'clip-path': `url(#${clipR})` });
+  med.append(leftDisk, rightDisk);
+
+  // 16 crisp tapered sun-rays around the medallion, inverting tone across the vertical meridian
+  for (let i = 0; i < 16; i++) {
+    const ang = (i * Math.PI * 2) / 16 - Math.PI / 2;
+    const a1 = ang - 0.11, a2 = ang + 0.11;
+    const rOut = 44, rIn = 31;
+    const xTip = (90 + Math.cos(ang) * rOut).toFixed(1), yTip = (120 + Math.sin(ang) * rOut).toFixed(1);
+    const x1 = (90 + Math.cos(a1) * rIn).toFixed(1), y1 = (120 + Math.sin(a1) * rIn).toFixed(1);
+    const x2 = (90 + Math.cos(a2) * rIn).toFixed(1), y2 = (120 + Math.sin(a2) * rIn).toFixed(1);
+    const onLeft = Math.cos(ang) < -0.01;
+    const onRight = Math.cos(ang) > 0.01;
+    if (onLeft || onRight) {
+      med.append(elNS('polygon', { points: `${xTip},${yTip} ${x1},${y1} ${x2},${y2}`, fill: onLeft ? dark : light }));
+    } else {
+      // Meridian top & bottom rays split cleanly down the middle
+      med.append(
+        elNS('polygon', { points: `${xTip},${yTip} ${x1},${y1} ${x2},${y2}`, fill: dark, 'clip-path': `url(#${clipL})` }),
+        elNS('polygon', { points: `${xTip},${yTip} ${x1},${y1} ${x2},${y2}`, fill: light, 'clip-path': `url(#${clipR})` }),
+      );
+    }
+  }
+  // Inner split core + stylized geometric eclipse eye/crescent motif (abstract, refined, not literal)
+  med.append(
+    elNS('circle', { cx: 90, cy: 120, r: 29, fill: light, 'clip-path': `url(#${clipL})` }),
+    elNS('circle', { cx: 90, cy: 120, r: 29, fill: dark, 'clip-path': `url(#${clipR})` }),
+    elNS('circle', { cx: 90, cy: 120, r: 29, fill: 'none', stroke: frame, 'stroke-width': 1.2 }),
+    elNS('line', { x1: 90, y1: 74, x2: 90, y2: 166, stroke: frame, 'stroke-width': 1.1, opacity: 0.75 }),
+    // Inverted inner crescents/diamonds on each half
+    elNS('path', { d: 'M74 114 Q81 120 74 126 Q67 120 74 114 Z', fill: dark }),
+    elNS('path', { d: 'M106 114 Q113 120 106 126 Q99 120 106 114 Z', fill: light }),
+    elNS('circle', { cx: 90, cy: 120, r: 46, fill: 'none', stroke: frame, 'stroke-width': 1.6 }),
+  );
+  svg.append(med);
+
+  const back = h('div', { class: 'm-tarot-face m-tarot-back' + (flipX ? ' m-tarot-back-x' : '') });
+  back.append(svg);
+  return back;
+}
+
+// True 2-sided 3D Persona Tarot flip for P4 Revival smaller transitions:
+// departing cards flip 0° → 180° revealing the Persona Tarot back and exit cleanly BEFORE incoming cards
+// flip -180° → +5° → 0° from their Tarot back face-up into the new cards.
+function playTarotFlip(wall, box, shot, visible, emptyEl, head, leaveBatch) {
+  tarotStop();
+  const wr = wall.getBoundingClientRect();
+  const oldRect = shot.boxRect || box.getBoundingClientRect();
+  const newRect = box.getBoundingClientRect();
+  const flipX = shot.cls.includes('rows') || $('grid').className.includes('rows');
+  const axis = flipX ? 'rotateX' : 'rotateY';
+
+  const layers = [];
+  const hiddenLive = [];
+  const anims = [];
+  let cleaned = false;
+  const cleanup = () => {
+    if (cleaned) return;
+    cleaned = true;
+    if (tarotActive === cleanup) tarotActive = null;
+    anims.forEach((a) => { a.onfinish = a.oncancel = null; a.cancel(); });
+    hiddenLive.forEach((n) => { n.style.visibility = ''; });
+    layers.forEach((l) => l.remove());
+  };
+  tarotActive = cleanup;
+
+  const makeLayer = (clipRect, cls) => {
+    const l = h('div', { class: 'm-tarot-layer ' + (cls || ''), 'aria-hidden': 'true' });
+    Object.assign(l.style, {
+      left: Math.round(clipRect.left - wr.left) + 'px',
+      top: Math.round(clipRect.top - wr.top) + 'px',
+      width: Math.ceil(clipRect.width) + 'px',
+      height: Math.ceil(clipRect.height) + 'px',
+    });
+    wall.append(l);
+    layers.push(l);
+    return l;
+  };
+  const makeTarotStage = (node, rect, clipRect, parentLayer) => {
+    const stage = h('div', { class: 'm-tarot-stage' });
+    Object.assign(stage.style, {
+      left: Math.round(rect.left - clipRect.left) + 'px',
+      top: Math.round(rect.top - clipRect.top) + 'px',
+      width: Math.round(rect.width) + 'px',
+      height: Math.round(rect.height) + 'px',
+    });
+    const card = h('div', { class: 'm-tarot-card' });
+    const front = h('div', { class: 'm-tarot-face m-tarot-front' });
+    const clone = node.cloneNode(true);
+    eagerImgs(clone);
+    clone.removeAttribute('id'); clone.querySelectorAll('[id]').forEach((x) => x.removeAttribute('id'));
+    clone.removeAttribute('data-id'); clone.setAttribute('aria-hidden', 'true');
+    clone.style.visibility = '';
+    front.append(clone);
+    card.append(front, tarotBackNode(flipX));
+    stage.append(card);
+    parentLayer.append(stage);
+    return { stage, card };
+  };
+
+  // Phase 1: ONLY real .card elements flip as Tarot cards; .empty uses a clean CRT flick (never a full-width tarot card!)
+  if (shot.seen.length) {
+    const exitLayer = makeLayer(oldRect, shot.cls);
+    const ys = [...new Set(shot.seen.map((x) => Math.round(x.rect.top)))].sort((a, b) => a - b);
+    const leaveDur = sms(200);
+    shot.seen.forEach(({ node, rect }) => {
+      const { stage, card } = makeTarotStage(node, rect, oldRect, exitLayer);
+      const delay = sms(Math.min(ys.indexOf(Math.round(rect.top)) * 16, 48));
+      const a = card.animate([
+        { transform: `${axis}(0deg) scale(1)`, opacity: 1 },
+        { transform: `${axis}(110deg) translateY(-6px) scale(0.96)`, opacity: 1, offset: 0.5 },
+        { transform: `${axis}(180deg) translateY(-4px) scale(0.94)`, opacity: 1, offset: 0.78 },
+        { transform: `${axis}(180deg) translateY(-12px) scale(0.88)`, opacity: 0 },
+      ], { duration: leaveDur, delay, easing: 'cubic-bezier(.4, 0, .2, 1)', fill: 'forwards' });
+      a.onfinish = () => stage.remove();
+      anims.push(a);
+    });
+  } else if (shot.empty) {
+    const exitLayer = makeLayer(oldRect, shot.cls);
+    const g = ghostOf(shot.empty.node, shot.empty.rect, exitLayer);
+    const a = g.animate([
+      { transform: 'none', opacity: 1 },
+      { transform: 'scaleY(0.12)', opacity: 0 },
+    ], { duration: sms(120), easing: EASE_IN, fill: 'forwards' });
+    a.onfinish = () => g.remove();
+    anims.push(a);
+  }
+  leaveBatch();
+
+  // Phase 2: arriving .card elements flip from Persona Tarot back (-180°) face-up (0°); .empty snaps in cleanly
+  const hadLeaving = shot.seen.length > 0 || !!shot.empty;
+  const wait = shot.seen.length ? sms(185) : (shot.empty ? sms(115) : 0);
+  if (head) {
+    anims.push(head.animate([
+      { transform: 'scaleY(0.01)', opacity: 1 },
+      { transform: 'none', opacity: 1 },
+    ], { duration: sms(210), delay: wait, easing: EASE_SNAP, fill: 'backwards' }));
+  }
+  if (visible.length) {
+    const enterLayer = makeLayer(newRect, $('grid').className);
+    const xs = [...new Set(visible.map((n) => n.offsetLeft))].sort((a, b) => a - b);
+    const ys = [...new Set(visible.map((n) => n.offsetTop))].sort((a, b) => a - b);
+    const enterDur = sms(275);
+    let pending = visible.length;
+    visible.forEach((n) => {
+      const rect = n.getBoundingClientRect();
+      const { stage, card } = makeTarotStage(n, rect, newRect, enterLayer);
+      n.style.visibility = 'hidden';
+      hiddenLive.push(n);
+      const step = xs.indexOf(n.offsetLeft) + ys.indexOf(n.offsetTop);
+      const delay = wait + sms(Math.min(step * 26, 150));
+      const a = card.animate([
+        { transform: `${axis}(-180deg) translateY(8px) scale(0.92)`, opacity: 0 },
+        { transform: `${axis}(-172deg) translateY(6px) scale(0.94)`, opacity: 1, offset: 0.12 },
+        { transform: `${axis}(-85deg) translateY(-8px) scale(0.97)`, opacity: 1, offset: 0.50 },
+        { transform: `${axis}(5deg) translateY(0px) scale(1.015)`, opacity: 1, offset: 0.82 },
+        { transform: `${axis}(0deg) scale(1)`, opacity: 1 },
+      ], { duration: enterDur, delay, easing: 'cubic-bezier(.22, .68, .28, 1)', fill: 'both' });
+      a.onfinish = () => {
+        n.style.visibility = '';
+        stage.remove();
+        if (--pending <= 0) cleanup();
+      };
+      anims.push(a);
+    });
+  } else {
+    if (emptyEl) {
+      anims.push(emptyEl.animate([
+        { transform: 'scaleY(0.01)', opacity: 1 },
+        { transform: 'scaleY(1.04)', opacity: 1, offset: 0.76 },
+        { transform: 'none', opacity: 1 },
+      ], { duration: sms(210), delay: wait, easing: EASE_SNAP, fill: 'backwards' }));
+    }
+    if (hadLeaving || emptyEl) Promise.all(anims.map((a) => a.finished.catch(() => {}))).then(cleanup);
+    else cleanup();
+  }
+}
+
+function smallLeaveFrames() {
+  if (isPhantom()) return {
+    // P5R: crisp fast diagonal calling-card whip-out so old cards clear completely before new ones arrive
+    frames: [
+      { transform: 'none', opacity: 1 },
+      { transform: 'translate(26px, -8px) skewX(-12deg) rotate(2deg)', opacity: 1, offset: 0.4 },
+      { transform: 'translate(72px, -20px) skewX(-16deg) rotate(4.5deg) scale(0.92)', opacity: 0 },
+    ],
+    dur: 125, easing: EASE_IN, step: 10, maxStagger: 30,
+  };
+  if (isReload()) return {
+    // P3R: smooth submerged sink-out (never touches clip-path so .card's chamfer corner stays 100% intact)
+    frames: [
+      { transform: 'none', filter: 'blur(0px)', opacity: 1 },
+      { transform: 'translateY(28px) scale(0.96)', filter: 'blur(3px)', opacity: 0 },
+    ],
+    dur: 185, easing: EASE_FLUID, step: 14, maxStagger: 42,
+  };
+  if (isRevival()) return {
+    frames: [
+      { transform: 'perspective(900px) rotateY(0deg) scale(1)', opacity: 1 },
+      { transform: 'perspective(900px) rotateY(90deg) scale(0.93)', opacity: 0 },
+    ],
+    dur: 145, easing: EASE_IN, step: 12, maxStagger: 36,
+  };
+  if (isViridian()) return {
+    // P6 Viridian: architectural monolith center-split shutter closing to a vertical slit
+    frames: [
+      { clipPath: 'inset(0 0% 0 0%)', transform: 'none', opacity: 1 },
+      { clipPath: 'inset(0 48% 0 48%)', transform: 'scale(0.97)', opacity: 0.9, offset: 0.84 },
+      { clipPath: 'inset(0 50% 0 50%)', transform: 'scale(0.96)', opacity: 0 },
+    ],
+    dur: 165, easing: EASE_IN, step: 12, maxStagger: 36,
+  };
+  if (isNeko()) return {
+    // Gemini Cyber Neko: buoyant zero-G shrink-pop exit (no WebKitGTK perspective-opacity glitch)
+    frames: [
+      { transform: 'none', opacity: 1 },
+      { transform: 'translateY(-16px) scale(0.84)', opacity: 0 },
+    ],
+    dur: 135, easing: EASE_IN, step: 10, maxStagger: 30,
+  };
+  // Slash: crisp angled drafting-louver wipe-shut
+  return {
+    frames: [
+      { clipPath: 'polygon(0 0, 100% 0, 100% 100%, 0 100%)', transform: 'none', opacity: 1 },
+      { clipPath: 'polygon(100% 0, 100% 0, 90% 100%, 90% 100%)', transform: 'translateX(20px)', opacity: 0 },
+    ],
+    dur: 145, easing: EASE_IN, step: 12, maxStagger: 36,
+  };
+}
+
+function smallEnterSpec() {
+  if (isPhantom()) return {
+    // P5R: calling-card SLAM/DROP onto the table from above (big tilted drop + crisp bounce settle, full opacity!)
+    frames: [
+      { transform: 'translateY(-30px) scale(1.16) rotate(-5deg)', opacity: 1 },
+      { transform: 'translateY(3px) scale(0.96) rotate(0.8deg)', opacity: 1, offset: 0.62 },
+      { transform: 'translateY(-1px) scale(1.015) rotate(-0.4deg)', opacity: 1, offset: 0.82 },
+      { transform: 'none', opacity: 1 },
+    ],
+    dur: 230, wait: 135, easing: 'cubic-bezier(.22, .85, .3, 1)', mode: 'diag', step: 26, maxStagger: 150, hideWhileWaiting: true,
+  };
+  if (isReload()) return {
+    // P3R: calm submerged buoyant float-in (never overrides .card's clip-path; full explicit keyframes)
+    frames: [
+      { transform: 'translateY(-24px) scale(0.975)', filter: 'blur(2.5px)', opacity: 0 },
+      { transform: 'translateY(-14px) scale(0.985)', filter: 'blur(1.2px)', opacity: 1, offset: 0.28 },
+      { transform: 'translateY(3px) scale(1)', filter: 'blur(0px)', opacity: 1, offset: 0.80 },
+      { transform: 'none', filter: 'blur(0px)', opacity: 1 },
+    ],
+    dur: 270, wait: 165, easing: EASE_FLUID, mode: 'diag', step: 28, maxStagger: 165,
+  };
+  if (isRevival()) return {
+    // Used for #batch bar & fallback in P4R (grid cards use playTarotFlip)
+    frames: [
+      { transform: 'scaleY(0.01)', opacity: 1 },
+      { transform: 'scaleY(1.04)', opacity: 1, offset: 0.78 },
+      { transform: 'none', opacity: 1 },
+    ],
+    dur: 225, wait: 185, easing: EASE_SNAP, mode: 'diag', step: 26, maxStagger: 150,
+  };
+  if (isViridian()) return {
+    // P6 Viridian: monolith center-split shutter unfolding cleanly from a zero-width vertical slit
+    frames: [
+      { clipPath: 'inset(0 50% 0 50%)', transform: 'scale(0.97)', opacity: 1 },
+      { clipPath: 'inset(0 0% 0 0%)', transform: 'none', opacity: 1 },
+    ],
+    dur: 255, wait: 155, easing: EASE_FLUID, mode: 'diag', step: 28, maxStagger: 165,
+  };
+  if (isNeko()) return {
+    // Gemini Cyber Neko: zero-G bubble spring-pop (scale 0 → 1.04 → 1, opacity: 1 throughout — zero dimming in WebKitGTK!)
+    frames: [
+      { transform: 'translateY(22px) scale(0.01)', opacity: 1 },
+      { transform: 'translateY(-4px) scale(1.04)', opacity: 1, offset: 0.72 },
+      { transform: 'none', opacity: 1 },
+    ],
+    dur: 255, wait: 145, easing: EASE_BOUNCE, mode: 'diag', step: 26, maxStagger: 155,
+  };
+  // Slash: crisp architectural louver wipe-open
+  return {
+    frames: [
+      { clipPath: 'polygon(0 0, 0 0, 0 100%, 0 100%)', transform: 'translateX(-18px)', opacity: 1 },
+      { clipPath: 'polygon(0 0, 100% 0, 100% 100%, 0 100%)', transform: 'none', opacity: 1 },
+    ],
+    dur: 230, wait: 145, easing: EASE_OUT, mode: 'diag', step: 26, maxStagger: 150,
+  };
+}
+
+// Lightweight feathered atmospheric accents for smaller in-wall switches (zero stray bars or cropped portals)
+function playSmallFx(box) {
+  const r = box.getBoundingClientRect();
+  if (!r.width || !r.height) return;
+  if (isReload()) {
+    const host = h('div', { class: 'm-small-fx', 'aria-hidden': 'true' });
+    Object.assign(host.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+    const caustic = h('div', { class: 'm-p3-caustic' });
+    host.append(caustic);
+    document.body.append(host);
+    const dur = sms(360);
+    const cAnim = caustic.animate([
+      { transform: 'translateX(0px) skewX(-18deg)', opacity: 0 },
+      { transform: `translateX(${Math.round(r.width * 0.45)}px) skewX(-18deg)`, opacity: 0.9, offset: 0.45 },
+      { transform: `translateX(${Math.round(r.width * 1.25)}px) skewX(-18deg)`, opacity: 0 },
+    ], { duration: sms(310), delay: sms(35), easing: EASE_FLUID, fill: 'both' });
+    const anims = p3Bubbles(host, r.width * 0.5, Math.min(r.height * 0.4, 220), 9, Math.min(92, r.height * 0.18), dur, {
+      spreadX: Math.max(80, r.width * 0.72),
+      spreadY: Math.min(130, r.height * 0.34),
+      compact: true,
+      budget: 1.0,
+    });
+    Promise.all([cAnim, ...anims].map((a) => a.finished.catch(() => {}))).then(() => host.remove());
+    return;
+  }
+  if (isViridian()) {
+    const host = h('div', { class: 'm-small-fx', 'aria-hidden': 'true' });
+    Object.assign(host.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+    const glint = h('div', { class: 'm-p6-glint' });
+    host.append(glint);
+    document.body.append(host);
+    const a = glint.animate([
+      { transform: 'translateX(0px)', opacity: 0 },
+      { transform: `translateX(${Math.round(r.width * 0.16)}px)`, opacity: 0.88, offset: 0.18 },
+      { transform: `translateX(${Math.round(r.width * 0.84)}px)`, opacity: 0.72, offset: 0.84 },
+      { transform: `translateX(${Math.round(r.width)}px)`, opacity: 0 },
+    ], { duration: sms(300), delay: sms(40), easing: EASE_FLUID, fill: 'both' });
+    a.onfinish = () => host.remove();
+    a.oncancel = () => host.remove();
+    return;
+  }
+  if (isNeko()) {
+    const host = h('div', { class: 'm-small-fx', 'aria-hidden': 'true' });
+    Object.assign(host.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+    const sweep = h('div', { class: 'm-neko-holo-sweep' });
+    host.append(sweep);
+    document.body.append(host);
+    const sAnim = sweep.animate([
+      { transform: 'translateX(0px) skewX(-18deg)', opacity: 0 },
+      { transform: `translateX(${Math.round(r.width * 0.48)}px) skewX(-18deg)`, opacity: 0.92, offset: 0.45 },
+      { transform: `translateX(${Math.round(r.width * 1.28)}px) skewX(-18deg)`, opacity: 0 },
+    ], { duration: sms(320), delay: sms(35), easing: EASE_FLUID, fill: 'both' });
+    const specs = [
+      [0.16, 0.18, 10, -10, -22, 'cyan'],
+      [0.34, 0.28, 12, 8, -24, 'pink'],
+      [0.52, 0.16, 9, -6, -22, 'lilac'],
+      [0.70, 0.26, 11, 10, -20, 'cyan'],
+      [0.84, 0.18, 10, 10, -22, 'pink'],
+      [0.28, 0.44, 8, -10, -18, 'lilac'],
+      [0.64, 0.42, 9, 8, -18, 'pink'],
+    ];
+    const dur = sms(350);
+    const anims = specs.map(([fx, fy, sz, dx, dy, tone], i) => {
+      const sp = h('div', { class: `m-neko-rail-spark m-neko-rail-spark-${tone}` });
+      Object.assign(sp.style, {
+        left: Math.round(r.width * fx) + 'px',
+        top: Math.round(Math.min(r.height * fy, 250)) + 'px',
+        width: sz + 'px',
+        height: sz + 'px',
+      });
+      host.append(sp);
+      const a = sp.animate([
+        { transform: 'translate(-50%, -50%) scale(0) rotate(-25deg)', opacity: 0 },
+        { transform: `translate(calc(-50% + ${Math.round(dx * 0.5)}px), calc(-50% + ${Math.round(dy * 0.5)}px)) scale(1.15) rotate(22deg)`, opacity: 0.92, offset: 0.42 },
+        { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(0.3) rotate(72deg)`, opacity: 0 },
+      ], { duration: dur, delay: sms(35 + i * 20), easing: EASE_FLUID, fill: 'both' });
+      a.onfinish = () => sp.remove();
+      return a;
+    });
+    Promise.all([sAnim, ...anims].map((a) => a.finished.catch(() => {}))).then(() => host.remove());
+  }
+}
+
 let cardRun = 0;
+let pendingDrops = [];
+function clearPendingDrops() {
+  pendingDrops.forEach(({ timer, node }) => { clearTimeout(timer); if (node) node.style.visibility = ''; });
+  pendingDrops = [];
+}
+function runEnter(node, enter, delay, runId) {
+  if (!enter.hideWhileWaiting || delay <= 0) {
+    node.animate(enter.frames, { duration: sms(enter.dur), delay, easing: enter.easing, fill: 'backwards' });
+    return;
+  }
+  node.style.visibility = 'hidden';
+  const entry = { node, timer: null };
+  entry.timer = setTimeout(() => {
+    node.style.visibility = '';
+    if (runId !== cardRun || !node.isConnected) return;
+    node.animate(enter.frames, { duration: sms(enter.dur), easing: enter.easing });
+  }, delay);
+  pendingDrops.push(entry);
+}
 function playCards(shot, user) {
   const bar = $('batch');
-  const batchPortal = !!(bar && bar.dataset.mPortal === '1' && !bar.hidden);
   if (bar) delete bar.dataset.mPortal;
+  tarotStop();
+  clearPendingDrops();
   if (!shot || !motionOn()) return;
-  const grid = $('grid'), box = $('wall-scroll'); if (!grid || !box) return;
+  // If a full-screen pageSlide portal/slide is already revealing the wall, let that single transition own it.
+  if (pageSliding || p4PageActive) return;
+  const main = $('main');
+  if (main && (main.classList.contains('m-p3-revealing') || main.classList.contains('m-p5-revealing')
+    || main.classList.contains('m-p6-revealing') || main.classList.contains('m-neko-revealing')
+    || main.classList.contains('m-sliding'))) return;
+  const grid = $('grid'), box = $('wall-scroll'), wall = $('wall'); if (!grid || !box || !wall) return;
   const run = ++cardRun;
-  document.querySelectorAll('.m-ghost-layer, .m-under-clip').forEach((g) => g.remove());   // leftovers of an overtaken change
+  document.querySelectorAll('.m-ghost-layer, .m-wall-exit-clip, .m-tarot-layer, .m-under-clip, .m-small-fx').forEach((g) => g.remove());   // leftovers of an overtaken change
   const nodes = [...grid.querySelectorAll(':scope > .card')], ids = nodes.map((n) => n.dataset.id);
   const batchLeaving = !!(shot.batch && (!bar || bar.hidden));
-  if (ids.length === shot.all.length && ids.every((id, i) => id === shot.all[i]) && shot.cls === grid.className && !batchPortal && !batchLeaving) return;   // same list: nothing moves
-  // Leaving cards are drawn in a layer beside the grid (in the scroll box) that carries the grid's old classes
-  // (list, compact…), so they look exactly as they did even when the view changes; the layer has no frame.
-  let layer = null;
-  const leave = (items) => items.forEach(({ node, rect }) => {
-    if (!layer) { layer = h('div', { class: shot.cls + ' m-ghost-layer', 'aria-hidden': 'true' }); box.append(layer); setTimeout(() => layer.remove(), mms(460) + 50); }
-    const g = ghostOf(node, rect, layer);
-    if (isReload()) {
-      g.animate([
-        { opacity: 1, transform: 'none', filter: 'blur(0px)' },
-        { opacity: 0, transform: 'translateY(28px) scale(0.965)', filter: 'blur(4px)' },
-      ], { duration: mms(260), easing: EASE_FLUID, fill: 'forwards' }).onfinish = () => g.remove();
-      return;
+  if (ids.length === shot.all.length && ids.every((id, i) => id === shot.all[i]) && shot.cls === grid.className && !batchLeaving) return;   // same list: nothing moves
+  // Mount departing card ghosts in a clip box on #wall pinned to the OLD #wall-scroll rect (shot.boxRect),
+  // never inside the new #wall-scroll: when #batch appears/disappears (Work wall ↔ Inbox), #wall-scroll
+  // shifts vertically by ~52px, which used to slice the top 52px straight off departing ghost cards.
+  let exitClip = null, layer = null;
+  const leaveSpec = smallLeaveFrames();
+  const leave = (items, stagger) => {
+    if (!items.length) return;
+    const ys = stagger ? [...new Set(items.map((x) => Math.round(x.rect.top)))].sort((a, b) => a - b) : [];
+    const maxDelay = stagger ? leaveSpec.maxStagger : 0;
+    if (!layer) {
+      const wr = wall.getBoundingClientRect();
+      const br = shot.boxRect || box.getBoundingClientRect();
+      exitClip = h('div', { class: 'm-wall-exit-clip', 'aria-hidden': 'true' });
+      Object.assign(exitClip.style, {
+        left: Math.round(br.left - wr.left) + 'px',
+        top: Math.round(br.top - wr.top) + 'px',
+        width: Math.ceil(br.width) + 'px',
+        height: Math.ceil(br.height) + 'px',
+      });
+      layer = h('div', { class: shot.cls + ' m-ghost-layer', 'aria-hidden': 'true' });
+      exitClip.append(layer);
+      wall.append(exitClip);
+      setTimeout(() => exitClip && exitClip.remove(), sms(leaveSpec.dur + maxDelay) + 80);
     }
-    if (isNeko()) {
-      g.animate([
-        { opacity: 1, transform: 'none' },
-        { opacity: 0, transform: 'translateY(-18px) scale(0.93)' },
-      ], { duration: mms(180), easing: EASE_IN, fill: 'forwards' }).onfinish = () => g.remove();
-      return;
-    }
-    const leaveTransform = isPhantom() ? 'translateX(44px) skewX(-12deg) rotate(1deg)' : 'translateX(36px) skewX(-8deg)';
-    g.animate([{ opacity: 1, transform: 'none' }, { opacity: 1, offset: 0.4 }, { opacity: 0, transform: leaveTransform }],
-      { duration: mms(130), easing: EASE_IN, fill: 'forwards' }).onfinish = () => g.remove();
-  });
-  const enterTransform = isReload() ? 'translateY(22px) scale(0.985)' : isNeko() ? 'translateY(18px) scale(0.95)' : isPhantom() ? 'translateX(-44px) skewX(-12deg) rotate(-1deg)' : 'translateX(-36px) skewX(-8deg)';
-  const enterEase = isReload() ? EASE_FLUID : isNeko() ? EASE_BOUNCE : isPhantom() ? EASE_SNAP : EASE_OUT;
-  const enterDur = isReload() ? 240 : isNeko() ? 220 : 200;
+    items.forEach(({ node, rect }) => {
+      const g = ghostOf(node, rect, layer);
+      const delay = stagger && leaveSpec.step ? sms(Math.min(ys.indexOf(Math.round(rect.top)) * leaveSpec.step, leaveSpec.maxStagger)) : 0;
+      g.animate(leaveSpec.frames, { duration: sms(leaveSpec.dur), delay, easing: leaveSpec.easing, fill: 'forwards' }).onfinish = () => g.remove();
+    });
+  };
+  const leaveBatch = () => {
+    if (!batchLeaving || !shot.batch) return;
+    const wLayer = h('div', { class: 'm-ghost-layer', 'aria-hidden': 'true' });
+    wall.append(wLayer);
+    const g = ghostOf(shot.batch.node, shot.batch.rect, wLayer);
+    g.animate(leaveSpec.frames, { duration: sms(leaveSpec.dur), easing: leaveSpec.easing, fill: 'forwards' }).onfinish = () => wLayer.remove();
+  };
+  const enter = smallEnterSpec();
   const visible = nodes.filter((n) => onScreen(n, box));
   if (shot.cls !== grid.className) {
-    // another view (large cards, compact, list): the old layout fades where it is, the new one slides/surfaces in
-    if (shot.seen.length) {
-      layer = h('div', { class: shot.cls + ' m-ghost-layer', 'aria-hidden': 'true' }); box.append(layer);
-      shot.seen.forEach(({ node, rect }) => ghostOf(node, rect, layer));
-      const head = grid.querySelector(':scope > .row-head');
-      layer.animate(isReload() ? [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(14px)' }] : [{ opacity: 1 }, { opacity: 0 }],
-        { duration: mms(isReload() ? 150 : 110), easing: 'ease-out', fill: 'forwards' }).onfinish = () => layer.remove();
-      if (head) head.animate([{ opacity: 0 }, { opacity: 1 }], { duration: mms(160), delay: mms(90), fill: 'backwards' });
-    }
+    // another view (large cards, compact, list): old layout exits in-theme and the new layout enters in-theme
+    leave(shot.seen, false);
+    const wait = shot.seen.length ? sms(enter.wait) : 0;
+    const head = grid.querySelector(':scope > .row-head');
+    if (head) runEnter(head, enter, wait, run);
     const ys = [...new Set(visible.map((n) => n.offsetTop))].sort((a, b) => a - b);
     visible.forEach((n) => {
-      n.animate([{ opacity: 0, transform: enterTransform }, { opacity: 1, offset: 0.65 }, { opacity: 1, transform: 'none' }],
-        { duration: mms(enterDur), delay: mms(90 + Math.min(ys.indexOf(n.offsetTop) * 22, 200)), easing: enterEase, fill: 'backwards' });
+      runEnter(n, enter, wait + sms(Math.min(ys.indexOf(n.offsetTop) * 24, 150)), run);
     });
     return;
   }
   if (user) {
-    const portalStyle = isReload() || isViridian() || isRevival() || isPhantom() || isNeko();
-    // When switching workspaces (e.g. Work wall ↔ Inbox), include the Select All bar (#batch) directly
-    // inside the portal clip & targets so the transition sweeps through it instead of popping in above it.
-    const br = box.getBoundingClientRect();
-    let portalRect = br;
-    const portalTargets = batchPortal ? [bar, grid] : [grid];
-    if (batchPortal) {
-      const barR = bar.getBoundingClientRect();
-      const top = Math.min(barR.top, br.top), bottom = Math.max(barR.bottom, br.bottom);
-      const left = Math.min(barR.left, br.left), right = Math.max(barR.right, br.right);
-      portalRect = { left, top, right, bottom, width: right - left, height: bottom - top };
-    }
-    const buildUnder = (extraCls) => {
-      if (!shot.seen.length && !batchLeaving) return { layer: null, remove: () => {} };
-      const underLayer = h('div', { class: shot.cls + ' m-ghost-layer ' + extraCls, 'aria-hidden': 'true' });
-      let container = underLayer;
-      if (portalStyle && (batchPortal || batchLeaving)) {
-        const wall = $('wall'), wr = wall.getBoundingClientRect();
-        const clip = h('div', { class: 'm-under-clip', 'aria-hidden': 'true' });
-        Object.assign(clip.style, {
-          left: (portalRect.left - wr.left) + 'px',
-          top: (portalRect.top - wr.top) + 'px',
-          width: portalRect.width + 'px',
-          height: portalRect.height + 'px',
-        });
-        clip.append(underLayer);
-        wall.append(clip);
-        container = clip;
-      } else {
-        box.append(underLayer);
-      }
-      if (batchLeaving) ghostOf(shot.batch.node, shot.batch.rect, underLayer);
-      shot.seen.forEach(({ node, rect }) => ghostOf(node, rect, underLayer));
-      return { layer: underLayer, remove: () => container.remove() };
-    };
-    const clearPortalAnims = () => { portalTargets.forEach((t) => t.getAnimations().forEach((a) => a.cancel())); };
-
-    if (isReload()) {
-      // If #main is already mid-portal reveal from a page switch, let that single portal reveal the new cards cleanly.
-      if ($('main') && $('main').classList.contains('m-p3-revealing')) return;
-      // P3 Reload: the old cards stay behind in a sinking/drowning layer while the new grid (and Select All bar)
-      // expand out from inside a randomized circular water ripple portal right over them.
-      const under = buildUnder('m-p3-under');
-      if (under.layer) {
-        under.layer.animate([
-          { opacity: 1, transform: 'none', filter: 'blur(0px)' },
-          { opacity: 0.25, transform: 'translateY(14px) scale(0.985)', filter: 'blur(4px)' },
-        ], { duration: mms(380), easing: EASE_FLUID, fill: 'forwards' });
-      }
-      clearPortalAnims();
-      p3RipplePortal(portalTargets, portalRect, mms(420), under.remove, under.layer);
-      sinkIn(visible, mms(40));
-      return;
-    }
-    if (isViridian()) {
-      if ($('main') && $('main').classList.contains('m-p6-revealing')) return;
-      const under = buildUnder('m-p6-under');
-      if (under.layer) {
-        under.layer.animate([
-          { opacity: 1, filter: 'none' },
-          { opacity: 0.25, filter: fadeOld('grayscale(1) brightness(0.75)') },
-        ], { duration: mms(360), easing: EASE_OUT, fill: 'forwards' });
-      }
-      clearPortalAnims();
-      p6EclipsePortal(portalTargets, portalRect, mms(380), under.remove, under.layer);
-      return;
-    }
-    if (isNeko()) {
-      if ($('main') && $('main').classList.contains('m-neko-revealing')) return;
-      const under = buildUnder('m-neko-under');
-      if (under.layer) {
-        under.layer.animate([
-          { opacity: 1, transform: 'none' },
-          { opacity: 0.28, transform: 'scale(0.97)' },
-        ], { duration: mms(480), easing: EASE_OUT, fill: 'forwards' });
-      }
-      clearPortalAnims();
-      nekoStarPortal(portalTargets, portalRect, mms(500), under.remove, under.layer);
-      return;
-    }
     if (isRevival()) {
-      // If a page-level P4R aperture is already running, let that single curtain reveal the new cards cleanly.
-      if (p4PageActive) return;
-      const oldContent = h('div', { class: 'm-p4-ghost-wrap' });
-      const bg = backdropLayer();
-      Object.assign(bg.style, {
-        position: 'absolute',
-        left: (parseFloat(bg.style.left) - portalRect.left) + 'px',
-        top: (parseFloat(bg.style.top) - portalRect.top) + 'px',
+      const emptyEl = visible.length ? null : grid.querySelector(':scope > .empty');
+      const head = grid.querySelector(':scope > .row-head');
+      playTarotFlip(wall, box, shot, visible, emptyEl, head, leaveBatch);
+      return;
+    }
+    const leaving = shot.seen.length ? shot.seen : (shot.empty ? [shot.empty] : []);
+    leave(leaving, true);
+    leaveBatch();
+    playSmallFx(box);
+    const wait = (leaving.length || batchLeaving) ? sms(enter.wait) : 0;
+    const head = grid.querySelector(':scope > .row-head');
+    if (head) runEnter(head, enter, wait, run);
+    if (visible.length) {
+      const xs = [...new Set(visible.map((n) => n.offsetLeft))].sort((a, b) => a - b);
+      const ys = [...new Set(visible.map((n) => n.offsetTop))].sort((a, b) => a - b);
+      visible.forEach((n) => {
+        const step = enter.mode === 'row' ? ys.indexOf(n.offsetTop) : (xs.indexOf(n.offsetLeft) + ys.indexOf(n.offsetTop));
+        runEnter(n, enter, wait + sms(Math.min(step * enter.step, enter.maxStagger)), run);
       });
-      oldContent.append(bg);
-      const wrap = h('div', { class: shot.cls + ' m-p4-ghost-wrap' });
-      const addGhost = (node, r) => {
-        const g = node.cloneNode(true);
-        eagerImgs(g);
-        g.removeAttribute('id'); g.querySelectorAll('[id]').forEach((x) => x.removeAttribute('id'));
-        g.removeAttribute('data-id'); g.setAttribute('aria-hidden', 'true'); g.classList.add('m-ghost');
-        Object.assign(g.style, {
-          position: 'absolute',
-          left: (r.left - portalRect.left) + 'px',
-          top: (r.top - portalRect.top) + 'px',
-          width: r.width + 'px',
-          height: r.height + 'px',
-          margin: '0',
-          pointerEvents: 'none',
-          transform: 'none',
-          opacity: '1',
-        });
-        wrap.append(g);
-      };
-      if (batchLeaving) addGhost(shot.batch.node, shot.batch.rect);
-      shot.seen.forEach(({ node, rect }) => addGhost(node, rect));
-      oldContent.append(wrap);
-      clearPortalAnims();
-      p4Aperture(portalRect, mms(290), oldContent);
-      return;
+    } else {
+      const emptyEl = grid.querySelector(':scope > .empty');
+      if (emptyEl) runEnter(emptyEl, enter, wait, run);
     }
-    if (isPhantom()) {
-      // If #main is already mid-portal reveal from a page switch, let that single cut reveal the new cards cleanly.
-      if ($('main') && $('main').classList.contains('m-p5-revealing')) return;
-      // P5R: crisp jagged comic-blade slices away the old card layer and reveals the new grid (and Select All bar) seamlessly.
-      const under = buildUnder('m-p5-under');
-      clearPortalAnims();
-      p5SlashPortal(portalTargets, portalRect, 'left', mms(300), under.remove, under.layer);
-      return;
-    }
-    // the user changed the list: what was on screen leaves to the right, the new list sweeps in from the
-    // top left, one diagonal at a time (row + column), so a full screen takes about one row plus one column
-    leave(shot.seen);
-    const wait = shot.seen.length ? mms(130) : 0;
-    const xs = [...new Set(visible.map((n) => n.offsetLeft))].sort((a, b) => a - b);
-    const ys = [...new Set(visible.map((n) => n.offsetTop))].sort((a, b) => a - b);
-    visible.forEach((n) => {
-      const step = xs.indexOf(n.offsetLeft) + ys.indexOf(n.offsetTop);
-      n.animate([{ opacity: 0, transform: enterTransform }, { opacity: 1, offset: 0.65 }, { opacity: 1, transform: 'none' }],
-        { duration: mms(enterDur), delay: wait + mms(Math.min(step * 24, 240)), easing: enterEase, fill: 'backwards' });
-    });
     return;
   }
   // something else changed the list (a card was organized, deleted, merged): the cards that went away
-  // leave to the right and the others glide into the gaps; new arrivals simply appear
+  // leave in-theme and the others glide into the gaps; new arrivals simply appear
   const now = new Set(ids);
   const gone = shot.seen.filter((s) => !now.has(s.id));
   if (!gone.length || gone.length > 12) return;
-  leave(gone);
+  leave(gone, false);
   const before = new Map(shot.seen.map((s) => [s.id, s.rect]));
   visible.forEach((n) => {
     const a = before.get(n.dataset.id); if (!a || run !== cardRun) return;
     const b = n.getBoundingClientRect();
     if (Math.abs(a.left - b.left) < 1 && Math.abs(a.top - b.top) < 1) return;
     n.animate([{ transform: `translate(${a.left - b.left}px, ${a.top - b.top}px)` }, { transform: 'none' }],
-      { duration: mms(220), delay: mms(60), easing: GLIDE, fill: 'backwards' });
+      { duration: sms(220), delay: sms(60), easing: GLIDE, fill: 'backwards' });
   });
 }
 // Cards keep their places on screen while the layout changes under them (the detail panel opening or closing).
@@ -1010,7 +1370,7 @@ function glideCards(change, base = 240, ease = GLIDE) {
   // the title row, search box, toolbar, filter row and selection bar narrow or widen at the same pace as the
   // cards (by width, so their text is not stretched), instead of jumping to the new width first
   const wall = $('wall');
-  const frame = wall ? [...wall.children].filter((n) => n !== box && !n.hidden && !n.classList.contains('m-under-clip') && n.offsetWidth).map((n) => [n, n.getBoundingClientRect().width]) : [];
+  const frame = wall ? [...wall.children].filter((n) => n !== box && !n.hidden && !n.classList.contains('m-under-clip') && !n.classList.contains('m-wall-exit-clip') && !n.classList.contains('m-tarot-layer') && !n.classList.contains('m-ghost-layer') && n.offsetWidth).map((n) => [n, n.getBoundingClientRect().width]) : [];
   const cancelGlide = (n) => n.getAnimations().forEach((a) => { if (a.id === 'ea-glide') a.cancel(); });
   frame.forEach(([n]) => cancelGlide(n));
   before.forEach((_, n) => cancelGlide(n));
@@ -1032,52 +1392,114 @@ function glideCards(change, base = 240, ease = GLIDE) {
 }
 
 // ---------------------------------------------------------------- page title
-// The old title slides out to the right while the new one waits, then comes in from the left.
+// Transitions the entire .title-block (eyebrow + h1 + count together) so the new eyebrow/count never
+// appear beside the departing title. In P5R Phantom, the new calling-card title slams down right on
+// top of the departing title block just like the original P5R overlay stamp.
+let titleRun = 0;
+let pendingTitle = null;
+function clearPendingTitle() {
+  if (pendingTitle) { clearTimeout(pendingTitle.timer); if (pendingTitle.node) pendingTitle.node.style.visibility = ''; pendingTitle = null; }
+}
 function playTitle(oldTitle) {
-  if (!oldTitle || !motionOn()) return;
-  const h1 = document.querySelector('.wall-head h1');
-  if (!h1 || h1.textContent === oldTitle.text) return;
-  const g = ghostOf(oldTitle.node, oldTitle.rect, h1.parentNode);
-  if (isViridian()) {
-    g.animate([{ opacity: 1, filter: 'blur(0px)' }, { opacity: 0, filter: 'blur(4px)' }], { duration: mms(150), easing: EASE_OUT, fill: 'forwards' }).onfinish = () => g.remove();
-    h1.animate([{ opacity: 0, transform: 'translateY(8px)', filter: 'blur(3px)' }, { opacity: 1, transform: 'none', filter: 'blur(0px)' }],
-      { duration: mms(220), delay: mms(100), easing: EASE_FLUID, fill: 'backwards' });
-    return;
-  }
-  if (isNeko()) {
-    g.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-14px) scale(0.92)' }], { duration: mms(140), easing: EASE_IN, fill: 'forwards' }).onfinish = () => g.remove();
-    h1.animate([{ opacity: 0, transform: 'translateY(12px) scale(0.92)' }, { opacity: 1, transform: 'none' }],
-      { duration: mms(220), delay: mms(80), easing: EASE_BOUNCE, fill: 'backwards' });
-    return;
-  }
-  if (isRevival()) {
-    g.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scaleY(0.2)' }], { duration: mms(120), easing: EASE_IN, fill: 'forwards' }).onfinish = () => g.remove();
-    h1.animate([{ opacity: 0, transform: 'scaleY(0.25) translateY(-6px)' }, { opacity: 1, offset: 0.65 }, { opacity: 1, transform: 'none' }],
-      { duration: mms(210), delay: mms(90), easing: EASE_SNAP, fill: 'backwards' });
+  clearPendingTitle();
+  if (!oldTitle || !motionOn() || pageSliding) return;
+  const block = document.querySelector('.wall-head .title-block');
+  const h1 = block && block.querySelector('h1');
+  if (!block || !h1 || h1.textContent === oldTitle.text) return;
+  const run = ++titleRun;
+  const head = block.parentNode;
+  head.querySelectorAll(':scope > .m-ghost').forEach((x) => x.remove());
+  const g = ghostOf(oldTitle.node, oldTitle.rect, head);
+  // Give the title ghost max-content width & nowrap so subpixel rounding never wraps CJK titles onto 2 lines!
+  g.style.width = 'max-content';
+  g.querySelectorAll('h1, .count, .eyebrow').forEach((n) => { n.style.whiteSpace = 'nowrap'; });
+  if (isPhantom()) {
+    // True P5R calling-card DROP / SLAM: old title whips out cleanly first, then the new calling-card title
+    // drops straight down from above (big tilted slam + bounce settle) at full 100% brightness (zero overlap!).
+    block.style.visibility = 'hidden';
+    const out = g.animate([
+      { transform: 'none', opacity: 1 },
+      { transform: 'translateX(56px) skewX(-16deg)', opacity: 0 },
+    ], { duration: sms(105), easing: EASE_IN, fill: 'forwards' });
+    out.onfinish = () => g.remove();
+    const timer = setTimeout(() => {
+      block.style.visibility = '';
+      if (run !== titleRun || !block.isConnected) return;
+      block.animate([
+        { transform: 'translateY(-22px) scale(1.42) rotate(-7.5deg)', opacity: 1 },
+        { transform: 'translateY(2px) scale(0.94) rotate(-0.5deg)', opacity: 1, offset: 0.58 },
+        { transform: 'scale(1.02) rotate(-1.5deg)', opacity: 1, offset: 0.80 },
+        { transform: 'none', opacity: 1 },
+      ], { duration: sms(225), easing: 'cubic-bezier(.25, .8, .3, 1)' });
+      const row = h1.closest('.title-row');
+      if (row && getComputedStyle(row, '::after').content !== 'none') {
+        row.animate([{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)' }],
+          { duration: sms(140), delay: sms(85), easing: EASE_OUT, fill: 'backwards', pseudoElement: '::after' });
+      }
+    }, sms(95));
+    pendingTitle = { timer, node: block };
     return;
   }
   if (isReload()) {
-    g.animate([{ opacity: 1, transform: 'none', filter: 'blur(0px)' }, { opacity: 0, transform: 'translateY(14px)', filter: 'blur(3px)' }], { duration: mms(170), easing: EASE_FLUID, fill: 'forwards' }).onfinish = () => g.remove();
-    h1.animate([{ opacity: 0, transform: 'translateY(14px)', filter: 'blur(3px)' }, { opacity: 1, transform: 'none', filter: 'blur(0px)' }],
-      { duration: mms(230), delay: mms(90), easing: EASE_FLUID, fill: 'backwards' });
+    g.animate([
+      { transform: 'none', filter: 'blur(0px)', opacity: 1 },
+      { transform: 'translateY(16px)', filter: 'blur(3px)', opacity: 0 },
+    ], { duration: sms(160), easing: EASE_FLUID, fill: 'forwards' }).onfinish = () => g.remove();
+    block.animate([
+      { transform: 'translateY(-14px)', filter: 'blur(2.5px)', opacity: 0 },
+      { transform: 'translateY(-8px)', filter: 'blur(1px)', opacity: 1, offset: 0.28 },
+      { transform: 'none', filter: 'blur(0px)', opacity: 1 },
+    ], { duration: sms(230), delay: sms(145), easing: EASE_FLUID, fill: 'backwards' });
     return;
   }
-  g.animate([{ opacity: 1, transform: isPhantom() ? 'rotate(-1.6deg)' : 'none' }, { opacity: 0, transform: isPhantom() ? 'translateX(48px) skewX(-16deg)' : 'translateX(36px) skewX(-10deg)' }], { duration: mms(130), easing: EASE_IN, fill: 'forwards' }).onfinish = () => g.remove();
-  h1.animate([{ opacity: 0, transform: isPhantom() ? 'translateX(-48px) skewX(-16deg) scale(1.06)' : 'translateX(-36px) skewX(-10deg)' }, { opacity: 1, offset: 0.6 }, { opacity: 1, transform: isPhantom() ? 'rotate(-1.6deg)' : 'none' }],
-    { duration: mms(220), delay: mms(130), easing: isPhantom() ? EASE_SNAP : EASE_OUT, fill: 'backwards' });
-  // The stripe under the title (.title-row::after) is part of the new header, so it used to sit there on its own
-  // while the old title left and before the new one came in (1.8.8). It now goes out to the right with the old
-  // title and is wiped back in from the left with the new one.
-  const row = h1.closest('.title-row');
-  if (row && getComputedStyle(row, '::after').content !== 'none') {
-    const t = 130 / 350;
-    row.animate([{ clipPath: 'inset(0 0 0 0)' }, { clipPath: 'inset(0 0 0 100%)', offset: t }, { clipPath: 'inset(0 100% 0 0)', offset: t },
-      { clipPath: 'inset(0 0 0 0)' }], { duration: mms(350), easing: 'linear', pseudoElement: '::after' });
+  if (isRevival()) {
+    g.animate([
+      { transform: 'none', opacity: 1 },
+      { transform: 'scaleY(0.08) scaleX(1.06)', opacity: 0 },
+    ], { duration: sms(135), easing: EASE_IN, fill: 'forwards' }).onfinish = () => g.remove();
+    block.animate([
+      { transform: 'scaleY(0.01) scaleX(1.05)', opacity: 1 },
+      { transform: 'scaleY(1.05) scaleX(1)', opacity: 1, offset: 0.74 },
+      { transform: 'none', opacity: 1 },
+    ], { duration: sms(215), delay: sms(145), easing: EASE_SNAP, fill: 'backwards' });
+    return;
   }
+  if (isViridian()) {
+    g.animate([
+      { clipPath: 'inset(0 0% 0 0%)', opacity: 1 },
+      { clipPath: 'inset(0 50% 0 50%)', opacity: 0 },
+    ], { duration: sms(150), easing: EASE_IN, fill: 'forwards' }).onfinish = () => g.remove();
+    block.animate([
+      { clipPath: 'inset(0 50% 0 50%)', opacity: 1 },
+      { clipPath: 'inset(0 0% 0 0%)', opacity: 1 },
+    ], { duration: sms(225), delay: sms(150), easing: EASE_FLUID, fill: 'backwards' });
+    return;
+  }
+  if (isNeko()) {
+    g.animate([
+      { transform: 'none', opacity: 1 },
+      { transform: 'translateY(-12px) scale(0.86)', opacity: 0 },
+    ], { duration: sms(125), easing: EASE_IN, fill: 'forwards' }).onfinish = () => g.remove();
+    block.animate([
+      { transform: 'translateY(14px) scale(0.01)', opacity: 1 },
+      { transform: 'translateY(-2px) scale(1.04)', opacity: 1, offset: 0.72 },
+      { transform: 'none', opacity: 1 },
+    ], { duration: sms(230), delay: sms(130), easing: EASE_BOUNCE, fill: 'backwards' });
+    return;
+  }
+  g.animate([
+    { clipPath: 'polygon(0 0, 100% 0, 100% 100%, 0 100%)', transform: 'none', opacity: 1 },
+    { clipPath: 'polygon(100% 0, 100% 0, 90% 100%, 90% 100%)', transform: 'translateX(18px)', opacity: 0 },
+  ], { duration: sms(135), easing: EASE_IN, fill: 'forwards' }).onfinish = () => g.remove();
+  block.animate([
+    { clipPath: 'polygon(0 0, 0 0, 0 100%, 0 100%)', transform: 'translateX(-16px)', opacity: 1 },
+    { clipPath: 'polygon(0 0, 100% 0, 100% 100%, 0 100%)', transform: 'none', opacity: 1 },
+  ], { duration: sms(215), delay: sms(135), easing: EASE_OUT, fill: 'backwards' });
 }
 function captureTitle() {
-  const h1 = document.querySelector('.wall-head h1');
-  return h1 && motionOn() ? { text: h1.textContent, node: h1, rect: h1.getBoundingClientRect() } : null;
+  const block = document.querySelector('.wall-head .title-block');
+  const h1 = block && block.querySelector('h1');
+  return block && h1 && motionOn() ? { text: h1.textContent, node: block, rect: block.getBoundingClientRect() } : null;
 }
 
 // ---------------------------------------------------------------- detail panel
@@ -1174,29 +1596,30 @@ function railSelect() {
   fresh.forEach(railArrive);
 }
 function railArrive(el) {
+  // Always keep opacity: 1 from frame 0 so the clicked sidebar item never flashes blank in WebKitGTK or Chromium.
   if (isPhantom()) {
+    // True P5R calling-card DROP / SLAM onto the side rail (full opacity from frame 0, never flashes blank!)
     el.animate([
-      { opacity: 0, transform: 'translateY(-10px) scale(1.5) rotate(-9deg)' },
-      { opacity: 1, transform: 'scale(0.95) rotate(-0.4deg)', offset: 0.62 },
-      { opacity: 1, transform: 'scale(1.03) rotate(-1.4deg)', offset: 0.82 },
-      { opacity: 1, transform: 'none' },
-    ], { duration: mms(200), easing: 'cubic-bezier(.3, .7, .3, 1)' });
+      { transform: 'translateY(-12px) scale(1.24) rotate(-5.5deg)' },
+      { transform: 'scale(0.95) rotate(-0.4deg)', offset: 0.58 },
+      { transform: 'scale(1.03) rotate(-1.3deg)', offset: 0.80 },
+      { transform: 'none' },
+    ], { duration: sms(150), easing: 'cubic-bezier(.28, .78, .3, 1)' });
   } else if (isRevival()) {
     const cs = getComputedStyle(document.documentElement);
     const a = cs.getPropertyValue('--p4-fringe-a').trim() || '#2BE07A', b = cs.getPropertyValue('--p4-fringe-b').trim() || '#FF2E4D';
     const fringe = (d) => `drop-shadow(${-d}px 0 0 ${a}) drop-shadow(${d}px 0 0 ${b})`;
     el.animate([
-      { opacity: 0.2, transform: 'translateX(-16px) skewX(-12deg) scaleY(0.4)', filter: fringe(7) },
-      { opacity: 1, transform: 'translateX(5px) skewX(4deg) scaleY(1.06)', filter: fringe(4), offset: 0.4 },
-      { opacity: 0.75, transform: 'translateX(-2px) skewX(-1deg)', filter: fringe(2), offset: 0.62 },
-      { opacity: 1, transform: 'none', filter: fringe(0.01) },
-    ], { duration: mms(260), easing: 'cubic-bezier(.2, .8, .3, 1)' });
+      { transform: 'translateX(-7px) skewX(-6deg) scaleY(0.86)', filter: fringe(5) },
+      { transform: 'translateX(3px) skewX(2deg) scaleY(1.03)', filter: fringe(2.5), offset: 0.45 },
+      { transform: 'none', filter: fringe(0.01) },
+    ], { duration: sms(140), easing: EASE_SNAP });
   } else if (isReload()) {
     el.animate([
-      { opacity: 0, transform: 'translateY(-16px)', filter: 'blur(3px)' },
-      { opacity: 1, transform: 'translateY(3px)', filter: 'blur(0px)', offset: 0.7 },
-      { opacity: 1, transform: 'none', filter: 'blur(0px)' },
-    ], { duration: mms(340), easing: EASE_FLUID });
+      { transform: 'translateY(-7px)' },
+      { transform: 'translateY(1.5px)', offset: 0.68 },
+      { transform: 'none' },
+    ], { duration: sms(150), easing: EASE_FLUID });
     const r = el.getBoundingClientRect();
     const rail = $('rail');
     const rr = rail ? rail.getBoundingClientRect() : null;
@@ -1207,19 +1630,24 @@ function railArrive(el) {
     document.body.append(host);
     const ox = rr ? (r.left - rr.left) + r.width * 0.5 : r.left + r.width * 0.5;
     const oy = rr ? (r.top - rr.top) + r.height * 0.35 : r.top + r.height * 0.35;
-    const anims = p3Bubbles(host, ox, oy, 6, 30, mms(340), {
+    const anims = p3Bubbles(host, ox, oy, 6, 26, sms(185), {
       spreadX: Math.max(18, r.width - 36),
       spreadY: Math.max(6, r.height * 0.4),
       compact: true,
       budget: 1.05,
     });
     Promise.all(anims.map((a) => a.finished.catch(() => {}))).then(() => host.remove());
+  } else if (isViridian()) {
+    el.animate([
+      { transform: 'translateX(-6px)' },
+      { transform: 'none' },
+    ], { duration: sms(125), easing: EASE_FLUID });
   } else if (isNeko()) {
     el.animate([
-      { opacity: 0.35, transform: 'translateX(-10px) scale(0.90)' },
-      { opacity: 1, transform: 'translateX(3px) scale(1.03)', offset: 0.62 },
-      { opacity: 1, transform: 'none' },
-    ], { duration: mms(240), easing: EASE_BOUNCE });
+      { transform: 'translateX(-6px) scale(0.95)' },
+      { transform: 'translateX(2px) scale(1.03)', offset: 0.58 },
+      { transform: 'none' },
+    ], { duration: sms(140), easing: EASE_BOUNCE });
     nekoRailSparks(el);
   }
 }
@@ -1288,8 +1716,8 @@ function pageRevealArea() {
 let pageRun = 0;
 let pageSliding = false;
 async function pageSlide(from, to, draw) {
-  p3Stop(); p4Stop(); p5Stop(); p6Stop(); nekoStop();
-  document.querySelectorAll('.m-shot, .m-under-clip, .m-p3-portal, .m-p4-portal, .m-p5-portal, .m-p6-portal, .m-neko-portal').forEach((x) => x.remove());
+  p3Stop(); p4Stop(); p5Stop(); p6Stop(); nekoStop(); tarotStop(); clearPendingDrops(); clearPendingTitle(); clearBarDrop();
+  document.querySelectorAll('.m-shot, .m-under-clip, .m-wall-exit-clip, .m-tarot-layer, .m-small-fx, .m-ghost-layer, .m-p3-portal, .m-p4-portal, .m-p5-portal, .m-p6-portal, .m-neko-portal').forEach((x) => x.remove());
   [$('main'), $('detail'), $('batch')].forEach((n) => {
     if (!n) return;
     n.classList.remove('m-p3-revealing', 'm-p4-revealing', 'm-p5-revealing', 'm-p6-revealing', 'm-neko-revealing');
@@ -1297,158 +1725,163 @@ async function pageSlide(from, to, draw) {
   });
   if (!motionOn() || from === to || !S.overview || !S.overview.archive) { await draw(); return; }
   const run = ++pageRun;
-  const runDraw = async () => { pageSliding = true; try { await draw(); } finally { pageSliding = false; } };
-  const shot = h('div', { class: 'm-shot', 'aria-hidden': 'true' });
-  const freeze = (node) => {
-    if (!node || node.hidden) return;
-    const r = node.getBoundingClientRect(); if (!r.width) return;
-    const copy = node.cloneNode(true);
-    copy.removeAttribute('id'); copy.querySelectorAll('[id]').forEach((x) => x.removeAttribute('id'));
-    eagerImgs(copy);
-    // the copy keeps the original's own background (none for the wall: the backdrop layer shows through)
-    const cs = getComputedStyle(node);
-    Object.assign(copy.style, { position: 'fixed', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', margin: '0', overflow: 'hidden',
-      backgroundColor: cs.backgroundColor, backgroundImage: cs.backgroundImage });
-    shot.append(copy);
-    // a copy starts scrolled to the top: put the scrolled parts back where they were
-    const src = [node, ...node.querySelectorAll('*')], dst = [copy, ...copy.querySelectorAll('*')];
-    src.forEach((s, i) => { if (s.scrollTop > 0 && dst[i]) dst[i].dataset.mScroll = s.scrollTop; });
-  };
-  shot.append(backdropLayer());
-  freeze(from === 'wall' ? $('wall') : $('page')); freeze($('detail'));
-  if (shot.children.length < 2) { await draw(); return; }
-  document.body.append(shot);
-  if (isNeko()) {
-    // Gemini Cyber Neko: departing page softly floats back while the incoming view (full width including
-    // #detail when open) bursts open through an expanding 4-point Sakura/Sky-Cyan sparkle-star portal
-    // + twin counter-rotating orbital rings.
-    shot.classList.add('m-shot-under');
-    shot.querySelectorAll('[data-m-scroll]').forEach((x) => { x.scrollTop = Number(x.dataset.mScroll); });
-    await runDraw();
-    if (run !== pageRun) { shot.remove(); return; }
-    const { targets, rect } = pageRevealArea();
-    const dur = mms(520);
-    animateCopies(shot, [
-      { opacity: 1, transform: 'none' },
-      { opacity: 0.36, transform: 'scale(0.982)' },
-    ], { duration: dur, easing: EASE_OUT, fill: 'forwards' });
-    nekoStarPortal(targets, rect, dur, () => {
-      if (run === pageRun) shot.remove();
-    });
-    return;
-  }
-  if (isViridian()) {
-    // Persona 6 Viridian: departing view desaturates into monochrome shadow while the new view blooms
-    // through an expanding neon-viridian diamond seal + rotating occult ring + crimson fate thread.
-    shot.classList.add('m-shot-under');
-    shot.querySelectorAll('[data-m-scroll]').forEach((x) => { x.scrollTop = Number(x.dataset.mScroll); });
-    await runDraw();
-    if (run !== pageRun) { shot.remove(); return; }
-    const { targets, rect } = pageRevealArea();
-    const dur = mms(420);
-    animateCopies(shot, [
-      { opacity: 1, filter: 'none' },
-      { opacity: 0.35, filter: fadeOld('grayscale(1) brightness(0.72)') },
-    ], { duration: dur, easing: EASE_OUT, fill: 'forwards' });
-    p6EclipsePortal(targets, rect, dur, () => {
-      if (run === pageRun) shot.remove();
-    });
-    return;
-  }
-  if (isReload()) {
-    // P3 Reload true ripple-mask transition: the frozen old page stays underneath and gently sinks/blurs
-    // ("drowning out") while the new page expands out of a randomized circular water ripple right over it.
-    shot.classList.add('m-shot-under');
-    shot.querySelectorAll('[data-m-scroll]').forEach((x) => { x.scrollTop = Number(x.dataset.mScroll); });
-    await runDraw();
-    if (run !== pageRun) { shot.remove(); return; }
-    const { targets, rect } = pageRevealArea();
-    const dur = mms(460);
-    animateCopies(shot, [
-      { opacity: 1, transform: 'none', filter: 'blur(0px)' },
-      { opacity: 0.3, transform: 'translateY(34px) scale(0.975)', filter: 'blur(6px)' },
-    ], { duration: dur, easing: EASE_FLUID, fill: 'forwards' });
-    p3RipplePortal(targets, rect, dur, () => {
-      if (run === pageRun) shot.remove();
-    });
-    sinkIn(sinkTargets(), mms(30));
-    return;
-  }
-  if (isRevival()) {
-    // P4 Revival: hold the frozen old page on top while drawing, then split it into two pure-transform
-    // curtain halves that pull apart from the center line — 100% pixel-synced on WebKitGTK, WKWebView, and Chromium.
-    shot.classList.add('m-shot-over');
-    shot.querySelectorAll('[data-m-scroll]').forEach((x) => { x.scrollTop = Number(x.dataset.mScroll); });
-    await runDraw();
-    if (run !== pageRun) { shot.remove(); return; }
-    const { rect } = pageRevealArea();
-    const oldContent = h('div', { class: 'm-p4-ghost-wrap' });
-    [...shot.children].forEach((c) => {
-      Object.assign(c.style, {
-        position: 'absolute',
-        left: (parseFloat(c.style.left) - rect.left) + 'px',
-        top: (parseFloat(c.style.top) - rect.top) + 'px',
-      });
-      oldContent.append(c);
-    });
-    shot.remove();
-    p4PageActive = true;
-    p4Aperture(rect, mms(340), oldContent, () => { p4PageActive = false; });
-    return;
-  }
-  if (isPhantom()) {
-    // P5R true jagged comic-blade transition: the old page stays underneath and kicks back slightly
-    // while a pixel-synced crimson + pitch-black + white paper-cut blade slices open the new page.
-    shot.classList.add('m-shot-under');
-    shot.querySelectorAll('[data-m-scroll]').forEach((x) => { x.scrollTop = Number(x.dataset.mScroll); });
-    await runDraw();
-    if (run !== pageRun) { shot.remove(); return; }
-    const { targets, rect } = pageRevealArea();
-    const dir = to === 'wall' ? 'right' : 'left';
-    const dur = mms(360);
-    animateCopies(shot, [
-      { opacity: 1, transform: 'none' },
-      { opacity: 0.65, transform: `translateX(${dir === 'right' ? 24 : -24}px)` },
-    ], { duration: dur, easing: 'cubic-bezier(.16, .88, .26, 1)', fill: 'forwards' });
-    p5SlashPortal(targets, rect, dir, dur, () => {
-      if (run === pageRun) shot.remove();
-    });
-    // the title lands like a stamp once the blade has gone past it (1.9.2); a page drawn again with its data
-    // keeps the stamp going (phantomEnter)
-    if (to === 'wall') phantomStamp(document.querySelector('.wall-head h1'), dur * 0.45);
-    else phantomEnter($('page'), null, dur * 0.45);
-    return;
-  }
-  // the copy stays above the new page while it is drawn when going back to the wall (it then slides away),
-  // below it when a page comes in (it slides over the copy)
-  shot.classList.add(to === 'wall' ? 'm-shot-over' : 'm-shot-under');
-  // here the old page slides away over the wall (or the new page over it): the copy needs its own solid floor
-  [...shot.children].forEach((c) => { if (!c.classList.contains('m-backdrop') && c.style.backgroundColor === 'rgba(0, 0, 0, 0)' && c.style.backgroundImage === 'none') c.style.backgroundColor = 'var(--bg)'; });
-  shot.querySelectorAll('[data-m-scroll]').forEach((x) => { x.scrollTop = Number(x.dataset.mScroll); });
-  if (to === 'wall') {
-    // Back to the wall: the wall as it was is uncovered at once and the page starts sliding away in the next
-    // frame, without waiting for the fresh results (which come in under it as they arrive). Waiting for them
-    // first is what made going back feel stuck, and on a busy machine the slide was over before it was seen.
-    $('page').hidden = true;
-    if ($('grid')) $('wall').hidden = false;
-    requestAnimationFrame(() => {
-      if (run !== pageRun || !shot.isConnected) { shot.remove(); return; }
-      shot.animate([{ transform: 'none' }, { transform: 'translateX(105vw)' }], { duration: mms(170), easing: EASE_IN, fill: 'forwards' }).onfinish = () => shot.remove();
-    });
-    await runDraw();
-    return;
-  }
-  await runDraw();
-  if (run !== pageRun) { shot.remove(); return; }
-  {
-    const main = $('main');
-    main.classList.add('m-sliding');
-    // 1.8.7: no full-screen red-and-black wipe over the page any more (it flashed on every page change), and no
-    // overshoot for a whole page; in Phantom the moving page's edge carries the colour stripes (app.css).
-    main.animate([{ transform: 'translateX(105%)' }, { transform: 'none' }], { duration: mms(280), easing: EASE_OUT }).onfinish = () => {
-      if (run !== pageRun) return;
-      main.classList.remove('m-sliding'); shot.remove();
+  pageSliding = true;
+  const runDraw = async () => { await draw(); };
+  try {
+    const shot = h('div', { class: 'm-shot', 'aria-hidden': 'true' });
+    const freeze = (node) => {
+      if (!node || node.hidden) return;
+      const r = node.getBoundingClientRect(); if (!r.width) return;
+      const copy = node.cloneNode(true);
+      copy.removeAttribute('id'); copy.querySelectorAll('[id]').forEach((x) => x.removeAttribute('id'));
+      eagerImgs(copy);
+      // the copy keeps the original's own background (none for the wall: the backdrop layer shows through)
+      const cs = getComputedStyle(node);
+      Object.assign(copy.style, { position: 'fixed', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', margin: '0', overflow: 'hidden',
+        backgroundColor: cs.backgroundColor, backgroundImage: cs.backgroundImage });
+      shot.append(copy);
+      // a copy starts scrolled to the top: put the scrolled parts back where they were
+      const src = [node, ...node.querySelectorAll('*')], dst = [copy, ...copy.querySelectorAll('*')];
+      src.forEach((s, i) => { if (s.scrollTop > 0 && dst[i]) dst[i].dataset.mScroll = s.scrollTop; });
     };
+    shot.append(backdropLayer());
+    freeze(from === 'wall' ? $('wall') : $('page')); freeze($('detail'));
+    if (shot.children.length < 2) { await draw(); return; }
+    document.body.append(shot);
+    if (isNeko()) {
+      // Gemini Cyber Neko: departing page softly floats back while the incoming view (full width including
+      // #detail when open) bursts open through an expanding 4-point Sakura/Sky-Cyan sparkle-star portal
+      // + twin counter-rotating orbital rings.
+      shot.classList.add('m-shot-under');
+      shot.querySelectorAll('[data-m-scroll]').forEach((x) => { x.scrollTop = Number(x.dataset.mScroll); });
+      await runDraw();
+      if (run !== pageRun) { shot.remove(); return; }
+      const { targets, rect } = pageRevealArea();
+      const dur = mms(520);
+      animateCopies(shot, [
+        { opacity: 1, transform: 'none' },
+        { opacity: 0.36, transform: 'scale(0.982)' },
+      ], { duration: dur, easing: EASE_OUT, fill: 'forwards' });
+      nekoStarPortal(targets, rect, dur, () => {
+        if (run === pageRun) shot.remove();
+      });
+      return;
+    }
+    if (isViridian()) {
+      // Persona 6 Viridian: departing view desaturates into monochrome shadow while the new view blooms
+      // through an expanding neon-viridian diamond seal + rotating occult ring + crimson fate thread.
+      shot.classList.add('m-shot-under');
+      shot.querySelectorAll('[data-m-scroll]').forEach((x) => { x.scrollTop = Number(x.dataset.mScroll); });
+      await runDraw();
+      if (run !== pageRun) { shot.remove(); return; }
+      const { targets, rect } = pageRevealArea();
+      const dur = mms(420);
+      animateCopies(shot, [
+        { opacity: 1, filter: 'none' },
+        { opacity: 0.35, filter: fadeOld('grayscale(1) brightness(0.72)') },
+      ], { duration: dur, easing: EASE_OUT, fill: 'forwards' });
+      p6EclipsePortal(targets, rect, dur, () => {
+        if (run === pageRun) shot.remove();
+      });
+      return;
+    }
+    if (isReload()) {
+      // P3 Reload true ripple-mask transition: the frozen old page stays underneath and gently sinks/blurs
+      // ("drowning out") while the new page expands out of a randomized circular water ripple right over it.
+      shot.classList.add('m-shot-under');
+      shot.querySelectorAll('[data-m-scroll]').forEach((x) => { x.scrollTop = Number(x.dataset.mScroll); });
+      await runDraw();
+      if (run !== pageRun) { shot.remove(); return; }
+      const { targets, rect } = pageRevealArea();
+      const dur = mms(460);
+      animateCopies(shot, [
+        { opacity: 1, transform: 'none', filter: 'blur(0px)' },
+        { opacity: 0.3, transform: 'translateY(34px) scale(0.975)', filter: 'blur(6px)' },
+      ], { duration: dur, easing: EASE_FLUID, fill: 'forwards' });
+      p3RipplePortal(targets, rect, dur, () => {
+        if (run === pageRun) shot.remove();
+      });
+      sinkIn(sinkTargets(), mms(30));
+      return;
+    }
+    if (isRevival()) {
+      // P4 Revival: hold the frozen old page on top while drawing, then split it into two pure-transform
+      // curtain halves that pull apart from the center line — 100% pixel-synced on WebKitGTK, WKWebView, and Chromium.
+      shot.classList.add('m-shot-over');
+      shot.querySelectorAll('[data-m-scroll]').forEach((x) => { x.scrollTop = Number(x.dataset.mScroll); });
+      await runDraw();
+      if (run !== pageRun) { shot.remove(); return; }
+      const { rect } = pageRevealArea();
+      const oldContent = h('div', { class: 'm-p4-ghost-wrap' });
+      [...shot.children].forEach((c) => {
+        Object.assign(c.style, {
+          position: 'absolute',
+          left: (parseFloat(c.style.left) - rect.left) + 'px',
+          top: (parseFloat(c.style.top) - rect.top) + 'px',
+        });
+        oldContent.append(c);
+      });
+      shot.remove();
+      p4PageActive = true;
+      p4Aperture(rect, mms(340), oldContent, () => { p4PageActive = false; });
+      return;
+    }
+    if (isPhantom()) {
+      // P5R true jagged comic-blade transition: the old page stays underneath and kicks back slightly
+      // while a pixel-synced crimson + pitch-black + white paper-cut blade slices open the new page.
+      shot.classList.add('m-shot-under');
+      shot.querySelectorAll('[data-m-scroll]').forEach((x) => { x.scrollTop = Number(x.dataset.mScroll); });
+      await runDraw();
+      if (run !== pageRun) { shot.remove(); return; }
+      const { targets, rect } = pageRevealArea();
+      const dir = to === 'wall' ? 'right' : 'left';
+      const dur = mms(360);
+      animateCopies(shot, [
+        { opacity: 1, transform: 'none' },
+        { opacity: 0.65, transform: `translateX(${dir === 'right' ? 24 : -24}px)` },
+      ], { duration: dur, easing: 'cubic-bezier(.16, .88, .26, 1)', fill: 'forwards' });
+      p5SlashPortal(targets, rect, dir, dur, () => {
+        if (run === pageRun) shot.remove();
+      });
+      // the title lands like a stamp once the blade has gone past it (1.9.2); a page drawn again with its data
+      // keeps the stamp going (phantomEnter)
+      if (to === 'wall') phantomStamp(document.querySelector('.wall-head h1'), dur * 0.45);
+      else phantomEnter($('page'), null, dur * 0.45);
+      return;
+    }
+    // the copy stays above the new page while it is drawn when going back to the wall (it then slides away),
+    // below it when a page comes in (it slides over the copy)
+    shot.classList.add(to === 'wall' ? 'm-shot-over' : 'm-shot-under');
+    // here the old page slides away over the wall (or the new page over it): the copy needs its own solid floor
+    [...shot.children].forEach((c) => { if (!c.classList.contains('m-backdrop') && c.style.backgroundColor === 'rgba(0, 0, 0, 0)' && c.style.backgroundImage === 'none') c.style.backgroundColor = 'var(--bg)'; });
+    shot.querySelectorAll('[data-m-scroll]').forEach((x) => { x.scrollTop = Number(x.dataset.mScroll); });
+    if (to === 'wall') {
+      // Back to the wall: the wall as it was is uncovered at once and the page starts sliding away in the next
+      // frame, without waiting for the fresh results (which come in under it as they arrive). Waiting for them
+      // first is what made going back feel stuck, and on a busy machine the slide was over before it was seen.
+      $('page').hidden = true;
+      if ($('grid')) $('wall').hidden = false;
+      requestAnimationFrame(() => {
+        if (run !== pageRun || !shot.isConnected) { shot.remove(); return; }
+        shot.animate([{ transform: 'none' }, { transform: 'translateX(105vw)' }], { duration: mms(170), easing: EASE_IN, fill: 'forwards' }).onfinish = () => shot.remove();
+      });
+      await runDraw();
+      return;
+    }
+    await runDraw();
+    if (run !== pageRun) { shot.remove(); return; }
+    {
+      const main = $('main');
+      main.classList.add('m-sliding');
+      // 1.8.7: no full-screen red-and-black wipe over the page any more (it flashed on every page change), and no
+      // overshoot for a whole page; in Phantom the moving page's edge carries the colour stripes (app.css).
+      main.animate([{ transform: 'translateX(105%)' }, { transform: 'none' }], { duration: mms(280), easing: EASE_OUT }).onfinish = () => {
+        if (run !== pageRun) return;
+        main.classList.remove('m-sliding'); shot.remove();
+      };
+    }
+  } finally {
+    if (run === pageRun) pageSliding = false;
   }
 }
 
@@ -1529,18 +1962,30 @@ function foldClose(el) {
     e.target.cancel();
   };
 }
+let barDropTimer = null;
+function clearBarDrop(bar) {
+  if (barDropTimer) { clearTimeout(barDropTimer); barDropTimer = null; }
+  const b = bar || $('batch');
+  if (b) b.style.visibility = '';
+}
 function barIn(bar) {
+  clearBarDrop(bar);
   if (!motionOn() || pageSliding) return;
   if (swapping()) {
-    // Workspace switch: in portal styles, hand #batch directly to the portal transition in playCards so
-    // the ripple/blade/aperture/seal/star sweeps through it instead of popping in above it.
-    if (isReload() || isPhantom() || isRevival() || isViridian() || isNeko()) {
-      bar.dataset.mPortal = '1';
+    // Workspace switch: arrive in sync with the incoming cards (after departing cards have cleared).
+    const enter = smallEnterSpec();
+    const delay = sms(enter.wait);
+    if (enter.hideWhileWaiting && delay > 0) {
+      bar.style.visibility = 'hidden';
+      barDropTimer = setTimeout(() => {
+        barDropTimer = null;
+        bar.style.visibility = '';
+        if (!bar.isConnected || bar.hidden) return;
+        bar.animate(enter.frames, { duration: sms(Math.min(enter.dur, 210)), easing: enter.easing });
+      }, delay);
       return;
     }
-    // Slash style: arrive in sync with the new cards after the old cards clear out.
-    bar.animate([{ opacity: 0, transform: 'translateX(-36px) skewX(-8deg)' }, { opacity: 1, transform: 'none' }],
-      { duration: mms(200), delay: mms(130), easing: EASE_OUT, fill: 'backwards' });
+    bar.animate(enter.frames, { duration: sms(Math.min(enter.dur, 210)), delay, easing: enter.easing, fill: 'backwards' });
     return;
   }
   const r = barRect(bar);
@@ -1548,6 +1993,7 @@ function barIn(bar) {
     { height: r.h, paddingTop: r.pt, paddingBottom: r.pb, opacity: 1, transform: 'none', overflow: 'hidden' }], { duration: mms(170), easing: EASE_OUT });
 }
 function barOut(bar) {
+  clearBarDrop(bar);
   if (!motionOn()) { bar.hidden = true; return; }
   if (bar.classList.contains('m-leaving')) return;
   if (swapping()) { bar.hidden = true; return; }
