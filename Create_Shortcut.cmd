@@ -1,8 +1,7 @@
 @echo off
 setlocal
 rem Creates "Engineering Archive" on the desktop with the bookshelf icon.
-rem The shortcut starts the program without a console window (pythonw.exe), so only the app
-rem window shows on the taskbar. Launch_Windows.cmd still works and shows the console for troubleshooting.
+rem Supports both bundled standalone runtime\pythonw.exe and system-installed Python.
 cd /d "%~dp0"
 set "EA_HOME=%~dp0"
 if not exist "%EA_HOME%app\ea_web\static\icons\app.ico" (
@@ -11,19 +10,27 @@ if not exist "%EA_HOME%app\ea_web\static\icons\app.ico" (
   exit /b 1
 )
 set "EA_PY="
-where py >nul 2>&1
-if not errorlevel 1 set "EA_PY=py -3"
+set "EA_PYW="
+if exist "%EA_HOME%runtime\python.exe" (
+  set "EA_PY=%EA_HOME%runtime\python.exe"
+  if exist "%EA_HOME%runtime\pythonw.exe" set "EA_PYW=%EA_HOME%runtime\pythonw.exe"
+)
+if not defined EA_PY (
+  where py >nul 2>&1
+  if not errorlevel 1 set "EA_PY=py -3"
+)
 if not defined EA_PY (
   where python >nul 2>&1
   if not errorlevel 1 set "EA_PY=python"
 )
 if not defined EA_PY (
-  echo Python 3.11 or newer was not found. Read README.md.
+  echo The bundled runtime folder is missing and Python 3.11 or newer was not found. Extract the whole zip again.
   pause
   exit /b 1
 )
-set "EA_PYW="
-for /f "usebackq delims=" %%i in (`%EA_PY% -c "import sys, pathlib; p = pathlib.Path(sys.executable).with_name('pythonw.exe'); print(p if p.is_file() else '')"`) do set "EA_PYW=%%i"
+if not defined EA_PYW (
+  for /f "usebackq delims=" %%i in (`%EA_PY% -c "import sys, pathlib; p = pathlib.Path(sys.executable).with_name('pythonw.exe'); print(p if p.is_file() else '')"`) do set "EA_PYW=%%i"
+)
 if defined EA_PYW (
   echo Using "%EA_PYW%"
 ) else (
@@ -42,7 +49,11 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command ^
   "$send = Join-Path ([Environment]::GetFolderPath('SendTo')) 'Engineering Archive.lnk';"^
   "Copy-Item -LiteralPath (Join-Path $desk 'Engineering Archive.lnk') -Destination $send -Force"
 if errorlevel 1 goto failed
-%EA_PY% "%EA_HOME%app\ea_web\winshell.py" shortcut desktop
+if exist "%EA_HOME%runtime\python.exe" (
+  "%EA_HOME%runtime\python.exe" "%EA_HOME%app\ea_web\winshell.py" shortcut desktop
+) else (
+  %EA_PY% "%EA_HOME%app\ea_web\winshell.py" shortcut desktop
+)
 goto done
 :failed
 echo Could not create the shortcut. You can make one by hand: right-click Launch_Windows.cmd, Create shortcut,

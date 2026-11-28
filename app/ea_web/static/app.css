@@ -972,7 +972,7 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
   box-shadow: -5px 0 0 color-mix(in srgb, var(--cp-portal-crimson, var(--cp-crimson)) 82%, transparent), -14px 0 16px color-mix(in srgb, var(--cp-portal-crimson, var(--cp-crimson)) 34%, transparent), 0 0 14px 1px var(--cp-portal-glow, rgba(0, 240, 255, 0.36));
   will-change: transform, opacity;
 }
-/* P4 Revival Shuffle-Time 3D Tarot Card Flip (js/12-motion.js playTarotFlip) */
+/* Retro Broadcast Shuffle-Time 3D Tarot Card Flip (js/12-motion.js playTarotFlip) */
 .m-tarot-layer {
   position: absolute;
   overflow: hidden;
@@ -1004,7 +1004,7 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
   margin: 0 !important;
   box-sizing: border-box !important;
 }
-/* Theme-adaptive Persona Arcana Tarot Back: sunlit ivory-gold in light themes, velvet midnight-indigo in dark */
+/* Theme-adaptive StylizedArcana Tarot Back: sunlit ivory-gold in light themes, velvet midnight-indigo in dark */
 :root {
   --tarot-bg-a: #FFF9E6;
   --tarot-bg-b: #F2DF9F;
@@ -1101,8 +1101,8 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
 .rail-folded .rail-link { visibility: hidden; }
 
 /* =====================================================================================
-   怪盜皇家 / Phantom Royal style (<html data-style="phantom">):
-   Authentic Masayoshi Suto / Persona 5 Royal visual system — strict Crimson + Jet Black
+   腥紅漫畫 / Phantom Royal style (<html data-style="phantom">):
+   Authentic Masayoshi Suto / Crimson Comic visual system — strict Crimson + Jet Black
    + Stark White tricolor discipline, irregular hand-cut paper polygons with uneven stark
    white cutout outlines, asymmetric ransom-note headlines, bold crimson-slashed graphic
    canvas, razor-sharp comic-panel cards with double-cutout hard ink shadows, clean upright
@@ -1117,7 +1117,7 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
   --p5-blade-inner: polygon(3% 5%, 96% 11%, 94% 95%, 0% 88%);
 }
 
-/* Pixel-synced P5R jagged comic-blade portal driven by js/12-motion.js p5SlashPortal() */
+/* Pixel-synced Crimson Comic jagged comic-blade portal driven by js/12-motion.js p5SlashPortal() */
 .m-p5-portal {
   position: fixed;
   z-index: 48;
@@ -1179,7 +1179,7 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
   100% { opacity: 1; transform: none; }
 }
 
-/* Light & Warm P5R tokens: Zine / Calling-Card Paper */
+/* Light & Warm Crimson Comic tokens: Zine / Calling-Card Paper */
 :root[data-style="phantom"] {
   --p5-frame: #070709;
   --p5-frame-soft: rgba(7, 7, 9, 0.72);
@@ -1191,7 +1191,7 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
   --p5-wedge-b: color-mix(in srgb, var(--accent) 6%, transparent);
   --p5-wedge-line: rgba(7, 7, 9, 0.16);
 }
-/* Dark & Warmdark P5R tokens: Iconic Crimson-Slashed Pitch-Black Stage */
+/* Dark & Warmdark Crimson Comic tokens: Iconic Crimson-Slashed Pitch-Black Stage */
 :root[data-style="phantom"][data-theme="dark"],
 :root[data-style="phantom"][data-theme="warmdark"] {
   --p5-frame: #FFFFFF;
@@ -1224,7 +1224,7 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
     background-size: 100% 100%, 100% 100%, 11px 11px;
   }
 
-  /* ---- Side Rail: Authentic Persona 5 Royal Pause / Confidant Spine ---- */
+  /* ---- Side Rail: Authentic Crimson Comic Pause / Confidant Spine ---- */
   & .rail {
     position: relative;
     overflow-x: hidden;
@@ -1310,7 +1310,7 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
   & .rail-link { color: #D4D4DE; font-weight: 700; }
   & .rail-link:hover, & .rail-link-on { color: #FFFFFF; text-decoration-color: var(--accent); }
 
-  /* Rail nav items: iconic P5R double-layered hand-cut jagged paper blade */
+  /* Rail nav items: iconic Crimson Comic double-layered hand-cut jagged paper blade */
   & .nav {
     position: relative;
     isolation: isolate;
@@ -1341,7 +1341,7 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
     transition: transform calc(160ms * var(--motion)) cubic-bezier(.14, .95, .24, 1.12), opacity calc(90ms * var(--motion)) ease;
     z-index: -1;
   }
-  /* Hover (inactive): crisp P5R stark-white cutout inversion (jet black text on white paper!) */
+  /* Hover (inactive): crisp Crimson Comic stark-white cutout inversion (jet black text on white paper!) */
   & .nav:hover:not(.nav-active) {
     background: transparent;
     color: #050507;
@@ -1592,7 +1592,7 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
   }
   & .btn:active, & .chip-btn:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 var(--p5-shadow-base); }
 
-  /* HERO Primary CTA (+ 新增內容, 儲存, etc.): bold P5R angled cutout & crimson impact */
+  /* HERO Primary CTA (+ 新增內容, 儲存, etc.): bold Crimson Comic angled cutout & crimson impact */
   & .btn-primary {
     background: var(--accent);
     color: #FFFFFF;
@@ -1781,7 +1781,7 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
     transform: rotate(45deg);
   }
 
-  /* ---- List View: Crisp P5R Item / Skill Menu ---- */
+  /* ---- List View: Crisp Crimson Comic Item / Skill Menu ---- */
   & .row-head {
     background: #070709;
     color: #FFFFFF;
@@ -1810,7 +1810,7 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
     outline-offset: -2px;
   }
 
-  /* ---- Detail Panel: Persona Status / Confidant Dossier ---- */
+  /* ---- Detail Panel: StylizedStatus / Confidant Dossier ---- */
   & .detail {
     border-left: 4px solid var(--accent);
     background-color: var(--panel);
@@ -1856,7 +1856,7 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
     color: #FFFFFF;
     filter: drop-shadow(3px 3px 0 var(--p5-frame));
   }
-  /* 3-layer P5R cutout section ribbon (Black polygon + Stark White paper edge + Crimson shadow) */
+  /* 3-layer Crimson Comic cutout section ribbon (Black polygon + Stark White paper edge + Crimson shadow) */
   & .d-label {
     position: relative;
     isolation: isolate;
@@ -2076,8 +2076,8 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
 }
 
 /* =====================================================================================
-   蔚藍深潛 / P3 Reload style (<html data-style="reload">):
-   Persona 3 Reload underwater/submerged aesthetic fused with Arknights collab tactical
+   蔚藍深潛 / Abyssal Glass style (<html data-style="reload">):
+   Abyssal Glass underwater/submerged aesthetic fused with Tactical UI collab tactical
    precision — abyssal ocean depth gradients, translucent frosted glass, shimmering water
    caustics, chamfered glass-shard geometry, tactical micro-grid, buoyant hover states,
    and submerged drowning-out transitions (js/12-motion.js).
@@ -2090,7 +2090,7 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
   --p3-tri-right: polygon(0 0, 100% 50%, 0 100%);
 }
 
-/* Pixel-synced water-portal wavefront ring driven by js/12-motion.js p3RipplePortal() */
+/* Pixel-synced water-portal wavefront ring driven by js/12-motion.js AbyssalipplePortal() */
 .m-p3-portal {
   position: fixed;
   z-index: 46;
@@ -2126,7 +2126,7 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
   z-index: 1;
 }
 /* the new cards are above the sinking old ones; no background and no forced height (1.9.1): the old cards get a
-   growing round hole instead (js p3RipplePortal), so the wall's backdrop shows inside the ripple */
+   growing round hole instead (js AbyssalipplePortal), so the wall's backdrop shows inside the ripple */
 #grid.m-p3-revealing,
 .batch.m-p3-revealing {
   position: relative;
@@ -2199,7 +2199,7 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
 }
 
 :root[data-style="reload"] {
-  /* ---- Submerged underwater caustics + Arknights tactical coordinate grid ---- */
+  /* ---- Submerged underwater caustics + Tactical UI tactical coordinate grid ---- */
   & .main {
     background-color: var(--bg);
     background-image:
@@ -2268,7 +2268,7 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
     font-size: 12px;
   }
 
-  /* Arknights × P3R tactical data-ticker rail headings */
+  /* Tactical UI × Abyssal Glass tactical data-ticker rail headings */
   & .rail-title {
     display: inline-flex;
     align-self: flex-start;
@@ -2360,7 +2360,7 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
   & .rail .btn-rail-on { color: var(--on-accent); font-weight: 800; }
   & .rail .btn-rail-on::before { background: var(--p3-cyan); border-color: var(--rail-ink); box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 45%, transparent); }
 
-  /* ---- Headers: Submerged Glass Shard + Arknights Tactical Ticker ---- */
+  /* ---- Headers: Submerged Glass Shard + Tactical UI Tactical Ticker ---- */
   & .wall-head {
     transition: margin-top calc(200ms * var(--motion)) cubic-bezier(.22, .61, .36, 1), opacity calc(160ms * var(--motion)) ease-out, transform calc(200ms * var(--motion)) cubic-bezier(.22, .61, .36, 1);
   }
@@ -2446,7 +2446,7 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
     padding: 2px 8px;
   }
 
-  /* ---- Chamfered Arknights × P3R Buttons, Chips & Segmented Controls ---- */
+  /* ---- Chamfered Tactical UI × Abyssal Glass Buttons, Chips & Segmented Controls ---- */
   & .btn, & .chip-btn {
     position: relative;
     isolation: isolate;
@@ -2661,7 +2661,7 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
     height: 8px;
   }
 
-  /* ---- List View: Arknights Mission-Log Table ---- */
+  /* ---- List View: Tactical UI Mission-Log Table ---- */
   & .rows .card { clip-path: none; }
   & .rows .card::after { display: none; }
   & .row-head {
@@ -2896,7 +2896,7 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
   & .rail ::-webkit-scrollbar-thumb:hover { background: var(--p3-cyan); background-clip: padding-box; }
 }
 
-/* Narrow windows in P3 Reload: compact icon rail stays crisp with zero overflow */
+/* Narrow windows in Abyssal Glass: compact icon rail stays crisp with zero overflow */
 @media (max-width: 900px) {
   :root[data-style="reload"] .brand { padding: 4px 0 12px; }
   :root[data-style="reload"] .brand-mark { width: 34px; height: 32px; font-size: 16px; }
@@ -2913,8 +2913,8 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
 }
 
 /* =====================================================================================
-   深夜電視 / P4 Revival style (<html data-style="revival">):
-   Persona 4 Revival retro-modern TV broadcast & Midnight Channel pop-art aesthetic —
+   復古訊號 / Retro Broadcast style (<html data-style="revival">):
+   Retro Broadcast retro-modern TV broadcast & Midnight Channel pop-art aesthetic —
    high-voltage Broadcast Yellow paired with vibrant Revival Turquoise, sleek rounded
    CRT chassis & pill geometry, subtle horizontal scanlines, glossy screen/puddle
    reflections, SMPTE 6-color broadcast calibration bars, and pixel-synced CRT
@@ -3002,7 +3002,7 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
   100% { opacity: 1; transform: none; }
 }
 
-/* Light & Warm P4 Revival tokens: Sunlit Inaba Studio + Crisp Turquoise Reflection */
+/* Light & Warm Retro Broadcast tokens: Sunlit Inaba Studio + Crisp Turquoise Reflection */
 :root[data-style="revival"] {
   --p4-accent-2: #008B84;
   --p4-accent-2-ink: #FFFFFF;
@@ -3014,7 +3014,7 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
   --p4-shadow: rgba(14, 23, 29, 0.10);
   --p4-hover-shadow: 0 8px 20px color-mix(in srgb, var(--p4-teal) 16%, transparent), 5px 5px 0 #008B84;
 }
-/* Dark & Warmdark P4 Revival tokens: Midnight Channel CRT Chassis + Electric Yellow & Turquoise */
+/* Dark & Warmdark Retro Broadcast tokens: Midnight Channel CRT Chassis + Electric Yellow & Turquoise */
 :root[data-style="revival"][data-theme="dark"],
 :root[data-style="revival"][data-theme="warmdark"] {
   --p4-accent-2: #00D4C8;
@@ -3028,7 +3028,7 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
   --p4-hover-shadow: 0 10px 26px color-mix(in srgb, var(--p4-teal) 18%, transparent), 5px 5px 0 var(--p4-teal);
 }
 
-/* 1.9.1: in its own palette (深夜電視) the style keeps its broadcast yellow + turquoise and TV-chassis black;
+/* 1.9.1: in its own palette (復古訊號) the style keeps its broadcast yellow + turquoise and TV-chassis black;
    with any other palette, both colours become that palette's accent and the chassis its side-rail colour, so
    the whole look changes with the palette, not only some parts of it. */
 :root[data-style="revival"] {
@@ -3818,7 +3818,7 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
   & .rail ::-webkit-scrollbar-thumb:hover { background: var(--p4-yellow); background-clip: padding-box; }
 }
 
-/* Narrow windows in P4 Revival: compact icon rail stays crisp with zero overflow */
+/* Narrow windows in Retro Broadcast: compact icon rail stays crisp with zero overflow */
 @media (max-width: 900px) {
   :root[data-style="revival"] .rail {
     background-image:
@@ -3837,12 +3837,12 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
 }
 
 /* =====================================================================================
-   1.9.1 fixes shared by the Persona styles
+   1.9.1 fixes shared by the Stylizedstyles
    ===================================================================================== */
-/* P3R: on the active (accent) row the inbox count becomes a light chip */
+/* Abyssal Glass: on the active (accent) row the inbox count becomes a light chip */
 :root[data-style="reload"] .nav-active .nav-count-hot { background: var(--on-accent); color: var(--accent) !important; box-shadow: none; }
 
-/* P3R: tick boxes drawn in the style (a square frame; filled with the accent and a tick when on) instead of the
+/* Abyssal Glass: tick boxes drawn in the style (a square frame; filled with the accent and a tick when on) instead of the
    browser's own box; in the list the tick box sits in the row without the extra framed tile */
 :root[data-style="reload"] :is(.pick, .check input[type="checkbox"], .vrow-pick input, .batch input[type="checkbox"]) {
   appearance: none; -webkit-appearance: none; width: 16px; height: 16px; margin: 0; flex: none;
@@ -3904,7 +3904,7 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
 }
 
 /* =====================================================================================
-   1.9.2 怪盜皇家: on top of the redesigned look (paper cut-outs: a white outline, a black cut-out, an
+   1.9.2 腥紅漫畫: on top of the redesigned look (paper cut-outs: a white outline, a black cut-out, an
    accent offset shadow). Black and white are the style; the accent always comes from the palette.
    ===================================================================================== */
 :root[data-style="phantom"] {
@@ -3974,10 +3974,10 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
 }
 
 /* =====================================================================================
-   翠蝕幽影 / Persona 6 Viridian style (<html data-style="viridian">):
-   Imaginative Persona 6 concept inspired by the June 2026 teaser ("Who are you?") —
+   翠蝕幽影 / Viridian Monolith Viridian style (<html data-style="viridian">):
+   Imaginative Viridian Monolith concept inspired by the June 2026 teaser ("Who are you?") —
    rain-drenched monochrome monoliths pierced by eerie phosphor neon green, a circular
-   occult P6 seal, editorial gothic-serif & stencil contrast, a single hairline crimson
+   occult Viridian seal, editorial gothic-serif & stencil contrast, a single hairline crimson
    thread of fate across architectural seams, and a pixel-synced expanding diamond-seal
    + rotating occult ring transition (js/12-motion.js p6EclipsePortal).
    ===================================================================================== */
@@ -3986,7 +3986,7 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
   --font-p6-mono: var(--font-mono);
 }
 
-/* Pixel-synced P6 Viridian Diamond Seal + Occult Ring + Red Thread portal (js/12-motion.js) */
+/* Pixel-synced Viridian Viridian Diamond Seal + Occult Ring + Red Thread portal (js/12-motion.js) */
 .m-p6-portal {
   position: fixed;
   z-index: 48;
@@ -4054,7 +4054,7 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
   100% { transform: rotate(360deg); }
 }
 
-/* Light & Warm P6 Viridian tokens: Pale Limestone Monolith in Rain */
+/* Light & Warm Viridian Viridian tokens: Pale Limestone Monolith in Rain */
 :root[data-style="viridian"] {
   --p6-portal-stroke: var(--p6-emerald);
   --p6-portal-glow: color-mix(in srgb, var(--p6-emerald) 24%, transparent);
@@ -4067,7 +4067,7 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
   --p6-glow: color-mix(in srgb, var(--p6-emerald) 16%, transparent);
   --p6-shadow: rgba(12, 18, 14, 0.10);
 }
-/* Dark & Warmdark P6 Viridian tokens: Rain-Drenched Obsidian Graveyard & Neon Phosphor */
+/* Dark & Warmdark Viridian Viridian tokens: Rain-Drenched Obsidian Graveyard & Neon Phosphor */
 :root[data-style="viridian"][data-theme="dark"],
 :root[data-style="viridian"][data-theme="warmdark"] {
   --p6-portal-stroke: var(--p6-neon);
@@ -4132,7 +4132,7 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
     height: 1px;
     background: linear-gradient(90deg, var(--p6-neon) 0 42%, var(--p6-thread) 42% 62%, rgba(238, 244, 239, 0.2) 62% 100%);
   }
-  /* Circular P6 Occult Emblem Mark */
+  /* Circular Viridian Occult Emblem Mark */
   & .brand-mark {
     position: relative;
     width: 40px;
@@ -4866,7 +4866,7 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
   & .rail ::-webkit-scrollbar-thumb:hover { background: var(--p6-neon); background-clip: padding-box; }
 }
 
-/* Narrow windows in P6 Viridian: compact icon rail stays crisp with zero overflow */
+/* Narrow windows in Viridian Viridian: compact icon rail stays crisp with zero overflow */
 @media (max-width: 900px) {
   :root[data-style="viridian"] .brand { padding: 6px 0 14px; }
   :root[data-style="viridian"] .brand::after { left: 8px; right: 8px; }
@@ -4962,7 +4962,7 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
 /* =====================================================================================
    1.9.4 additions
    ===================================================================================== */
-/* P3 Reload: graphic underwater particles — crisp hairline rings, pinpoint micro-specks and soft bokeh
+/* Abyssal Glass: graphic underwater particles — crisp hairline rings, pinpoint micro-specks and soft bokeh
    aligned with the water-ripple wavefront (js/12-motion.js p3Bubbles) */
 .m-p3-bubble {
   position: absolute;
@@ -5010,7 +5010,7 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
 }
 
 /* P4: the selected look of the game's menus — the pill is tilted a little and carries a green fringe above
-   and a red one below (colours follow the palette outside 深夜電視) */
+   and a red one below (colours follow the palette outside 復古訊號) */
 :root[data-style="revival"] {
   & .nav-active::before {
     transform: rotate(-1.2deg);
@@ -5035,13 +5035,13 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
 .wall-scroll, .page, .rail-scroll, .d-body { scrollbar-gutter: stable; }
 
 /* ==============================================================================
-   星浮貓娘 / Gemini Cyber Neko style (<html data-style="neko">):
-   Bilibili "Hakimi / Honor-Student Cyber-Catgirl" ACG interface ("Cold Brain, Warm Voice") —
+   星浮貓娘 / Starlight Neko style (<html data-style="neko">):
+   Cyber "Hakimi / Honor-Student Cyber-Catgirl" ACG interface ("Cold Brain, Warm Voice") —
    strawberry milk & pastel cyber-sky (light) / starlit midnight plum & sakura neon (dark),
    pointed nekomimi cat-ears with playful hover perk on brand emblem & headline plaques,
-   Gemini 4-point sparkles (✦), bubbly pill controls, glossy plush gacha-style cards with
+   4-point sparkles (✦), bubbly pill controls, glossy plush gacha-style cards with
    zero-G bouncy hover & sky-cyan pop shadow, pastel prism ribbons, playful kaomoji EMPTY
-   state, rail sparkle bursts, and an expanding 4-point Gemini star + orbital ring portal
+   state, rail sparkle bursts, and an expanding 4-point Starlight star + orbital ring portal
    (js/12-motion.js nekoStarPortal).
    ===================================================================================== */
 :root {
@@ -5049,7 +5049,7 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
   --font-neko-mono: var(--font-mono);
 }
 
-/* Pixel-synced Gemini Cyber Neko 4-Point Sparkle-Star + Twin Orbital Ring portal (js/12-motion.js) */
+/* Pixel-synced Starlight Neko 4-Point Sparkle-Star + Twin Orbital Ring portal (js/12-motion.js) */
 .m-neko-portal {
   position: fixed;
   z-index: 48;
@@ -5102,7 +5102,7 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
 .m-neko-spark-cyan { fill: var(--neko-portal-cyan, var(--neko-cyan)); }
 .m-neko-spark-lilac { fill: var(--neko-lilac); }
 
-/* Rail selection Gemini 4-point sparkle burst host (js/12-motion.js nekoRailSparks) */
+/* Rail selection 4-point sparkle burst host (js/12-motion.js nekoRailSparks) */
 .m-neko-rail-host {
   position: fixed;
   z-index: 60;
@@ -5200,7 +5200,7 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
 
 /* Palette independence: in its own palette (neko) it keeps Sakura Pink + Midnight Plum;
    with any other palette, pink follows --accent and plum follows --rail while keeping
-   the orbital cyan/lilac Gemini cyber-neko sparkle identity. */
+   the orbital cyan/lilac Starlight cyber-neko sparkle identity. */
 :root[data-style="neko"]:not([data-palette="neko"]) {
   --neko-pink: var(--accent);
   --neko-pink-deep: var(--accent);
@@ -5243,7 +5243,7 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
     border: 1.5px dashed color-mix(in srgb, var(--accent) 26%, transparent);
     box-shadow: 0 0 0 12px transparent, inset 0 0 0 1px color-mix(in srgb, var(--neko-pop-cyan) 22%, transparent);
   }
-  /* Giant delicate 4-point Gemini sparkle watermark */
+  /* Giant delicate 4-point Starlight sparkle watermark */
   & .main::after {
     width: 92px;
     height: 92px;
@@ -5342,7 +5342,7 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
     padding-bottom: 1px;
   }
 
-  /* Rail section headers with twinkling Gemini 4-point sparkle ✦ */
+  /* Rail section headers with twinkling 4-point sparkle ✦ */
   & .rail-title {
     display: inline-flex;
     align-self: flex-start;
@@ -5413,7 +5413,7 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
   }
   & .nav-active .nav-label { transform: translateX(4px); color: var(--neko-plum-ink); }
   & .nav-active .nav-count { color: var(--neko-cyan); font-weight: 800; }
-  /* Twinkling Gemini 4-point star marker on active nav */
+  /* Twinkling 4-point star marker on active nav */
   & .nav-active .nav-mark {
     width: 11px;
     height: 11px;
@@ -5520,7 +5520,7 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
     letter-spacing: 0.16em;
     color: var(--accent-ink);
   }
-  /* 4-point Gemini sparkle in eyebrow (borderless clip-path) */
+  /* 4-point Starlight sparkle in eyebrow (borderless clip-path) */
   & .hatch-mark {
     width: 14px;
     height: 14px;
@@ -6012,7 +6012,7 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
     background: var(--accent);
     color: var(--on-accent);
   }
-  /* Playful Bilibili Hakimi Cyber-Catgirl EMPTY state */
+  /* Playful Cyber Hakimi Cyber-Catgirl EMPTY state */
   & .empty { position: relative; }
   & .empty-code {
     position: relative;
@@ -6154,7 +6154,7 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
   & .rail ::-webkit-scrollbar-thumb:hover { background: var(--neko-cyan); background-clip: padding-box; }
 }
 
-/* Narrow windows in Gemini Cyber Neko: compact icon rail stays cute & crisp with zero overflow */
+/* Narrow windows in Starlight Neko: compact icon rail stays cute & crisp with zero overflow */
 @media (max-width: 900px) {
   :root[data-style="neko"] .brand { padding: 14px 0 14px; }
   :root[data-style="neko"] .brand::after { left: 8px; right: 8px; }
@@ -6174,14 +6174,14 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
 }
 
 /* =====================================================================================
-   夜城協議 / Cyberpunk 2077 style (<html data-style="cyberpunk">):
-   CD Projekt Red Kiroshi Optics HUD & Netrunner Databank Shard interface —
-   crimson-obsidian Night City void (dark) / Arasaka tactical daylight slate (light),
-   signature Voltage Yellow (#FCEE0A) + Kiroshi Crimson (#FF2A4D) + Scanner Cyan (#00F0FF),
+   夜城協議 / Voltage Terminal style (<html data-style="cyberpunk">):
+   CD Projekt Red Optical HUD HUD & Terminal Databank Shard interface —
+   crimson-obsidian Night City void (dark) / Tactical tactical daylight slate (light),
+   signature Voltage Yellow (#FCEE0A) + Optical Crimson (#FF2A4D) + Scanner Cyan (#00F0FF),
    45° chamfered frames (corner-shape: bevel with clean WebKitGTK corner-line fallback),
    hazard caution micro-stripes, subtle optical scanlines & HUD targeting reticles,
    monospace // shard telemetry headers, crisp chromatic RGB lock-on feedback, and
-   stepped Kiroshi optical-scanner breach portal transitions (js/12-motion.js cpBreachPortal).
+   stepped Optical optical-scanner breach portal transitions (js/12-motion.js cpBreachPortal).
    Engineering copy, tables, and search hits stay razor-sharp and upright.
    ===================================================================================== */
 :root {
@@ -6189,7 +6189,7 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
   --font-cp-mono: var(--font-mono);
 }
 
-/* Pixel-synced Cyberpunk 2077 stepped Kiroshi optical-scanner breach portal (js/12-motion.js) */
+/* Pixel-synced Voltage Terminal stepped Optical optical-scanner breach portal (js/12-motion.js) */
 .m-cp-portal {
   position: fixed;
   z-index: 48;
@@ -6240,7 +6240,7 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
 .m-cp-glitch-cyan { background: var(--cp-portal-cyan, var(--cp-cyan)); }
 .m-cp-glitch-crimson { background: var(--cp-portal-crimson, var(--cp-crimson)); }
 
-/* Side-rail Kiroshi target-lock ping (js/12-motion.js cpRailPing) */
+/* Side-rail Optical target-lock ping (js/12-motion.js cpRailPing) */
 .m-cp-rail-host {
   position: fixed;
   z-index: 60;
@@ -6283,7 +6283,7 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
   100% { opacity: 1; transform: none; }
 }
 
-/* Light & Warm Cyberpunk 2077 tokens: Arasaka / Night City Daylight Tactical Slate */
+/* Light & Warm Voltage Terminal tokens: Tactical / Night City Daylight Tactical Slate */
 :root[data-style="cyberpunk"] {
   --cp-portal-cyan: var(--cp-cyan-deep);
   --cp-portal-yellow: var(--cp-yellow);
@@ -6305,7 +6305,7 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
   --cp-void-ink: #F5EFEF;
   --cp-on-yellow: #0B0609;
 }
-/* Dark & Warmdark Cyberpunk 2077 tokens: Kiroshi Optics Crimson-Obsidian Void */
+/* Dark & Warmdark Voltage Terminal tokens: Optical HUD Crimson-Obsidian Void */
 :root[data-style="cyberpunk"][data-theme="dark"],
 :root[data-style="cyberpunk"][data-theme="warmdark"] {
   --cp-portal-cyan: var(--cp-cyan);
@@ -6330,7 +6330,7 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
 }
 
 /* Palette independence: in its own palette (cyberpunk) it keeps the full Voltage Yellow +
-   Kiroshi Crimson + Scanner Cyan Night City triad; with any other palette, primary accent &
+   Optical Crimson + Scanner Cyan Night City triad; with any other palette, primary accent &
    structural frame follow --accent and --rail while keeping the tactical HUD geometry. */
 :root[data-style="cyberpunk"]:not([data-palette="cyberpunk"]) {
   --cp-yellow: var(--accent);
@@ -6350,7 +6350,7 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
 }
 
 :root[data-style="cyberpunk"] {
-  /* ---- Kiroshi Optics Canvas: Crimson-Obsidian Vignette + Optical Scanlines (window-sized 100vw) ---- */
+  /* ---- Optical HUD Canvas: Crimson-Obsidian Vignette + Optical Scanlines (window-sized 100vw) ---- */
   & .main {
     position: relative;
     isolation: isolate;
@@ -6371,7 +6371,7 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
     pointer-events: none;
     z-index: -1;
   }
-  /* Top-right Kiroshi HUD calibration corner reticle (pinned to 100vw so opening #detail never shifts it) */
+  /* Top-right Optical HUD calibration corner reticle (pinned to 100vw so opening #detail never shifts it) */
   & .main::before {
     width: 112px;
     height: 112px;
@@ -6398,7 +6398,7 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
     opacity: 0.65;
   }
 
-  /* ---- Side Rail: Night City Kiroshi Command Deck ---- */
+  /* ---- Side Rail: Night City Optical Command Deck ---- */
   & .rail {
     position: relative;
     overflow-x: hidden;
@@ -6494,7 +6494,7 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
   & .rail-link { color: var(--rail-muted); font-family: var(--font-cp-mono); font-size: 11px; letter-spacing: 0.08em; }
   & .rail-link:hover, & .rail-link-on { color: var(--cp-cyan); text-decoration-color: var(--cp-yellow); }
 
-  /* Rail nav items: angular Kiroshi HUD lock-on strips */
+  /* Rail nav items: angular Optical HUD lock-on strips */
   & .nav {
     position: relative;
     isolation: isolate;
@@ -6702,7 +6702,7 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
     box-shadow: 2px 2px 0 var(--cp-pop-crimson);
   }
 
-  /* ---- Search Bar: Kiroshi Scanner Input Terminal ---- */
+  /* ---- Search Bar: Optical Scanner Input Terminal ---- */
   & .search {
     border-radius: 0;
     border: 1.5px solid var(--cp-frame);
@@ -6752,7 +6752,7 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
   }
   & .btn:active, & .chip-btn:active { transform: translate(1px, 1px); box-shadow: none; }
 
-  /* Iconic Cyberpunk 2077 Voltage-Yellow Primary CTA */
+  /* Iconic Voltage Terminal Voltage-Yellow Primary CTA */
   & .btn-primary {
     background: var(--accent);
     color: var(--on-accent);
@@ -6980,7 +6980,7 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
     clip-path: polygon(0 0, 100% 0, 100% 62%, 62% 100%, 0 100%);
   }
 
-  /* ---- List View: Netrunner Index Table ---- */
+  /* ---- List View: Terminal Index Table ---- */
   & .row-head {
     border-radius: 0;
     background: var(--cp-void);
@@ -7010,7 +7010,7 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
     outline-offset: -2px;
   }
 
-  /* ---- Detail Panel: Cyberpunk 2077 Databank Shard Dossier ---- */
+  /* ---- Detail Panel: Voltage Terminal Databank Shard Dossier ---- */
   & .detail {
     border-left: 2px solid var(--cp-frame-strong);
     background-color: var(--panel);
@@ -7174,7 +7174,7 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
     border-color: var(--cp-on-yellow);
   }
 
-  /* Kiroshi Optical NO_SIGNAL EMPTY state */
+  /* Optical Optical NO_SIGNAL EMPTY state */
   & .empty { position: relative; }
   & .empty-code {
     position: relative;
@@ -7199,7 +7199,7 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
     pointer-events: none;
   }
   & .empty-code::after {
-    content: "// NO_SIGNAL [0x00] :: KIROSHI_OPTICS";
+    content: "// NO_SIGNAL [0x00] :: Optical_OPTICS";
     position: absolute;
     left: 50%;
     bottom: 8px;
@@ -7349,7 +7349,7 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
 }
 :root[data-style="cyberpunk"] .rows .row-card .pick-wrap { border: 0; background: transparent; }
 
-/* Signature Cyberpunk 2077 45° chamfered corners with intact borders (Chromium/Edge) */
+/* Signature Voltage Terminal 45° chamfered corners with intact borders (Chromium/Edge) */
 @supports (corner-shape: bevel) {
   :root[data-style="cyberpunk"] {
     & .brand-mark { clip-path: none; border-radius: 0 0 9px 0; corner-shape: bevel; }
@@ -7392,7 +7392,7 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
   }
 }
 
-/* Narrow windows in Cyberpunk 2077: compact tactical icon rail stays crisp with zero overflow */
+/* Narrow windows in Voltage Terminal: compact tactical icon rail stays crisp with zero overflow */
 @media (max-width: 900px) {
   :root[data-style="cyberpunk"] .brand { padding: 14px 0; }
   :root[data-style="cyberpunk"] .brand::after { left: 8px; right: 8px; }
@@ -7407,7 +7407,7 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
 
 /* The bottom bar of a page (Save / Cancel) stays above the page it is stuck to. Without a z-index of its own,
    anything positioned with a z-index in the page was drawn over it while scrolling past, e.g. the selected
-   Write / Side by side / Preview tab in 夜城協議 (2077), whose selected tab is position: relative; z-index: 1. */
+   Write / Side by side / Preview tab in 夜城協議 (Terminal), whose selected tab is position: relative; z-index: 1. */
 .page-foot { z-index: 6; }
 /* 1.9.7: the wall scrolls up and down only. Cards leaving to the side used to make it scrollable sideways for a
    moment, which showed a horizontal scroll bar (a light strip) along the bottom. */
@@ -7415,3 +7415,13 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
 /* 1.9.7: room above the first row of cards, so cards that enter tilted or skewed are not cut at the top edge;
    the negative margin keeps every card exactly where it was */
 .wall-scroll { padding-top: 10px; margin-top: -8px; }
+
+
+/* Support dialog QR & sidebar footer row (CSP-safe, no inline styles) */
+.rail-meta-row { display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: nowrap; }
+.rail-meta-row .micro { white-space: nowrap; }
+.rail-support-btn { font-size: 11px; opacity: 0.72; white-space: nowrap; flex-shrink: 0; text-decoration: none; }
+.rail-support-btn:hover { opacity: 1; }
+.support-qr-wrap { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 10px 0 4px; }
+.support-qr-img { width: 210px; max-width: 100%; height: auto; display: block; border-radius: 8px; border: 1px solid var(--line, rgba(128, 128, 128, 0.25)); }
+.support-links { margin-top: 8px; }

@@ -40,28 +40,28 @@
   --fs-read: 15px;        /* 詳情面板裡要仔細閱讀的內文 */
   --fs-card: 16px; --fs-h2: 24px; --fs-h1: 36px;
   --tracking-micro: 0.1em; /* 小標籤的字距 */
-  --p5-gold: #FFD500;     /* 怪盜皇家裝飾金星／高亮點綴 */
-  --p5-crimson: #E60012;  /* 怪盜皇家招牌腥紅 */
+  --p5-gold: #FFD500;     /* 腥紅漫畫裝飾金星／高亮點綴 */
+  --p5-crimson: #E60012;  /* 腥紅漫畫招牌腥紅 */
   --p3-cyan: #22D3FE;     /* 蔚藍深潛電光青藍 */
   --p3-aqua: #7DE6FD;     /* 水下焦散微光 */
   --p3-deep: #041024;     /* 深海暗影小時深藍 */
-  --p3-magenta: #FF2E7E;  /* P3R × 明日方舟戰術亮紅點綴 */
-  --p4-yellow: #FFD400;   /* P4 Revival 招牌電視亮黃 */
-  --p4-teal: #00D4C8;     /* P4 Revival 煥新電光青綠 */
-  --p4-teal-deep: #007A74;/* P4 Revival 淺色高對比青綠 */
+  --p3-magenta: #FF2E7E;  /* Abyssal Glass × 戰術風格戰術亮紅點綴 */
+  --p4-yellow: #FFD400;   /* Retro Broadcast 招牌電視亮黃 */
+  --p4-teal: #00D4C8;     /* Retro Broadcast 煥新電光青綠 */
+  --p4-teal-deep: #007A74;/* Retro Broadcast 淺色高對比青綠 */
   --p4-smpte: linear-gradient(90deg, #FFD400 0 18%, #00D4C8 18% 36%, #2EE06E 36% 52%, #FF3B9A 52% 68%, #FF3B30 68% 84%, #2B7BFF 84% 100%);
-  --p6-neon: #32FF7E;     /* P6 幽影螢光翠綠 */
-  --p6-emerald: #007A3D;  /* P6 碑石深翠綠 */
-  --p6-thread: #E62E4D;   /* P6 命運紅絲點綴 */
+  --p6-neon: #32FF7E;     /* Viridian 幽影螢光翠綠 */
+  --p6-emerald: #007A3D;  /* Viridian 碑石深翠綠 */
+  --p6-thread: #E62E4D;   /* Viridian 命運紅絲點綴 */
   --neko-pink: #FF6EB4;      /* 星浮貓娘招牌櫻花霓虹粉 */
   --neko-pink-deep: #C71F6B; /* 星浮貓娘淺色高對比莓果粉 */
   --neko-cyan: #6CE5FF;      /* 零重力軌道電光晴空青 */
   --neko-cyan-deep: #007FA3; /* 淺色高對比軌道晴空青 */
   --neko-lilac: #C28BFF;     /* 雙子星塵柔紫點綴 */
   --neko-ribbon: linear-gradient(90deg, #FF6EB4 0%, #C28BFF 50%, #6CE5FF 100%);
-  --cp-yellow: #FCEE0A;      /* 夜城協議招牌高壓賽博黃 (Cyberpunk 2077) */
-  --cp-crimson: #FF2A4D;     /* Kiroshi 義眼介面霓虹腥紅 */
-  --cp-crimson-deep: #B8102C;/* 荒坂白晝高對比戰術腥紅 */
+  --cp-yellow: #FCEE0A;      /* 夜城協議招牌高壓賽博黃 (Voltage Terminal) */
+  --cp-crimson: #FF2A4D;     /* Optical 義眼介面霓虹腥紅 */
+  --cp-crimson-deep: #B8102C;/* 戰術白晝高對比戰術腥紅 */
   --cp-cyan: #00F0FF;        /* 駭客掃描電光青 */
   --cp-cyan-deep: #006D7A;   /* 淺色高對比掃描青 */
   --cp-hazard: repeating-linear-gradient(-45deg, var(--cp-yellow) 0 7px, #0B0609 7px 14px);
@@ -169,7 +169,7 @@
 }
 
 /* ---- 7. 黑紅 / Black-red ---------------------------------------------------
-   黑、白與腥紅的高反差（原本的「高對比」與「怪盜紅」合併）。和怪盜皇家風格最搭，其他風格也能用；
+   黑、白與腥紅的高反差（原本的「高對比」與「腥紅」合併）。和腥紅漫畫風格最搭，其他風格也能用；
    淺色與深色都通過文字對比檢查。Black, white and crimson; 1.8.7 merged High contrast and Phantom crimson. */
 :root[data-palette="blackred"] {
   --bg: #ECEAE6; --panel: #F6F5F2; --card: #FFFFFF; --cover: #DCD9D3; --sheet: #F8F7F4;
@@ -184,7 +184,7 @@
   --rail: #070709; --rail-ink: #FFFFFF; --rail-muted: #B8B8C2; --rail-line: #2A2A32; --rail-active: #1D1D24;
 }
 
-/* ---- 7b. 蔚藍深潛 / Abyssal cyan (Persona 3 Reload × Arknights inspired) --
+/* ---- 7b. 蔚藍深潛 / Abyssal cyan (Abyssal Glass × Tactical UI inspired) --
    深海午夜藍、電光青與冷白玻璃高反差，融合水下沉浸感與工業戰術介面；淺色與深色均通過 WCAG AA。 */
 :root[data-palette="reload"] {
   --bg: #E2EEF6; --panel: #EEF6FC; --card: #FFFFFF; --cover: #D1E4F2; --sheet: #F3F9FD;
@@ -199,8 +199,8 @@
   --rail: #020814; --rail-ink: #EBF7FF; --rail-muted: #93B8D8; --rail-line: #173357; --rail-active: #0D2345;
 }
 
-/* ---- 7c. 深夜電視 / Midnight Channel (Persona 4 Revival inspired) --------
-   致敬女神異聞錄 4 Revival：高壓電視亮黃、煥新電光青綠、深海電視機身黑與稻羽晴空暖白；淺色與深色均通過 WCAG AA。 */
+/* ---- 7c. 復古訊號 / Midnight Channel (Retro Broadcast inspired) --------
+   致敬復古訊號風格：高壓電視亮黃、煥新電光青綠、深海電視機身黑與晴空映象暖白；淺色與深色均通過 WCAG AA。 */
 :root[data-palette="revival"] {
   --bg: #F3F2EC; --panel: #FAF9F4; --card: #FFFFFF; --cover: #E3ECEB; --sheet: #F6F8F7;
   --ink: #0E171D; --on-ink: #FAF9F4; --muted: #42535C; --line: #A9B8BC;
@@ -214,8 +214,8 @@
   --rail: #070C10; --rail-ink: #F3F7F8; --rail-muted: #9CB2BD; --rail-line: #1B2C37; --rail-active: #13222C;
 }
 
-/* ---- 7d. 翠蝕幽影 / Viridian Eclipse (Persona 6 imaginative concept) ----
-   致敬女神異聞錄 6 先導預告：雨幕石碑單色黑白、幽影螢光翠綠與一縷命運紅絲；淺色與深色均通過 WCAG AA。 */
+/* ---- 7d. 翠蝕幽影 / Viridian Eclipse (Viridian Monolith imaginative concept) ----
+   致敬漫畫風格 6 先導預告：雨幕石碑單色黑白、幽影螢光翠綠與一縷命運紅絲；淺色與深色均通過 WCAG AA。 */
 :root[data-palette="viridian"] {
   --bg: #ECEFE9; --panel: #F5F7F3; --card: #FFFFFF; --cover: #DEE5DD; --sheet: #F3F6F1;
   --ink: #0C120E; --on-ink: #F5F7F3; --muted: #435248; --line: #A9B6AC;
@@ -229,7 +229,7 @@
   --rail: #050706; --rail-ink: #EEF4EF; --rail-muted: #98AC9E; --rail-line: #1C2720; --rail-active: #111C15;
 }
 
-/* ---- 7e. 星浮櫻粉 / Sakura Neko (Gemini Cyber-Catgirl) -------------------
+/* ---- 7e. 星浮櫻粉 / Sakura Neko (Starlight Cyber-Catgirl) -------------------
    草莓牛奶淺粉／星夜深紫、櫻花霓虹粉與零重力軌道晴空青；淺色與深色均通過 WCAG AA。 */
 :root[data-palette="neko"] {
   --bg: #FAF4F8; --panel: #FFF9FD; --card: #FFFFFF; --cover: #F0E4F0; --sheet: #FDF7FB;
@@ -244,9 +244,9 @@
   --rail: #0E0A17; --rail-ink: #FFF4FA; --rail-muted: #C4ADD4; --rail-line: #2B1E42; --rail-active: #201533;
 }
 
-/* ---- 7f. 夜城協議 / Cyberpunk 2077 (Kiroshi Optics & Netrunner OS) -------
-   致敬 Cyberpunk 2077 義眼 HUD 與夜城終端：黑曜腥紅暗底／荒坂白晝底、高壓賽博黃、
-   Kiroshi 腥紅骨架與駭客掃描電光青；淺色與深色（含暖色）均通過 WCAG AA 對比檢查。 */
+/* ---- 7f. 夜城協議 / Voltage Terminal (Optical HUD & Terminal OS) -------
+   致敬 Voltage Terminal 義眼 HUD 與夜城終端：黑曜腥紅暗底／戰術白晝底、高壓賽博黃、
+   Optical 腥紅骨架與駭客掃描電光青；淺色與深色（含暖色）均通過 WCAG AA 對比檢查。 */
 :root[data-palette="cyberpunk"] {
   --bg: #ECEAE2; --panel: #F5F3EC; --card: #FFFFFF; --cover: #DFDCD2; --sheet: #F7F5EE;
   --ink: #0E090C; --on-ink: #F8F6F0; --muted: #4D454A; --line: #B8B0AA;

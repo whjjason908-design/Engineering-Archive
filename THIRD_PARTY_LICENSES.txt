@@ -1,0 +1,25 @@
+Third-Party Software Licenses & Notices
+=======================================
+
+Engineering Archive bundles or may bundle the following third-party open-source
+components. Each component remains subject to its respective license:
+
+1. pypdf (v6.17.0)
+   - Purpose: Read-only PDF text extraction for local full-text search
+   - License: BSD-3-Clause
+   - Full license text: app/vendor/pypdf-LICENSE.txt
+
+2. KaTeX (v0.16)
+   - Purpose: Offline mathematical formula rendering
+   - License: MIT License
+   - Full license text: app/ea_web/static/katex/LICENSE.txt
+
+3. Python Embeddable Package for Windows (bundled in Windows Standalone releases)
+   - Purpose: Self-contained Python runtime so end users do not need to install Python
+   - License: Python Software Foundation License Version 2 (PSF-2.0)
+   - URL: https://docs.python.org/3/license.html
+
+4. Optional Native WebView Launcher (native-window, if compiled and bundled)
+   - tao (v0.32): Apache-2.0 / MIT
+   - wry (v0.50): Apache-2.0 / MIT
+   - png (v0.17): Apache-2.0 / MIT

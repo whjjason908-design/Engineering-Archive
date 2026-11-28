@@ -15,3 +15,6 @@ __pycache__/
 dist/
 *.zip
 !/app/samples/ui/synthetic_bundle.zip
+# Standalone package only: bundled Python runtime and the launcher exe are added by the release build
+/runtime/
+/EngineeringArchive.exe

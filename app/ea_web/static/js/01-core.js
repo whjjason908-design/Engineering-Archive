@@ -14,7 +14,34 @@ const S = { searchSeq: 0,
   imp: null, impResults: null, impPrompt: null, impPaste: '',
   collapsed: (() => { try { return new Set(JSON.parse(localStorage.getItem('ea.collapsed') || '[]')); } catch (_) { return new Set(); } })(),
 };
-const L = (zh, en) => (S.lang === 'zh-TW' ? zh : en);
+const _T2S_PHRASES = [
+  ['繁體中文', '繁体中文'], ['簡體中文', '简体中文'], ['資料夾', '文件夹'], ['資料庫', '数据库'],
+  ['副檔名', '扩展名'], ['工作列', '任务栏'], ['投影片', '幻灯片'], ['儲存格', '单元格'],
+  ['收件匣', '收件箱'], ['壓縮檔', '压缩包'], ['備忘稿', '备注'], ['工作牆', '工作墙'],
+  ['資料卡', '资料卡'], ['檔案', '文件'], ['檔名', '文件名'], ['捷徑', '快捷方式'],
+  ['視窗', '窗口'], ['滑鼠', '鼠标'], ['預設', '默认'], ['軟體', '软件'], ['硬體', '硬件'],
+  ['網路', '网络'], ['連結', '链接'], ['螢幕', '屏幕'], ['簡報', '演示文稿'], ['程式', '程序'],
+  ['唯讀', '只读'], ['量測', '测量'], ['設定', '设置'], ['資訊', '信息'], ['專案', '项目'],
+  ['點選', '点击'], ['拖放', '拖拽'], ['載入', '加载'], ['儲存', '保存'], ['開啟', '打开'],
+  ['搜尋', '搜索'], ['匯入', '导入'], ['匯出', '导出'], ['執行', '运行'], ['介面', '界面'],
+  ['內文', '正文'], ['快取', '缓存'], ['逾時', '超时'], ['覆寫', '覆盖'], ['字體', '字体'],
+  ['列印', '打印'], ['複製', '复制'], ['貼上', '粘贴'], ['剪下', '剪切'], ['重設', '重置'],
+  ['回復', '恢复'], ['紀錄', '记录'], ['復古', '复古'], ['重複', '重复'], ['重複的', '重复的'],
+];
+const _T2S_SRC = '丟並佔併來倉個們側偵備傳僅儲內兩別刪則剛動務匯區卻參問啟單嗎國圍圓圖執報場塊壓壞夾學寫寵將專尋對層屬帳帶幫幾庫張彈後徑從復態慣應戰掃採換損擴數斷於時晝暫書會東條棄業構標樣機檔檢櫻欄權歸毀決沒淺減測準潛為無燈營牆狀獨現產畫當疊發盡監確碼種稱筆範篩簡籤紀約紅紋純級細終組結給統絲經綠網線編縮縷總繞繼續義習聯腦腳與舊萬著蓋藍處虛號蝕螢術補裝裡製複見規視覽觀訂計訊訖記設診註詞試話該詳認語誤說課調請證譜議護讀變讓貓貼資質賽軌軟較載輯輸轉辦這連週進過適選還邊釋鈕鈷鋒錄錯鍵鎖鐘長閉開間閱關階隨雙離電響頁項順預頡頭顆題顏類顯風餘饋驗體麼黃點佈檯';
+const _T2S_DST = '丢并占并来仓个们侧侦备传仅储内两别删则刚动务汇区却参问启单吗国围圆图执报场块压坏夹学写宠将专寻对层属账带帮几库张弹后径从复态惯应战扫采换损扩数断于时昼暂书会东条弃业构标样机档检樱栏权归毁决没浅减测准潜为无灯营墙状独现产画当叠发尽监确码种称笔范筛简签纪约红纹纯级细终组结给统丝经绿网线编缩缕总绕继续义习联脑脚与旧万着盖蓝处虚号蚀萤术补装里制复见规视览观订计讯讫记设诊注词试话该详认语误说课调请证谱议护读变让猫贴资质赛轨软较载辑输转办这连周进过适选还边释钮钴锋录错键锁钟长闭开间阅关阶随双离电响页项顺预颉头颗题颜类显风余馈验体么黄点布台';
+const _T2S_MAP = Object.fromEntries([..._T2S_SRC].map((c, i) => [c, _T2S_DST[i]]));
+function toHans(text) {
+  if (typeof text !== 'string' || !text) return text;
+  let out = text;
+  for (const [a, b] of _T2S_PHRASES) {
+    if (out.includes(a)) out = out.split(a).join(b);
+  }
+  let res = '';
+  for (const ch of out) res += _T2S_MAP[ch] || ch;
+  return res;
+}
+const L = (zh, en) => (S.lang === 'zh-TW' ? zh : S.lang === 'zh-CN' ? toHans(zh) : en);
 const $ = (id) => document.getElementById(id);
 
 function h(tag, props, ...kids) {
@@ -85,7 +112,7 @@ const sameTag = (a, b) => a.name.toLowerCase() === b.name.toLowerCase() && a.gro
 
 // ---------------------------------------------------------------- server
 class ApiError extends Error {
-  constructor(e) { super(S.lang === 'zh-TW' ? e.zh : e.en); this.code = e.code; this.info = e.info || {}; this.detail = e.detail; }
+  constructor(e) { super(S.lang === 'zh-TW' ? e.zh : S.lang === 'zh-CN' ? toHans(e.zh) : e.en); this.code = e.code; this.info = e.info || {}; this.detail = e.detail; }
 }
 async function api(path, body) {
   let response;

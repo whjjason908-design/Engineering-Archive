@@ -59,6 +59,8 @@ STATIC_FILES = {
     "/icons/app-64.png": ("icons/app-64.png", "image/png"),
     "/icons/app-128.png": ("icons/app-128.png", "image/png"),
     "/icons/app-256.png": ("icons/app-256.png", "image/png"),
+    "/support.json": ("support.json", "application/json; charset=utf-8"),
+    "/support_qr.png": ("support_qr.png", "image/png"),
 }
 MAX_BODY = 2 * 1024 * 1024
 BROWSER_IMAGES = {".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp"}
@@ -121,12 +123,12 @@ def sniff_image(data):
 
 # Colour sets in theme.css (data-palette on <html>); each has a light and a dark version.
 PALETTES = ("blackred", "reload", "revival", "viridian", "neko", "cyberpunk", "orange", "yellow", "cobalt", "teal")
-# 1.8.7: 高對比 (contrast) and 怪盜紅 (phantom) looked the same and became one, 黑紅 (blackred).
+# 1.8.7: 高對比 (contrast) and 腥紅 (phantom) looked the same and became one, 黑紅 (blackred).
 OLD_PALETTES = {"contrast": "blackred", "phantom": "blackred"}
 # Backgrounds (data-theme): cool light and dark, and the warm versions of both.
 THEMES = ("light", "warm", "dark", "warmdark")
-# Shape and motion (data-style): the plain interface, 斜鋒 (Slash), or 怪盜皇家 (Persona 5 Royal inspired).
-STYLES = ("standard", "slash", "phantom", "reload", "revival", "viridian", "neko", "cyberpunk")   # reload = 蔚藍深潛 (P3 Reload) 1.9.0, revival = 深夜電視 (P4 Revival) 1.9.1, viridian = 翠蝕幽影 (P6 concept) 1.9.2, neko = 星浮貓娘 (Gemini Cyber Neko), cyberpunk = 夜城協議 (Cyberpunk 2077)
+# Shape and motion (data-style): the plain interface, 斜鋒 (Slash), or 腥紅漫畫 (Crimson Comic inspired).
+STYLES = ("standard", "slash", "phantom", "reload", "revival", "viridian", "neko", "cyberpunk")   # reload = 蔚藍深潛 (Abyssal Glass) 1.9.0, revival = 復古訊號 (Retro Broadcast) 1.9.1, viridian = 翠蝕幽影 (Viridian concept) 1.9.2, neko = 星浮貓娘 (Starlight Neko), cyberpunk = 夜城協議 (Voltage Terminal)
 
 class Session:
     """One open archive plus its background scan. Thread-safe for request threads."""
