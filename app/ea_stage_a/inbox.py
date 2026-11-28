@@ -537,10 +537,12 @@ class Inbox:
             con.execute("UPDATE discovered_items SET disposition='pending',stable_since=?,source_state='pending' WHERE path_key=? AND card_id IS NULL",
                         (self.clock(), key))
 
-    def skip_existing(self, root, rules, before):
+    def skip_existing(self, root, rules, before, files=None):
         """When a folder is added: record files last changed before a moment (a timestamp) as already seen,
-        so only newer files become cards. They are listed as "old files left out" and can be collected later."""
-        files, _ = self.walk(root, rules)
+        so only newer files become cards. They are listed as "old files left out" and can be collected later.
+        `files`: the result of walk(root, rules) when the caller already has it (one walk for both skips)."""
+        if files is None:
+            files, _ = self.walk(root, rules)
         skipped = 0
         with self.archive._db() as con:
             con.execute("BEGIN IMMEDIATE")
@@ -552,13 +554,15 @@ class Inbox:
                 skipped += cur.rowcount
         return skipped
 
-    def skip_files(self, root, rels, rules=None):
-        """When a folder is added: leave these files (relative paths with "/") out for now, like old files."""
+    def skip_files(self, root, rels, rules=None, files=None):
+        """When a folder is added: leave these files (relative paths with "/") out for now, like old files.
+        `files`: the result of walk(root, rules) when the caller already has it."""
         wanted = {os.path.normcase(r.replace("/", os.sep)) for r in rels}
         if not wanted:
             return 0
         root = self.validate_root(root)
-        files, _ = self.walk(root, rules)
+        if files is None:
+            files, _ = self.walk(root, rules)
         n = 0
         with self.archive._db() as con:
             con.execute("BEGIN IMMEDIATE")

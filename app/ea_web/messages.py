@@ -56,6 +56,7 @@ ERRORS = {
     "not_empty": ("此資料夾不是工作牆資料庫，也不是空資料夾。請選另一個空資料夾。", "This is neither a work wall archive nor an empty folder. Choose another empty folder."),
     "wrong_database": ("這不是工作牆資料庫，沒有進行轉換或覆寫。", "Not a work wall database. No conversion or overwrite was performed."),
     "schema_version": ("資料庫版本不相容，沒有進行轉換或覆寫。", "Incompatible database version. No conversion or overwrite was performed."),
+    "database_busy": ("資料庫正忙（掃描或索引正在寫入），請稍後再試一次。資料沒有損壞。", "The database is busy (a scan or the index is writing). Try again in a moment; nothing is damaged."),
     "damaged_database": ("資料庫無法驗證。請保留原檔，勿繼續覆寫。", "Database validation failed. Preserve the files; do not overwrite."),
     "invalid_directory": ("請選有效的資料夾。", "Choose a valid folder."),
 }
