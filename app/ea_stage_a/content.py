@@ -29,6 +29,7 @@ from html.parser import HTMLParser
 import zipfile
 
 from .search import match_position, matches_term, needle_groups, norm
+from .store import journal_mode
 
 INDEX_NAME = "content-index-2.sqlite3"
 OLD_INDEX_NAMES = ("content-index.sqlite3",)
@@ -791,6 +792,7 @@ def _profile_key(attachment):
 class ContentIndex:
     def __init__(self, archive_directory):
         self.path = Path(archive_directory) / INDEX_NAME
+        self._journal = None
         self._lock, self._generation, self._cache = threading.Lock(), 0, {}
         with self._db() as con:
             con.executescript("""
@@ -820,8 +822,14 @@ class ContentIndex:
     def _db(self):
         con = sqlite3.connect(self.path, timeout=15)
         con.row_factory = sqlite3.Row
-        con.execute("PRAGMA journal_mode=WAL")
-        con.execute("PRAGMA synchronous=NORMAL")
+        if self._journal is None:
+            self._journal = journal_mode(self.path.parent)
+        try:
+            con.execute("PRAGMA journal_mode=" + self._journal)     # WAL, or DELETE on a network share (1.9.9)
+        except sqlite3.OperationalError:
+            pass                                 # leaving WAL needs the file to itself: next connection tries again
+        if self._journal == "WAL":
+            con.execute("PRAGMA synchronous=NORMAL")
         return _Closing(con)
 
     # ---- keeping it current

@@ -70,6 +70,23 @@ class InboxTests(unittest.TestCase):
         self.tick += 3
         return self.inbox.scan()
 
+    def test_unchanged_files_refresh_last_seen_once_a_day(self):
+        self.file()
+        self.settle()
+        def last_seen():
+            with closing(sqlite3.connect(self.archive.path)) as con:
+                return con.execute("SELECT last_seen FROM discovered_items").fetchone()[0]
+        with closing(sqlite3.connect(self.archive.path)) as con, con:
+            con.execute("UPDATE discovered_items SET last_seen='2000-01-01T00:00:00+00:00'")
+        self.inbox.scan()                                                  # older than a day: refreshed
+        fresh = last_seen()
+        self.assertGreater(fresh, '2000-01-01')
+        with closing(sqlite3.connect(self.archive.path)) as con, con:
+            con.execute("UPDATE discovered_items SET last_seen=?", (fresh[:-6] + ".5" + fresh[-6:],))
+        marked = last_seen()
+        self.inbox.scan()                                                  # within a day: not rewritten
+        self.assertEqual(last_seen(), marked)
+
     def test_preview_does_not_import_until_confirmed(self):
         self.file()
         other = Inbox(self.archive)

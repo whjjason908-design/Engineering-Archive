@@ -99,7 +99,8 @@ Chinese first, English second (every string goes through `L('中文', 'English')
   `attachments_sha`, both made by `Archive._lookup_indexes`, not part of the schema version), and discovered files
   by a `path_key` range (`>= prefix AND < prefix-with-next-char`), never by reading a whole table per file.
   Unchanged files are skipped in `scan()` from one read of `discovered_items` and their `last_seen` written in one
-  transaction. `list_cards` must not loop over all content hits per card. `tests/test_large_folders.py`.
+  transaction; since 1.9.9 only rows whose `last_seen` is older than `LAST_SEEN_REFRESH` (a day) — nothing reads it for decisions.
+  `list_cards` must not loop over all content hits per card. `tests/test_large_folders.py`.
 - **Folder cards (1.9.8)**: an attachment whose `path` is a folder. `sha256 = "folder:" + sha256(names inside)`
   (`store.folder_fingerprint`), `size` = number of files. Use `is_folder_sha` / `is_folder_attachment` anywhere that
   reads, copies, hashes or compares file content (vault copies, versions, duplicates, previews, find-in-file) and
@@ -112,6 +113,10 @@ Chinese first, English second (every string goes through `L('中文', 'English')
   archive) runs from the scan loop via `Session.daily_backup` (off in tests/demo: `auto_backup`). Deleting, merging
   away or emptying a card snapshots it to `settings` key `trash:<id>` (`Archive._trash`), kept `TRASH_DAYS`; any new
   code path that removes a card the user may want back should call `_trash` too.
+- **Journal mode (1.9.9)**: `workwall.sqlite3` and the content index use WAL (`synchronous=NORMAL`), or DELETE when
+  `store.on_network_drive` says the archive folder is on a share (`store.journal_mode`, `Archive.journal`). Any new copy of
+  the database must use `Connection.backup()` (never a file copy: recent commits may sit in `-wal`) and then set
+  `journal_mode=DELETE` on the copy so a backup stays one file. `Handler._run` answers SQLITE_BUSY/LOCKED as `database_busy`.
 - **Diagnostics** (`ea_web/diagnostics.py`): masked by default; never include file contents.
 - **Updater** (`ea_web/updater.py`): only for an installed copy (`app/` beside `Data/`); stages into `update/new`,
   a stdlib helper swaps `app` → `app-previous` after the process exits (`Session.exit_request`). `launch.py` applies a
