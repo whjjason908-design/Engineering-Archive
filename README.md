@@ -5,6 +5,10 @@ Engineering Archive（EA）是本機優先的工程資料整理工具，可將�
 
 ## 在 Windows 啟動
 
+**免安裝版（Standalone）**：解壓後雙擊 `EngineeringArchive.exe` 即可，內附 Python 執行環境，不需另外安裝。第一次若出現「Windows 已保護你的電腦」，點「其他資訊 → 仍要執行」。
+
+從原始碼執行：
+
 1. 安裝 Python 3.11 或更新版本：到 <https://www.python.org/downloads/> 下載，安裝畫面勾選 **Add python.exe to PATH**。
 2. 解壓整份 zip 後，雙擊 `Create_Shortcut.cmd`：桌面會出現「Engineering Archive」捷徑，以後雙擊它就能開啟。
    不想建捷徑也可以直接執行 `Launch_Windows.cmd`。

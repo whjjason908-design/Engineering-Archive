@@ -7,7 +7,7 @@ function applyChrome() {
   document.documentElement.dataset.theme = S.theme;
   document.documentElement.dataset.palette = S.palette || 'orange';
   document.documentElement.dataset.style = S.style || 'standard';
-  document.documentElement.lang = S.lang === 'zh-TW' ? 'zh-Hant' : 'en';
+  document.documentElement.lang = S.lang === 'zh-TW' ? 'zh-Hant' : S.lang === 'zh-CN' ? 'zh-Hans' : 'en';
 }
 async function loadOverview() {
   const o = await api('/api/overview');
@@ -189,6 +189,45 @@ function railButton(route, iconName, label) {
   return h('button', { class: 'btn btn-rail' + (S.route === route ? ' btn-rail-on' : ''), type: 'button', title: label, 'aria-label': label, onclick: () => go(route) },
     h('span', { class: 'btn-rail-icon' }, icon(iconName, 16)), h('span', { class: 'btn-rail-label', text: label }));
 }
+async function openSupportDialog() {
+  let cfg = null;
+  try {
+    const r = await fetch('/support.json', { cache: 'no-store' });
+    if (r.ok) cfg = await r.json();
+  } catch (_) {}
+  const msg = cfg ? L(cfg.message_zh || '', cfg.message_en || '') : L(
+    '本軟體免費開源、純本機離線運行。如果它幫你省下了時間，歡迎自願請作者喝杯咖啡。',
+    'Free, local-first, and offline. Voluntary support is always appreciated.'
+  );
+  const items = [h('p', { class: 'd-text', text: msg })];
+  if (cfg && cfg.qr_image) {
+    const imgWrap = h('div', { class: 'support-qr-wrap' });
+    const img = h('img', {
+      src: '/' + encodeURIComponent(cfg.qr_image),
+      alt: L('贊助二維碼', 'Support QR'),
+      class: 'support-qr-img',
+    });
+    img.onerror = () => { imgWrap.hidden = true; };
+    const cap = L(cfg.qr_caption_zh || '', cfg.qr_caption_en || '');
+    fill(imgWrap, img, cap ? h('div', { class: 'hint', text: cap }) : null);
+    items.push(imgWrap);
+  }
+  const links = (cfg && Array.isArray(cfg.links)) ? cfg.links.filter((x) => x && x.url && /^https?:\/\//i.test(x.url)) : [];
+  if (links.length) {
+    items.push(h('div', { class: 'inline wrap support-links' }, links.map((lk) =>
+      h('a', {
+        class: 'btn btn-small',
+        href: lk.url,
+        target: '_blank',
+        rel: 'noopener noreferrer',
+        text: L(lk.label_zh || lk.label_en || lk.url, lk.label_en || lk.label_zh || lk.url),
+      }))));
+  }
+  dialog(L('支持作者', 'Support the author'), h('div', { class: 'stack' }, items), [
+    { label: L('關閉', 'Close'), value: true, primary: true },
+  ]);
+}
+
 function renderRail() {
   const o = S.overview, rail = $('rail');
   const brand = h('div', { class: 'brand' }, h('div', { class: 'brand-mark', 'aria-hidden': 'true' }, 'EA'),
@@ -250,7 +289,9 @@ function renderRail() {
       categories.length ? categories : h('div', { class: 'rail-empty', text: L('儲存卡片時填入分類，就會出現在這裡。', 'Categories you add to cards appear here.') })),
     h('div', { class: 'rail-foot' },
       h('div', { class: 'rail-status', title: status }, h('span', { class: 'dot' + (scan.enabled || ix.running ? ' dot-on' : '') }), h('span', { text: status })),
-      h('div', { class: 'micro', text: 'LOCAL / OFFLINE' }),
+      h('div', { class: 'rail-meta-row' },
+        h('div', { class: 'micro', text: 'LOCAL / OFFLINE' }),
+        h('button', { class: 'rail-link rail-support-btn', type: 'button', onclick: openSupportDialog }, L('支持作者', 'Support'))),
       h('div', { class: 'rail-buttons' },
         railButton('import', 'spark', L('AI 匯入', 'AI import')),
         railButton('watch', 'watch', L('監看來源', 'Watched')),

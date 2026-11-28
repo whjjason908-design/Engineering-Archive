@@ -22,22 +22,22 @@ const mms = (base) => base * motionScale();
 // --motion: 2.25) while still collapsing to 0 under Standard / reduced motion.
 const sms = (base) => Math.round(base * Math.min(motionScale(), 2.0));
 const EASE_OUT = 'cubic-bezier(.15, .7, .3, 1)';     // arrives fast, settles
-const EASE_SNAP = 'cubic-bezier(.12, .95, .24, 1.08)'; // P5R snappy comic overshoot
-const EASE_FLUID = 'cubic-bezier(.22, .61, .36, 1)';   // P3R calm submerged buoyancy
-const EASE_BOUNCE = 'cubic-bezier(.22, 1.32, .36, 1)'; // Gemini Cyber Neko zero-G springy bounce
-const EASE_CYBER = 'cubic-bezier(.12, .92, .22, 1)';   // Cyberpunk 2077 crisp Kiroshi optic hardware lock
+const EASE_SNAP = 'cubic-bezier(.12, .95, .24, 1.08)'; // Crimson Comic snappy comic overshoot
+const EASE_FLUID = 'cubic-bezier(.22, .61, .36, 1)';   // Abyssal Glass calm submerged buoyancy
+const EASE_BOUNCE = 'cubic-bezier(.22, 1.32, .36, 1)'; // Starlight Neko zero-G springy bounce
+const EASE_CYBER = 'cubic-bezier(.12, .92, .22, 1)';   // Voltage Terminal crisp Optical optic hardware lock
 const EASE_IN = 'cubic-bezier(.7, 0, .85, .3)';      // leaves slowly, speeds away
 const GLIDE = 'cubic-bezier(.2, .8, .2, 1)';
 const onScreen = (node, box) => { const r = node.getBoundingClientRect(), b = box.getBoundingClientRect(); return r.width > 0 && r.bottom > b.top && r.top < b.bottom; };
 
-// Phantom Royal (P5R): true jagged comic-blade portal reveal. The incoming view (`target`) slices open
+// Phantom Royal (Crimson Comic): true jagged comic-blade portal reveal. The incoming view (`target`) slices open
 // via a kinked diagonal polygon clip-path while a pixel-synced crimson + pitch-black + hairline-white
 // paper-cut blade rides the exact leading edge (no blinding flash; crisp on both dark and light themes).
 // When `underLayer` is supplied (e.g. departing grid ghosts behind a transparent incoming grid), it is
 // clipped to the exact complementary side of the blade so old cards vanish cleanly right on the cut seam.
 let p5Active = null;
 function p5Stop() { if (p5Active) p5Active(); }
-// A decoration that rides the edge of a clip-path reveal (P3 ring, P5 blade, P6 diamond, Neko star) must move on the same
+// A decoration that rides the edge of a clip-path reveal (P3 ring, P5 blade, Viridian diamond, Neko star) must move on the same
 // clock as that edge. WebKit (the Linux WebKitGTK window) runs transform/opacity animations on its compositor
 // but clip-path and masks on the main thread, so whenever the main thread is busy the revealed content's edge
 // trailed behind the ring/blade (1.9.7). The decoration's transform is therefore written in terms of the
@@ -148,7 +148,7 @@ function p5SlashPortal(target, clipRect, dir, dur, onDone, underLayer) {
   return { reveal, portal, cleanup };
 }
 
-// P3 Reload: graphic underwater particles (crisp hollow rings, pinpoint micro-specks, soft bokeh)
+// Abyssal Glass: graphic underwater particles (crisp hollow rings, pinpoint micro-specks, soft bokeh)
 // drifting smoothly upward where a water ripple opens or a rail item settles.
 function p3Bubbles(host, x, y, n, rise, dur, opts = {}) {
   const spreadX = opts.spreadX ?? 36;
@@ -242,12 +242,12 @@ function sinkTargets() {
   return [...root.children].filter((n) => n.offsetHeight).slice(0, 12);
 }
 
-// P3 Reload: true circular water-ripple portal reveal. The incoming view expands from a randomized point
+// Abyssal Glass: true circular water-ripple portal reveal. The incoming view expands from a randomized point
 // (ox, oy) inside `target` via clip-path: circle(0 -> maxR), while a pixel-synced water-refraction wavefront
 // ring (and trailing echo ring) rides the exact portal boundary. Works seamlessly in both light and dark themes.
 let p3Active = null;
 function p3Stop() { if (p3Active) p3Active(); }
-function p3RipplePortal(target, clipRect, dur, onDone, under) {
+function AbyssalipplePortal(target, clipRect, dur, onDone, under) {
   p3Stop();
   document.querySelectorAll('.m-p3-portal').forEach((x) => x.remove());
   const targets = (Array.isArray(target) ? target : [target]).filter(Boolean);
@@ -337,7 +337,7 @@ function p3RipplePortal(target, clipRect, dur, onDone, under) {
   return { reveal, portal, cleanup };
 }
 
-// P4 Revival: CRT channel-tune vertical-aperture reveal built with two pure-transform curtain halves
+// Retro Broadcast: CRT channel-tune vertical-aperture reveal built with two pure-transform curtain halves
 // holding the stationary previous view. As the top half sweeps up and the bottom half sweeps down,
 // counter-transforms keep the old view motionless while uncovering the already-painted new view underneath.
 // Because both curtains and twin full-width scanlines animate pure GPU transforms (zero clip-path on
@@ -417,9 +417,9 @@ function p4Aperture(rect, dur, oldContent, onDone) {
   anims[0].onfinish = cleanup;
 }
 
-// Persona 6 Viridian: expanding monolith diamond-seal portal reveal. The incoming view blooms out
+// Viridian Monolith Viridian: expanding monolith diamond-seal portal reveal. The incoming view blooms out
 // from center via clip-path: polygon(...) while a pixel-synced neon viridian diamond wireframe,
-// a rotating circular occult P6 seal ring, and a hairline crimson fate thread sweep across the seam.
+// a rotating circular occult Viridian seal ring, and a hairline crimson fate thread sweep across the seam.
 let p6Active = null;
 function p6Stop() { if (p6Active) p6Active(); }
 function p6EclipsePortal(target, clipRect, dur, onDone, under) {
@@ -531,7 +531,7 @@ function p6EclipsePortal(target, clipRect, dur, onDone, under) {
   return { reveal, portal, cleanup };
 }
 
-// Gemini Cyber Neko: pixel-synced expanding 8-vertex 4-point Gemini sparkle-star portal reveal.
+// Starlight Neko: pixel-synced expanding 8-vertex 4-point Starlight sparkle-star portal reveal.
 // The incoming view(s) bloom out through a 4-point ACG sparkle-star (`clip-path: polygon(...)`)
 // bordered by Sakura Pink + Orbital Sky-Cyan non-scaling SVG strokes, twin counter-rotating
 // zero-G orbital rings, and 8 floating micro-sparkles. Any under-layer gets a matching evenodd hole.
@@ -590,7 +590,7 @@ function nekoStarPortal(target, clipRect, dur, onDone, under) {
   orbitB.style.transformOrigin = `${cx}px ${cy}px`;
   orbitB.style.transform = 'scale(0.14) rotate(34deg)';
 
-  // 8 floating 4-point Gemini micro-sparkles bursting outward
+  // 8 floating 4-point Starlight micro-sparkles bursting outward
   const sparkSpecs = [
     [-0.30, -0.26, 13, 'pink'],
     [0.32, -0.22, 11, 'cyan'],
@@ -695,7 +695,7 @@ function nekoStarPortal(target, clipRect, dur, onDone, under) {
   return { reveal, portal, cleanup };
 }
 
-// Gemini Cyber Neko: playful burst of 5 twinkling 4-point sparkles when a side-rail pill is selected
+// Starlight Neko: playful burst of 5 twinkling 4-point sparkles when a side-rail pill is selected
 function nekoRailSparks(el) {
   const r = el.getBoundingClientRect();
   const rail = $('rail');
@@ -734,9 +734,9 @@ function nekoRailSparks(el) {
   Promise.all(anims.map((a) => a.finished.catch(() => {}))).then(() => host.remove());
 }
 
-// Cyberpunk 2077 (Kiroshi Optics / Breach Protocol): pixel-synced stepped angular chamfer-scanner
+// Voltage Terminal (Optical HUD / Breach Protocol): pixel-synced stepped angular chamfer-scanner
 // portal reveal. The incoming view sweeps open across a notched tactical 45°-stepped HUD seam while
-// a lockstep SVG optical laser (Scanner Cyan leading edge + Voltage Yellow bracket step + Kiroshi
+// a lockstep SVG optical laser (Scanner Cyan leading edge + Voltage Yellow bracket step + Optical
 // Crimson chromatic wake) and brief telemetry glitch-bars flash cleanly across the viewport.
 let cpActive = null;
 function cpStop() { if (cpActive) cpActive(); }
@@ -749,7 +749,7 @@ function cpBreachPortal(target, clipRect, dir, dur, onDone, underLayer) {
   if (!r.width || !r.height) { if (onDone) onDone(); return null; }
 
   const W = Math.ceil(r.width), H = Math.ceil(r.height);
-  // Signature stepped CP2077 visor notch (two crisp 45° tactical jogs down the vertical scan seam)
+  // Signature stepped CPTerminal visor notch (two crisp 45° tactical jogs down the vertical scan seam)
   const jog = Math.round(Math.min(W * 0.045, 34));
   const y1 = Math.round(H * 0.24);
   const y2 = y1 + jog;
@@ -801,7 +801,7 @@ function cpBreachPortal(target, clipRect, dir, dur, onDone, underLayer) {
   const svg = elNS('svg', { class: 'm-cp-svg', viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none' });
   svg.append(beamG);
 
-  // Brief horizontal Kiroshi telemetry glitch slices flashing along the sweep
+  // Brief horizontal Optical telemetry glitch slices flashing along the sweep
   const portal = h('div', { class: 'm-cp-portal', 'aria-hidden': 'true' });
   Object.assign(portal.style, { left: r.left + 'px', top: r.top + 'px', width: W + 'px', height: H + 'px' });
   portal.append(svg);
@@ -866,7 +866,7 @@ function cpBreachPortal(target, clipRect, dir, dur, onDone, underLayer) {
   return { reveal, portal, cleanup };
 }
 
-// Cyberpunk 2077: Kiroshi target-lock telemetry ping on side-rail item selection
+// Voltage Terminal: Optical target-lock telemetry ping on side-rail item selection
 function cpRailPing(el) {
   const r = el.getBoundingClientRect();
   const rail = $('rail');
@@ -892,7 +892,7 @@ function cpRailPing(el) {
   a.oncancel = () => host.remove();
 }
 
-// Cyberpunk 2077: beam-locked Kiroshi optical scan-wipe for in-wall switches (workspaces, categories,
+// Voltage Terminal: beam-locked Optical optical scan-wipe for in-wall switches (workspaces, categories,
 // filters, view modes). The departing cards wipe away on the trailing edge of the laser beam while
 // gliding/fading out, and the incoming cards wipe in on the exact leading edge of the beam while
 // gliding/fading into lock-on — pixel-synced via lockstep() on both Chromium and WebKitGTK.
@@ -1011,7 +1011,7 @@ function playCyberScan(wall, box, grid, shot, visible, emptyEl, head, leaveBatch
     ], { duration: sms(210), delay: d0, easing: EASE_CYBER, fill: 'backwards' }));
   });
 
-  // 4. Pixel-locked Kiroshi optical scanner beam riding the exact wipe seam via lockstep()
+  // 4. Pixel-locked Optical optical scanner beam riding the exact wipe seam via lockstep()
   anims.push(lockstep(beam, (t) => `translateX(calc(${W}px * ${t}))`, { duration: dur, easing: ease, fill: 'both' }));
   anims.push(beam.animate([
     { opacity: 0.96 },
@@ -1102,8 +1102,8 @@ function captureCards() {
   };
 }
 
-// P4 Revival: Theme-adaptive Persona-inspired Arcana Tarot Card Back (adapts seamlessly to Light & Dark themes
-// via --tarot-* CSS variables in app.css). Inspired by classic dual-tone Persona tarot backs & golden P4 cards.
+// Retro Broadcast: Theme-adaptive Tarot-inspired Arcana Tarot Card Back (adapts seamlessly to Light & Dark themes
+// via --tarot-* CSS variables in app.css). Inspired by classic dual-tone duotone tarot backs & golden P4 cards.
 let tarotActive = null;
 function tarotStop() { if (tarotActive) tarotActive(); }
 function tarotBackNode(flipX) {
@@ -1153,7 +1153,7 @@ function tarotBackNode(flipX) {
     elNS('circle', { cx: 90, cy: 120, r: 53, fill: 'none', stroke: frame2, 'stroke-width': 0.9, 'stroke-dasharray': '3 4', opacity: 0.65 }),
   );
 
-  // Duotone split Persona Sun-Eclipse Medallion (left = light disk with dark rays, right = dark disk with light rays)
+  // Duotone split Duotone Sun-Eclipse Medallion (left = light disk with dark rays, right = dark disk with light rays)
   const med = elNS('g', {});
   const leftDisk = elNS('circle', { cx: 90, cy: 120, r: 46, fill: light, 'clip-path': `url(#${clipL})` });
   const rightDisk = elNS('circle', { cx: 90, cy: 120, r: 46, fill: dark, 'clip-path': `url(#${clipR})` });
@@ -1197,8 +1197,8 @@ function tarotBackNode(flipX) {
   return back;
 }
 
-// True 2-sided 3D Persona Tarot flip for P4 Revival smaller transitions:
-// departing cards flip 0° → 180° revealing the Persona Tarot back and exit cleanly BEFORE incoming cards
+// True 2-sided 3D Duotone Tarot flip for Retro Broadcast smaller transitions:
+// departing cards flip 0° → 180° revealing the Duotone Tarot back and exit cleanly BEFORE incoming cards
 // flip -180° → +5° → 0° from their Tarot back face-up into the new cards.
 function playTarotFlip(wall, box, shot, visible, emptyEl, head, leaveBatch) {
   tarotStop();
@@ -1285,7 +1285,7 @@ function playTarotFlip(wall, box, shot, visible, emptyEl, head, leaveBatch) {
   }
   leaveBatch();
 
-  // Phase 2: arriving .card elements flip from Persona Tarot back (-180°) face-up (0°); .empty snaps in cleanly
+  // Phase 2: arriving .card elements flip from Duotone Tarot back (-180°) face-up (0°); .empty snaps in cleanly
   const hadLeaving = shot.seen.length > 0 || !!shot.empty;
   const wait = shot.seen.length ? sms(185) : (shot.empty ? sms(115) : 0);
   if (head) {
@@ -1336,7 +1336,7 @@ function playTarotFlip(wall, box, shot, visible, emptyEl, head, leaveBatch) {
 
 function smallLeaveFrames() {
   if (isPhantom()) return {
-    // P5R: crisp fast diagonal calling-card whip-out so old cards clear completely before new ones arrive
+    // Crimson Comic: crisp fast diagonal calling-card whip-out so old cards clear completely before new ones arrive
     frames: [
       { transform: 'none', opacity: 1 },
       { transform: 'translate(26px, -8px) skewX(-12deg) rotate(2deg)', opacity: 1, offset: 0.4 },
@@ -1345,7 +1345,7 @@ function smallLeaveFrames() {
     dur: 125, easing: EASE_IN, step: 10, maxStagger: 30,
   };
   if (isReload()) return {
-    // P3R: smooth submerged sink-out (never touches clip-path so .card's chamfer corner stays 100% intact)
+    // Abyssal Glass: smooth submerged sink-out (never touches clip-path so .card's chamfer corner stays 100% intact)
     frames: [
       { transform: 'none', filter: 'blur(0px)', opacity: 1 },
       { transform: 'translateY(28px) scale(0.96)', filter: 'blur(3px)', opacity: 0 },
@@ -1360,7 +1360,7 @@ function smallLeaveFrames() {
     dur: 145, easing: EASE_IN, step: 12, maxStagger: 36,
   };
   if (isViridian()) return {
-    // P6 Viridian: architectural monolith center-split shutter closing to a vertical slit
+    // Viridian Viridian: architectural monolith center-split shutter closing to a vertical slit
     frames: [
       { clipPath: 'inset(0 0% 0 0%)', transform: 'none', opacity: 1 },
       { clipPath: 'inset(0 48% 0 48%)', transform: 'scale(0.97)', opacity: 0.9, offset: 0.84 },
@@ -1369,7 +1369,7 @@ function smallLeaveFrames() {
     dur: 165, easing: EASE_IN, step: 12, maxStagger: 36,
   };
   if (isNeko()) return {
-    // Gemini Cyber Neko: buoyant zero-G shrink-pop exit (no WebKitGTK perspective-opacity glitch)
+    // Starlight Neko: buoyant zero-G shrink-pop exit (no WebKitGTK perspective-opacity glitch)
     frames: [
       { transform: 'none', opacity: 1 },
       { transform: 'translateY(-16px) scale(0.84)', opacity: 0 },
@@ -1377,7 +1377,7 @@ function smallLeaveFrames() {
     dur: 135, easing: EASE_IN, step: 10, maxStagger: 30,
   };
   if (isCyberpunk()) return {
-    // Cyberpunk 2077: used for #batch bar & single-card removals (workspace switches use playCyberScan);
+    // Voltage Terminal: used for #batch bar & single-card removals (workspace switches use playCyberScan);
     // negative inset margins preserve the 3px crimson offset shadow during the wipe.
     frames: [
       { clipPath: 'inset(-12px -16px -16px 0%)', transform: 'none', opacity: 1 },
@@ -1397,7 +1397,7 @@ function smallLeaveFrames() {
 
 function smallEnterSpec() {
   if (isPhantom()) return {
-    // P5R: calling-card SLAM/DROP onto the table from above (big tilted drop + crisp bounce settle, full opacity!)
+    // Crimson Comic: calling-card SLAM/DROP onto the table from above (big tilted drop + crisp bounce settle, full opacity!)
     frames: [
       { transform: 'translateY(-30px) scale(1.16) rotate(-5deg)', opacity: 1 },
       { transform: 'translateY(3px) scale(0.96) rotate(0.8deg)', opacity: 1, offset: 0.62 },
@@ -1407,7 +1407,7 @@ function smallEnterSpec() {
     dur: 230, wait: 135, easing: 'cubic-bezier(.22, .85, .3, 1)', mode: 'diag', step: 26, maxStagger: 150, hideWhileWaiting: true,
   };
   if (isReload()) return {
-    // P3R: calm submerged buoyant float-in (never overrides .card's clip-path; full explicit keyframes)
+    // Abyssal Glass: calm submerged buoyant float-in (never overrides .card's clip-path; full explicit keyframes)
     frames: [
       { transform: 'translateY(-24px) scale(0.975)', filter: 'blur(2.5px)', opacity: 0 },
       { transform: 'translateY(-14px) scale(0.985)', filter: 'blur(1.2px)', opacity: 1, offset: 0.28 },
@@ -1417,7 +1417,7 @@ function smallEnterSpec() {
     dur: 270, wait: 165, easing: EASE_FLUID, mode: 'diag', step: 28, maxStagger: 165,
   };
   if (isRevival()) return {
-    // Used for #batch bar & fallback in P4R (grid cards use playTarotFlip)
+    // Used for #batch bar & fallback in Retro Broadcast (grid cards use playTarotFlip)
     frames: [
       { transform: 'scaleY(0.01)', opacity: 1 },
       { transform: 'scaleY(1.04)', opacity: 1, offset: 0.78 },
@@ -1426,7 +1426,7 @@ function smallEnterSpec() {
     dur: 225, wait: 185, easing: EASE_SNAP, mode: 'diag', step: 26, maxStagger: 150,
   };
   if (isViridian()) return {
-    // P6 Viridian: monolith center-split shutter unfolding cleanly from a zero-width vertical slit
+    // Viridian Viridian: monolith center-split shutter unfolding cleanly from a zero-width vertical slit
     frames: [
       { clipPath: 'inset(0 50% 0 50%)', transform: 'scale(0.97)', opacity: 1 },
       { clipPath: 'inset(0 0% 0 0%)', transform: 'none', opacity: 1 },
@@ -1434,7 +1434,7 @@ function smallEnterSpec() {
     dur: 255, wait: 155, easing: EASE_FLUID, mode: 'diag', step: 28, maxStagger: 165,
   };
   if (isNeko()) return {
-    // Gemini Cyber Neko: zero-G bubble spring-pop (scale 0 → 1.04 → 1, opacity: 1 throughout — zero dimming in WebKitGTK!)
+    // Starlight Neko: zero-G bubble spring-pop (scale 0 → 1.04 → 1, opacity: 1 throughout — zero dimming in WebKitGTK!)
     frames: [
       { transform: 'translateY(22px) scale(0.01)', opacity: 1 },
       { transform: 'translateY(-4px) scale(1.04)', opacity: 1, offset: 0.72 },
@@ -1443,7 +1443,7 @@ function smallEnterSpec() {
     dur: 255, wait: 145, easing: EASE_BOUNCE, mode: 'diag', step: 26, maxStagger: 155,
   };
   if (isCyberpunk()) return {
-    // Cyberpunk 2077: used for #batch bar reveal in sync with playCyberScan;
+    // Voltage Terminal: used for #batch bar reveal in sync with playCyberScan;
     // negative inset margins preserve the 3px crimson offset shadow from frame 0.
     frames: [
       { clipPath: 'inset(-12px 100% -16px -12px)', transform: 'translateX(-12px)', opacity: 1 },
@@ -1720,8 +1720,8 @@ function glideCards(change, base = 240, ease = GLIDE) {
 
 // ---------------------------------------------------------------- page title
 // Transitions the entire .title-block (eyebrow + h1 + count together) so the new eyebrow/count never
-// appear beside the departing title. In P5R Phantom, the new calling-card title slams down right on
-// top of the departing title block just like the original P5R overlay stamp.
+// appear beside the departing title. In Crimson Comic Phantom, the new calling-card title slams down right on
+// top of the departing title block just like the original Crimson Comic overlay stamp.
 let titleRun = 0;
 let pendingTitle = null;
 function clearPendingTitle() {
@@ -1741,7 +1741,7 @@ function playTitle(oldTitle) {
   g.style.width = 'max-content';
   g.querySelectorAll('h1, .count, .eyebrow').forEach((n) => { n.style.whiteSpace = 'nowrap'; });
   if (isPhantom()) {
-    // True P5R calling-card DROP / SLAM: old title whips out cleanly first, then the new calling-card title
+    // True Crimson Comic calling-card DROP / SLAM: old title whips out cleanly first, then the new calling-card title
     // drops straight down from above (big tilted slam + bounce settle) at full 100% brightness (zero overlap!).
     block.style.visibility = 'hidden';
     const out = g.animate([
@@ -1943,7 +1943,7 @@ function railSelect() {
 function railArrive(el) {
   // Always keep opacity: 1 from frame 0 so the clicked sidebar item never flashes blank in WebKitGTK or Chromium.
   if (isPhantom()) {
-    // True P5R calling-card DROP / SLAM onto the side rail (full opacity from frame 0, never flashes blank!)
+    // True Crimson Comic calling-card DROP / SLAM onto the side rail (full opacity from frame 0, never flashes blank!)
     el.animate([
       { transform: 'translateY(-12px) scale(1.24) rotate(-5.5deg)' },
       { transform: 'scale(0.95) rotate(-0.4deg)', offset: 0.58 },
@@ -2101,8 +2101,8 @@ async function pageSlide(from, to, draw) {
     if (shot.children.length < 2) { await draw(); return; }
     document.body.append(shot);
     if (isCyberpunk()) {
-      // Cyberpunk 2077: departing view briefly de-syncs underneath while the new view sweeps open
-      // behind a lockstep stepped Kiroshi optical laser seam (Cyan + Voltage Yellow + Crimson wake).
+      // Voltage Terminal: departing view briefly de-syncs underneath while the new view sweeps open
+      // behind a lockstep stepped Optical optical laser seam (Cyan + Voltage Yellow + Crimson wake).
       shot.classList.add('m-shot-under');
       shot.querySelectorAll('[data-m-scroll]').forEach((x) => { x.scrollTop = Number(x.dataset.mScroll); });
       await runDraw();
@@ -2120,7 +2120,7 @@ async function pageSlide(from, to, draw) {
       return;
     }
     if (isNeko()) {
-      // Gemini Cyber Neko: departing page softly floats back while the incoming view (full width including
+      // Starlight Neko: departing page softly floats back while the incoming view (full width including
       // #detail when open) bursts open through an expanding 4-point Sakura/Sky-Cyan sparkle-star portal
       // + twin counter-rotating orbital rings.
       shot.classList.add('m-shot-under');
@@ -2139,7 +2139,7 @@ async function pageSlide(from, to, draw) {
       return;
     }
     if (isViridian()) {
-      // Persona 6 Viridian: departing view desaturates into monochrome shadow while the new view blooms
+      // Viridian Monolith Viridian: departing view desaturates into monochrome shadow while the new view blooms
       // through an expanding neon-viridian diamond seal + rotating occult ring + crimson fate thread.
       shot.classList.add('m-shot-under');
       shot.querySelectorAll('[data-m-scroll]').forEach((x) => { x.scrollTop = Number(x.dataset.mScroll); });
@@ -2157,7 +2157,7 @@ async function pageSlide(from, to, draw) {
       return;
     }
     if (isReload()) {
-      // P3 Reload true ripple-mask transition: the frozen old page stays underneath and gently sinks/blurs
+      // Abyssal Glass true ripple-mask transition: the frozen old page stays underneath and gently sinks/blurs
       // ("drowning out") while the new page expands out of a randomized circular water ripple right over it.
       shot.classList.add('m-shot-under');
       shot.querySelectorAll('[data-m-scroll]').forEach((x) => { x.scrollTop = Number(x.dataset.mScroll); });
@@ -2169,14 +2169,14 @@ async function pageSlide(from, to, draw) {
         { opacity: 1, transform: 'none', filter: 'blur(0px)' },
         { opacity: 0.3, transform: 'translateY(34px) scale(0.975)', filter: 'blur(6px)' },
       ], { duration: dur, easing: EASE_FLUID, fill: 'forwards' });
-      p3RipplePortal(targets, rect, dur, () => {
+      AbyssalipplePortal(targets, rect, dur, () => {
         if (run === pageRun) shot.remove();
       });
       sinkIn(sinkTargets(), mms(30));
       return;
     }
     if (isRevival()) {
-      // P4 Revival: hold the frozen old page on top while drawing, then split it into two pure-transform
+      // Retro Broadcast: hold the frozen old page on top while drawing, then split it into two pure-transform
       // curtain halves that pull apart from the center line — 100% pixel-synced on WebKitGTK, WKWebView, and Chromium.
       shot.classList.add('m-shot-over');
       shot.querySelectorAll('[data-m-scroll]').forEach((x) => { x.scrollTop = Number(x.dataset.mScroll); });
@@ -2198,7 +2198,7 @@ async function pageSlide(from, to, draw) {
       return;
     }
     if (isPhantom()) {
-      // P5R true jagged comic-blade transition: the old page stays underneath and kicks back slightly
+      // Crimson Comic true jagged comic-blade transition: the old page stays underneath and kicks back slightly
       // while a pixel-synced crimson + pitch-black + white paper-cut blade slices open the new page.
       shot.classList.add('m-shot-under');
       shot.querySelectorAll('[data-m-scroll]').forEach((x) => { x.scrollTop = Number(x.dataset.mScroll); });

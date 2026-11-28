@@ -1580,7 +1580,7 @@ class Archive:
             return row[0] if row else default
 
     def set_setting(self, key, value):
-        allowed = {"language": ("zh-TW", "en"), "covers:powerpoint": ("0", "1")}
+        allowed = {"language": ("zh-TW", "zh-CN", "en"), "covers:powerpoint": ("0", "1")}
         if value not in allowed.get(key, ()):
             raise ArchiveError("invalid_setting")
         with self._db() as con:
