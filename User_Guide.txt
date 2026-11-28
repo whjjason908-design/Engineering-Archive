@@ -1,0 +1,372 @@
+﻿Engineering Archive (EA) User Guide
+===================================
+
+EA is a file organiser that runs on your own computer. It turns files scattered
+across folders into "cards", so you can find them again by keyword, category,
+tag, or even by the text inside the files.
+
+  · Runs entirely on this computer. No internet needed; nothing is uploaded.
+  · Your original files are only read. They are never moved, changed, renamed or deleted.
+  · Free and open source (MIT License).
+
+Contents
+  1. Install and start
+  2. First steps
+  3. The window
+  4. Three ways to add files
+  5. Organising cards (inbox, categories, tags)
+  6. Search and filters
+  7. Let AI write summaries
+  8. Card details and opening files
+  9. Deleting and restoring cards
+  10. Backup and restore
+  11. Settings, appearance and updates
+  12. Where your data is kept
+  13. FAQ
+  14. License and third-party components
+
+The interface can be switched to English under Settings. Button names below are
+the ones shown in the English interface.
+
+
+1. Install and start
+--------------------
+
+Requirements: Windows 10 or 11. The standalone package includes Python; nothing
+else needs to be installed.
+
+1. Extract the whole zip to a folder you will keep, for example D:\EngineeringArchive.
+   Do not run it from inside the zip, and do not put it in Temp or Downloads,
+   which may be cleaned up.
+2. Double-click EngineeringArchive.exe.
+3. For a desktop icon: double-click Create_Shortcut.cmd. An "Engineering Archive"
+   shortcut appears on the desktop; use it from then on.
+
+If "Windows protected your PC" appears the first time:
+  Click "More info", then "Run anyway". The program has no paid code-signing
+  certificate; the warning does not mean it contains a virus.
+  To make sure the file is the original, compare its SHA-256 checksum with the one
+  on the download page. Open a Command Prompt in the folder that holds the zip and run
+      certutil -hashfile <file name>.zip SHA256
+  If the result matches the download page, the file is the original.
+
+Other files in the folder:
+  · Launch_Windows.cmd       Another way to start the program; same as the exe.
+  · Try_Synthetic_Demo.cmd   Opens with fictional demo data. Good for trying things out;
+                             your own archive is not affected.
+  · Create_Shortcut.cmd      Creates the desktop shortcut.
+
+
+2. First steps
+--------------
+
+Try Try_Synthetic_Demo.cmd first and click around the demo archive. Start on your
+own files once you know your way around.
+
+An empty archive shows "Start here" with these steps:
+  1. Create categories: "Use starter categories…" gives you a common set; untick
+     the ones you don't want and rename the rest.
+  2. Watch folders: let EA collect the files in a folder automatically (section 4).
+  3. Let AI write summaries: optional (section 7).
+  4. Or add a card by hand.
+Everything can be changed later; it does not need to be perfect the first time.
+
+Language: Settings → 繁體中文 / 简体中文 / English.
+
+
+3. The window
+-------------
+
+Side bar:
+  · Work wall        Organised cards. This is where you look things up.
+  · Inbox            New cards that have not been organised yet.
+  · Saved views      Searches you saved, one click away.
+  · Categories       Click a category to see only its cards.
+  · AI import        Let AI write summaries (section 7).
+  · Watched          The folders EA watches (section 4).
+  · Settings         Language, appearance, archives, backups, updates.
+
+Toolbar: search box, sort order, filters (category / tag / type / folder / date)
+and the view.
+
+The coloured bar on the left of a card shows the file type (PDF, spreadsheet,
+slides, picture, document and so on).
+
+Views:
+  · Large cards: with cover pictures; good for photos and slides.
+  · Compact: no covers for text-heavy slides and documents, more cards per screen.
+  · List view: one row per card, like a table; good for large collections.
+
+
+4. Three ways to add files
+--------------------------
+
+1. Watch a folder (recommended)
+   Side bar "Watched" → "Watch folders" → choose a folder.
+   Files already in the folder, and files added or changed later, become cards in
+   the inbox automatically.
+
+   When adding a folder you can choose:
+   · Files already in the folder:
+       - Put them all in the inbox (untick any below)
+       - Only those changed since a date you choose
+       - None; only files added or changed from now on
+     Files not collected are listed under "Old files left out" and can be collected later.
+   · How new files become cards: one per file, one per subfolder, or one per folder.
+   · Subfolders and file types: anything unticked is left out.
+   · Default categories and tags for the new cards.
+   · Mark as classified; skip the inbox: for folders whose cards need no review.
+   · Whether the text inside the files can be searched.
+   · Keep copies: store new files in the archive and keep earlier versions.
+     You can still open a file from its copy if the original is later deleted or
+     damaged. Uses extra disk space; turn it on for important folders.
+
+   A watched folder can hold up to 100,000 files. Scanning runs in the background
+   and does not block the window.
+   When a file is deleted from a watched folder, its card moves to "Recently deleted".
+
+   Advanced: "Subfolder rules" give one subfolder its own categories and tags.
+
+2. Drag and drop
+   Drag files or folders from File Explorer into the EA window to make cards.
+   EA links the originals; nothing is copied or moved.
+
+3. By hand
+   Toolbar "Add content" → choose files and write a short summary and tags.
+   Every field can be left empty. For a note without files, use "New note".
+
+A card holds up to 300 files.
+
+
+5. Organising cards (inbox, categories, tags)
+---------------------------------------------
+
+Inbox:
+  New cards arrive here. When a card has its categories or tags, click
+  "Mark classified" and it moves to the work wall.
+  "Ignore" a card you don't want: later scans won't bring it back. Ignored cards
+  can be found again under "Ignored".
+
+Many cards at once:
+  Tick the box at the top left of a card (hold Shift to tick a whole range).
+  The toolbar then offers Mark classified / Add category… / Add tag… /
+  Merge into one… / Ignore / Delete….
+  Easiest: search or filter for the cards first, then click "All".
+
+Categories and tags:
+  · Categories are the main structure of the wall. They can have subcategories,
+    and a card can be in several.
+  · Tags are finer keywords and can be grouped, e.g. "Client · Company A",
+    "Project · X1". The same name in two groups means two different things.
+  · On the "Categories & tags" page you can rename, merge, move and delete them.
+    Every card that uses one is updated.
+
+File-name rules (automatic tags):
+  On the "Categories & tags" page, add a rule such as "file name contains
+  'invoice' → tag #invoice". New files that match get it automatically.
+  "Apply to cards…" adds it to existing cards as well (it only adds; it never
+  removes categories or tags).
+
+Merge and split:
+  · "Merge into one…" combines cards. The merged-away cards can be found as they
+    were under "Recently deleted".
+  · "Split" moves some of a card's files to new cards.
+
+
+6. Search and filters
+---------------------
+
+The search box looks in titles, notes, tags, categories, file names, folders and
+the text inside attached files.
+
+Files whose text can be searched:
+  PDF, Word (.docx), Excel (.xlsx), PowerPoint (.pptx), e-books (.epub),
+  text (.txt, .md, .log, .tex), tables (.csv, .tsv), and these files inside a zip.
+  · Results show where the match is, e.g. "page 12", "sheet 2", "same slide".
+  · Scanned or image-only PDFs have no text to search.
+  · Old formats (.doc, .xls, .ppt) are found by file name only; save them in the
+    newer format to search their text.
+  · Password-protected files cannot be read.
+  · For large tables, numbers are kept only for the header and the first 50 rows;
+    text columns are kept in full. For complete data, use the file's
+    "More" → "Table indexing…" to choose sheets and columns.
+
+Searching by value and unit (handy for technical data):
+  Type a value with a unit, such as "30 mA":
+  · Found: 30.0 mA, 30mA, full-width ３０ ｍＡ.
+  · Not mixed in: 300 mA, 130 mA, 30 mV.
+  Units understood: A, V, W, Hz, Ω, m and other electrical and physical units
+  (with prefixes such as k, m, µ), plus %, °C, dB and rpm.
+  Other units (kg, ml, currencies…) are matched as written.
+
+Filters:
+  Filter by category, tag, file type, folder and date from the toolbar.
+  Several choices within one filter match any of them; different filters must all match.
+  The date filter uses the card's "Content date"; without one, the file date;
+  without that, the date the card was created.
+
+Saved views:
+  Set up a search and filters, then "Save as a view…". It appears in the side bar.
+
+Sort: Most relevant, Recently updated, Date (newest / oldest), Title.
+
+Note: the demo archive is written in Traditional Chinese. Searching it with
+English words, numbers and units works, for example "UART", "800 mA", "25 °C".
+
+
+7. Let AI write summaries
+-------------------------
+
+EA itself never goes online, connects to no AI service and needs no API key.
+It only prepares a prompt. Whether you paste it into an AI, and which one, is up to you.
+
+Many cards (side bar "AI import"):
+  1. "Copy prompt": EA includes the file names and your existing categories and tags.
+     Or tick cards on the wall and click "Ask AI…": the prompt lists each card's
+     code, so the answer is matched back to the right cards.
+  2. Paste the prompt into the AI chat you use and ask it to answer in JSON.
+  3. Paste the AI's answer back into EA → "Read pasted text".
+  4. Review each entry: edit it, skip it, make a new card or update an existing one,
+     then import. If you edited a card in the meantime, EA reports a conflict
+     instead of overwriting your changes.
+
+One card: while editing a card, click "Let AI write it" to fill in the summary,
+categories and tags.
+
+Remember: what you paste into an AI leaves your computer. For work or confidential
+files, check first whether your company allows it.
+
+
+8. Card details and opening files
+---------------------------------
+
+Click a card to open its details: summary, notes, categories, tags and files.
+
+Next to each file:
+  · Open original: opens it in its usual program.
+  · Show folder: opens File Explorer with the file selected.
+  · Preview: view it inside EA without another program.
+  · Find in file…: search for words in this file only.
+  · More → Check source, Relocate…, Copy full path, Table indexing….
+
+Original moved or renamed: the card says it cannot find the file. Use "Relocate…"
+to point to the new place.
+Original changed since it was collected: EA asks when you open it. If you changed it
+yourself, click "Use new version" and it will not ask again.
+Files with a saved copy: if the original is gone, use "Open saved copy" (read-only;
+changes are not saved back).
+
+Cover: "More" → "Cover…" to choose automatic, the slide preview, the opening text,
+or your own picture. With a card open, Ctrl+V uses a screenshot from the clipboard
+as its cover (take one with Win+Shift+S).
+
+Notes support Markdown and LaTeX formulas.
+
+
+9. Deleting and restoring cards
+-------------------------------
+
+Deleting a card only moves it to "Recently deleted" in the side bar; your original
+files are not touched. From there you can "Restore" it or "Delete for good".
+When a file is deleted from a watched folder, its card also goes to "Recently deleted".
+
+
+10. Backup and restore
+----------------------
+
+EA makes two kinds of backup:
+
+1. Daily automatic backup
+   The archive is backed up every day. EA keeps the daily backups of the last
+   7 days and the newest one of each of the last 8 weeks.
+   These backups are stored in the archive's own folder, so a broken computer
+   takes them with it.
+   In Settings, the backup list offers "Restore as new…".
+
+2. Full backup (do this regularly)
+   Settings → "Full backup…" → choose a folder (an external drive or another disk
+   is best). It creates EngineeringArchive-backup-….zip with the archive and all
+   saved copies.
+   To restore: Settings → "Restore…" → choose the backup file. It is restored as a
+   new archive; the current one is not changed.
+
+   If some saved copies can no longer be found on the computer, the full backup
+   lists them when it finishes.
+
+Note: EA's backups hold your cards and saved copies, not the files in your own
+folders. Back those up the way you already do.
+
+
+11. Settings, appearance and updates
+------------------------------------
+
+In Settings you can:
+  · Switch the language: 繁體中文 / 简体中文 / English.
+  · Change the appearance: several styles, each with dark and light colours;
+    "Quick presets" switch in one click.
+  · Manage archives: create a new archive, open an existing one, rename it,
+    delete it (moved to the Recycle Bin), or open the demo archive.
+  · Searching inside files: which files can be searched, which could not be read
+    and why, or "Read every file again".
+  · Slide covers: with PowerPoint installed, EA can make slide cover pictures in
+    the background (presentations are only opened read-only).
+  · Saved copies: view them and clean up copies nothing uses any more.
+  · Find duplicates.
+  · Diagnostics report: if something goes wrong, make a report for the author.
+    You can replace file, folder, category, tag and rule names by codes so no
+    content is revealed.
+  · Update: download the new zip, then "Update from a zip…". The program replaces
+    itself and opens again. Nothing in Data\ is touched; the previous version stays
+    in the app-previous folder in case you want to go back.
+
+
+12. Where your data is kept
+---------------------------
+
+  · Your archive is in the Data\ folder inside the program folder.
+  · Moving to a new computer: copy the whole program folder, including Data\;
+    or make a full backup and use "Restore…" on the new computer.
+  · Sharing the program: share only the zip you downloaded, never your Data\ folder
+    (it holds your cards and file records).
+  · Removing the program: make sure you no longer need what is in Data\ (or make a
+    full backup first), then delete the program folder. Delete the desktop shortcut
+    too if you made one.
+
+
+13. FAQ
+-------
+
+Q: My antivirus or Windows blocks it.
+A: The program has no code signature, so some antivirus programs may flag it by
+   mistake. Check that the checksum matches the download page, then allow it.
+
+Q: Nothing happens when I double-click the exe.
+A: Make sure you extracted the whole zip and the runtime folder is still there.
+   You can also start it with Launch_Windows.cmd, which shows any error message.
+
+Q: Words inside a file are not found.
+A: Settings → "Searching inside files" shows that file's status: it may be a scan,
+   password-protected, an old format, or in a folder set not to read file text.
+
+Q: Does EA change my files?
+A: No. EA only reads your original files. "Keep copies" makes a separate copy;
+   the original is not affected.
+
+Q: Can I use a USB drive or a network drive?
+A: You can watch folders on a USB or network drive. Keep the archive itself on a
+   local disk for speed and reliability.
+
+Q: Is there a Mac or Linux version?
+A: The standalone package is for Windows only. Developers can run it from the source
+   code; see README in the source.
+
+Questions and suggestions: search for Engineering-Archive on GitHub or Gitee.
+
+
+14. License and third-party components
+--------------------------------------
+
+This software is released under the MIT License; see LICENSE.txt.
+Bundled third-party components (the Python runtime, pypdf, KaTeX and others) keep
+their own licenses; see THIRD_PARTY_LICENSES.txt.
+The software is provided "as is", without warranty. Please back up important data regularly.

@@ -1,7 +1,8 @@
 """Build the distributable folder and zip:  python tools/build_package.py VERSION OUTPUT_DIR
 
     EngineeringArchive/
-        Launch_Windows.cmd, Try_Synthetic_Demo.cmd, Test_Windows.cmd, README.md
+        Launch_Windows.cmd, Try_Synthetic_Demo.cmd, Test_Windows.cmd, README.md,
+        LICENSE.txt, THIRD_PARTY_LICENSES.txt and the user guides (使用說明.txt, 使用说明.txt, User_Guide.txt)
         app/      everything else (program, tests, samples, docs)
     (Data/ is created on first run and is never part of the zip.)
 """
@@ -15,6 +16,9 @@ import zipfile
 SKIP_DIRS = {"__pycache__", ".git", "Data", "logs"}
 LAUNCH_FILES = ("Create_Shortcut.cmd", "Launch_Windows.cmd", "Test_Windows.cmd",
                 "Try_Synthetic_Demo.cmd", "README.md")
+# Copied beside them when present (the repository keeps the license as LICENSE; the package names it LICENSE.txt).
+DOC_FILES = (("LICENSE", "LICENSE.txt"), ("LICENSE.txt", "LICENSE.txt"), ("THIRD_PARTY_LICENSES.txt", "THIRD_PARTY_LICENSES.txt"),
+             ("使用說明.txt", "使用說明.txt"), ("使用说明.txt", "使用说明.txt"), ("User_Guide.txt", "User_Guide.txt"))
 
 
 def build(version, out_dir):
@@ -34,6 +38,9 @@ def build(version, out_dir):
         shutil.rmtree(app / "tools" / "root")
     for name in LAUNCH_FILES:
         shutil.copy2(root_files / name, top / name)
+    for name, target in DOC_FILES:
+        if (root_files / name).is_file():
+            shutil.copy2(root_files / name, top / target)
     (app / "README.md").unlink(missing_ok=True)
     files = {p.relative_to(app).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
              for p in sorted(app.rglob("*")) if p.is_file() and p.name != "PACKAGE_MANIFEST.json"}
