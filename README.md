@@ -1,7 +1,7 @@
 # Engineering Archive
 
 Engineering Archive（EA）是本機優先的工程資料整理工具，可將實驗記錄、圖表、
-文件和附件收成資料卡，並依關鍵字或量測條件搜尋。內建繁體中文與 English。
+文件和附件收成資料卡，並依關鍵字或量測條件搜尋。內建簡體中文、繁體中文與 English。
 
 ## 在 Windows 啟動
 
