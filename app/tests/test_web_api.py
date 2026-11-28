@@ -99,6 +99,15 @@ class WebApiTests(unittest.TestCase):
         status, body, _ = self.call("/api/overview")
         self.assertEqual((status, body["error"]["code"]), (500, "damaged_database"))
 
+    def test_import_preview_belongs_to_its_archive(self):
+        preview = self.session.import_preview({"source": "text", "text": '[{"title": "Fictional bench note"}]'})
+        other = Archive(self.root / "other")
+        self.session._activate(other)
+        with self.assertRaises(ArchiveError) as e:
+            self.session.import_apply({"id": preview["id"], "choices": {"0": {"action": "new"}}})
+        self.assertEqual(e.exception.code, "import_expired")
+        self.assertEqual(other.list_cards(state=None), [])
+
     def test_requires_secret_and_local_host(self):
         self.assertEqual(self.call("/api/overview", cookie=False)[0], 403)
         self.assertEqual(self.call("/", cookie=False)[0], 403)

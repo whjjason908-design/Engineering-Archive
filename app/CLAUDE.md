@@ -113,6 +113,14 @@ Chinese first, English second (every string goes through `L('中文', 'English')
   archive) runs from the scan loop via `Session.daily_backup` (off in tests/demo: `auto_backup`). Deleting, merging
   away or emptying a card snapshots it to `settings` key `trash:<id>` (`Archive._trash`), kept `TRASH_DAYS`; any new
   code path that removes a card the user may want back should call `_trash` too.
+- **Card listing (1.9.9)**: `Archive._load_cards` runs its four queries in one read transaction (`_read_cards` does the work);
+  keep any new per-card query inside it. One file limit per card: `store.MAX_CARD_FILES` (300) and `MAX_CARD_FILES` in
+  `01-core.js`; save, merge, drop, folder add and AI import all use it.
+- **AI import previews** are keyed to the archive they were made in (`Session.imports[id]["archive"]`, cleared by `_activate`);
+  a hand-picked target card carries the revision the preview listed.
+- **Full backup manifest** lists `vault_sha256` (every copy in the zip) and `vault_missing` / `vault_missing_files` (copies the
+  database lists that the vault no longer has). `check()` requires every listed copy; `restore()` also compares the database's
+  `file_versions` with the zip.
 - **Journal mode (1.9.9)**: `workwall.sqlite3` and the content index use WAL (`synchronous=NORMAL`), or DELETE when
   `store.on_network_drive` says the archive folder is on a share (`store.journal_mode`, `Archive.journal`). Any new copy of
   the database must use `Connection.backup()` (never a file copy: recent commits may sit in `-wal`) and then set

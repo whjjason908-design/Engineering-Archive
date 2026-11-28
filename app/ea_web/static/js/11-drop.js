@@ -121,9 +121,9 @@ async function intakeDialog(data) {
       L(`${unresolved.length} 份檔案找不到它在電腦上的位置（${unresolved.map((f) => f.name).join('、')}）。要把它們存一份到 ${data.dropFolder} 再連結嗎？`, `${unresolved.length} files could not be found on this computer. Save them into ${data.dropFolder} and link them there?`), L('存一份再連結', 'Save and link'))) {
       extra = await uploadDropped(unresolved);
     }
-    const all = [...filesOf(), ...extra], room = Math.max(0, 100 - S.draft.attachments.length), add = all.slice(0, room);
+    const all = [...filesOf(), ...extra], room = Math.max(0, MAX_CARD_FILES - S.draft.attachments.length), add = all.slice(0, room);
     addPaths(add); renderEditor();
-    toast(L(`已加入 ${add.length} 個項目。`, `${add.length} item(s) added.`) + (all.length > add.length ? L(`另有 ${all.length - add.length} 份超過一張卡片 100 份的上限。`, ` ${all.length - add.length} more did not fit (a card holds 100).`) : ''));
+    toast(L(`已加入 ${add.length} 個項目。`, `${add.length} item(s) added.`) + (all.length > add.length ? L(`另有 ${all.length - add.length} 份超過一張卡片 ${MAX_CARD_FILES} 份的上限。`, ` ${all.length - add.length} more did not fit (a card holds ${MAX_CARD_FILES}).`) : ''));
     return;
   }
   const keepCopies = h('input', { type: 'checkbox', checked: true });
@@ -141,7 +141,7 @@ async function intakeDialog(data) {
     data.searchedAll === false ? h('p', { class: 'hint', text: L('電腦上的檔案太多，沒有全部找完；找不到的檔案也可以之後在卡片裡「重新定位」。', 'Not every folder could be searched; you can relocate missing files from the card later.') }) : null,
     data.more ? h('p', { class: 'hint', text: L(`一次最多加入 ${MAX_DROP_FILES} 份檔案，其餘 ${data.more} 份沒有列入。`, `At most ${MAX_DROP_FILES} files at a time; ${data.more} more were left out.`) }) : null,
     missing.length ? h('p', { class: 'hint', text: L('找不到：', 'Not found: ') + missing.join('、') }) : null,
-    total > 100 ? h('p', { class: 'warn', text: L(`共 ${total} 份檔案。一張卡片最多放 100 份；「每個各建一張」一次最多 ${MAX_DROP_FILES} 份。檔案這麼多的資料夾，建議「加為監看資料夾」：沒有數量限制，之後新增的檔案也會自動收進來。`, `${total} files. A card holds at most 100, and “one card each” takes at most ${MAX_DROP_FILES} at a time. For a folder this large, “Watch this folder” has no limit and also picks up files added later.`) }) : null,
+    total > MAX_CARD_FILES ? h('p', { class: 'warn', text: L(`共 ${total} 份檔案。一張卡片最多放 ${MAX_CARD_FILES} 份；「每個各建一張」一次最多 ${MAX_DROP_FILES} 份。檔案這麼多的資料夾，建議「加為監看資料夾」：沒有數量限制，之後新增的檔案也會自動收進來。`, `${total} files. A card holds at most ${MAX_CARD_FILES}, and “one card each” takes at most ${MAX_DROP_FILES} at a time. For a folder this large, “Watch this folder” has no limit and also picks up files added later.`) }) : null,
     folders.length ? h('p', { class: 'hint', text: L('只想快速找到並開啟資料夾，不需要裡面某個檔案？選「資料夾卡片」：卡片連結資料夾本身，裡面的檔名也搜尋得到。', 'Just want to find and open the folder, not a file inside? Choose “folder card”: the card links the folder itself, and the names inside are searchable.') }) : null,
     h('p', { class: 'hint', text: L('原始檔案只會被連結，不會被複製、搬動或修改。', 'Originals are only linked; they are not copied, moved or changed.') }));
   const choice = await dialog(L('加入拖進來的項目', 'Add what was dropped'), body, [
@@ -175,7 +175,7 @@ async function intakeDialog(data) {
   const split = await mixedTypes(files, folders.length === 1 && items.length === 1 ? folders[0].name : '');
   if (split === null) return;
   if (split !== 'one') { await makeSplitCards(files, split, folders.length === 1 && items.length === 1 ? folders[0].name : ''); return; }
-  if (files.length > 100) { toast(L('一張卡片最多 100 份附件，只加入前 100 份。', 'A card holds at most 100 files; the first 100 were added.')); files = files.slice(0, 100); }
+  if (files.length > MAX_CARD_FILES) { toast(L(`一張卡片最多 ${MAX_CARD_FILES} 份附件，只加入前 ${MAX_CARD_FILES} 份。`, `A card holds at most ${MAX_CARD_FILES} files; the first ${MAX_CARD_FILES} were added.`)); files = files.slice(0, MAX_CARD_FILES); }
   openEditor(null);
   setTimeout(() => {
     if (!S.draft) return;

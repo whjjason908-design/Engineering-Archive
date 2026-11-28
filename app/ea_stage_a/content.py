@@ -874,6 +874,9 @@ class ContentIndex:
         return todo, [aid for aid in known if aid not in alive]
 
     def forget(self, attachment_ids):
+        attachment_ids = list(attachment_ids)
+        if not attachment_ids:
+            return                               # nothing gone: keep the search cache (1.9.9)
         self._changed()
         with self._db() as con:
             for aid in attachment_ids:

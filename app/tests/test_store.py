@@ -398,3 +398,62 @@ class JournalModeTests(unittest.TestCase):
         for p in ("\\\\server\\share\\x", "//server/share", "\\\\?\\UNC\\server\\share"):
             self.assertTrue(on_network_drive(p), p)
         self.assertFalse(on_network_drive("\\\\?\\C:\\Data"))
+
+
+class CardListingTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory(prefix="ea-listing-")
+        self.addCleanup(self.temp.cleanup)
+        self.base = Path(self.temp.name)
+        self.archive = Archive(self.base / "data")
+        self.src = self.base / "src"
+        self.src.mkdir()
+
+    def files(self, n, prefix="f"):
+        out = []
+        for i in range(n):
+            p = self.src / f"{prefix}{i:03d}.txt"
+            p.write_text(f"fictional {prefix} {i}", encoding="utf-8")
+            out.append({"path": str(p)})
+        return out
+
+    def test_card_added_between_the_listing_queries_is_not_half_read(self):
+        """A scan saving a card while the wall reads its four queries (1.9.9: one read transaction)."""
+        self.archive.save({"title": "first", "attachments": self.files(1, "a")})
+        added = []
+        real = Archive._read_cards
+
+        def racing(con, card_id=None):
+            class Con:
+                def __init__(self, con):
+                    self.con, self.first = con, True
+                def execute(self, sql, args=()):
+                    rows = self.con.execute(sql, args).fetchall()
+                    if self.first and sql.lstrip().startswith("SELECT * FROM cards") and not added:
+                        added.append("saving")                     # save() reads cards too: race only once
+                        self.archive_save()
+                    self.first = False
+                    return rows
+            c = Con(con)
+            c.archive_save = lambda: self.archive.save({"title": "added by a scan", "attachments": self.files(1, "b")})
+            return real(c, card_id)
+        with patch.object(Archive, "_read_cards", staticmethod(racing)):
+            cards = self.archive.list_cards(state=None)
+        self.assertTrue(added)
+        self.assertEqual([c["title"] for c in cards], ["first"])          # the snapshot from before the save
+        self.assertEqual(len(self.archive.list_cards(state=None)), 2)
+
+    def test_one_file_limit_for_saving_and_merging(self):
+        from ea_stage_a.store import MAX_CARD_FILES
+        self.assertEqual(MAX_CARD_FILES, 300)
+        a = self.archive.save({"title": "a", "attachments": self.files(160, "a"), "organize_state": "unclassified"})
+        b = self.archive.save({"title": "b", "attachments": self.files(60, "b"), "organize_state": "unclassified"})
+        self.archive.merge_cards(a["id"], [(a["id"], a["revision"]), (b["id"], b["revision"])])
+        card = self.archive.get(a["id"])
+        self.assertEqual(len(card["attachments"]), 220)
+        renamed = self.archive.save({"title": "renamed", "attachments": [{"id": x["id"]} for x in card["attachments"]]},
+                                    card["id"], card["revision"])
+        self.assertEqual((renamed["title"], len(renamed["attachments"])), ("renamed", 220))
+        with self.assertRaises(ArchiveError) as e:
+            self.archive.save({"title": "too many", "attachments": self.files(301, "c")})
+        self.assertEqual(e.exception.code, "invalid_attachments")

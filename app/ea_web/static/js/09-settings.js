@@ -260,6 +260,7 @@ function fullBackupPanel() {
       h('p', { text: L(`${r.cards} 張卡片，${sizeText(r.size)}。`, `${r.cards} cards, ${sizeText(r.size)}.`) }),
       h('div', { class: 'file-path', text: r.path }),
       r.dropped_files ? h('p', { text: L('已收錄 ' + r.dropped_files + ' 份代存檔案。', 'Included ' + r.dropped_files + ' files stored by EA.') }) : null,
+      r.vault_missing ? h('p', { class: 'warn', text: L(`有 ${r.vault_missing} 份保存的副本在電腦上已經找不到，這份備份沒有它們：`, `${r.vault_missing} saved copies are no longer on this PC, so this backup does not have them: `) + (r.vault_missing_files || []).slice(0, 10).join('、') + ((r.vault_missing_files || []).length > 10 ? '…' : '') }) : null,
       r.dropped_missing ? h('p', { class: 'warn', text: L('有 ' + r.dropped_missing + ' 份代存檔案目前無法讀取，備份中僅有連結。', r.dropped_missing + ' files stored by EA were unreadable. The backup has their links.') }) : null,
       r.inside_archive ? h('p', { class: 'warn', text: L('這份備份放在資料庫自己的資料夾裡；電腦壞掉時會一起不見，建議另外複製到別的地方。', 'This backup sits inside the archive folder and would be lost with it; copy it somewhere else too.') }) : null),
     [{ label: L('好', 'OK'), value: true, primary: true }]);
@@ -277,7 +278,8 @@ function fullBackupPanel() {
     const m = checked.manifest;
     const ok = await confirmBox(L('從備份還原', 'Restore from backup'),
       L(`備份時間 ${stamp(m.created)}，${m.cards} 張卡片` + (m.vault_files ? `、${m.vault_files} 份保存的副本` : '') + `。會在 Data 資料夾建立一個新的資料庫「Restored-…」並開啟它。目前的資料庫完全不會被改動，之後可以在「資料庫」切換回來。`,
-        `Made ${stamp(m.created)}, ${m.cards} cards` + (m.vault_files ? `, ${m.vault_files} saved copies` : '') + `. A new archive “Restored-…” is created in the Data folder and opened. The current archive is not changed at all; you can switch back under Archives.`),
+        `Made ${stamp(m.created)}, ${m.cards} cards` + (m.vault_files ? `, ${m.vault_files} saved copies` : '') + `. A new archive “Restored-…” is created in the Data folder and opened. The current archive is not changed at all; you can switch back under Archives.`)
+        + (m.vault_missing ? L(`\n注意：備份時就有 ${m.vault_missing} 份保存的副本已經不在，還原後也不會有。`, `\nNote: ${m.vault_missing} saved copies were already gone when this backup was made and will not be restored.`) : ''),
       L('還原成新的資料庫', 'Restore as a new archive'));
     if (!ok) return;
     let r;
