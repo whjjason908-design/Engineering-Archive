@@ -35,6 +35,33 @@ def now():
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
+def on_network_drive(path):
+    """True when a path lies on a network share: a UNC path (two leading backslashes) or a mapped network drive.
+    SQLite's WAL mode keeps its lock state in shared memory, which only works between programs on one PC,
+    so databases there stay in the classic journal mode."""
+    p = str(path)
+    if p.startswith("\\\\?\\"):                   # long-path prefix: \\?\UNC\... is a share, \\?\C:\... is not
+        if p[4:8].upper() == "UNC\\":
+            return True
+        p = p[4:]
+    if p.startswith(("\\\\", "//")):
+        return True
+    if os.name == "nt":
+        drive = os.path.splitdrive(os.path.abspath(p))[0]
+        if drive:
+            try:
+                import ctypes
+                return ctypes.windll.kernel32.GetDriveTypeW(drive + "\\") == 4   # DRIVE_REMOTE
+            except (OSError, AttributeError):
+                return False
+    return False
+
+
+def journal_mode(directory):
+    """WAL (readers never wait for a scan that is writing) unless the folder is on a network share."""
+    return "DELETE" if on_network_drive(directory) else "WAL"
+
+
 def text(value, limit):
     if not isinstance(value, str) or len(value) > limit:
         raise ArchiveError("invalid_text")
@@ -347,7 +374,22 @@ class Archive:
             self._validate_existing()
         else:
             self._create()
+        self.journal = journal_mode(self.directory)
+        self._set_journal()
         self._lookup_indexes()
+
+    def _set_journal(self):
+        """Switch the database file to WAL, or back to the classic journal on a network share (1.9.9).
+        The mode is stored in the file, so this only does work the first time. Busy (another window has it
+        open): left as it is, everything still works."""
+        try:
+            con = sqlite3.connect(self.path.as_uri() + "?mode=rw", uri=True, timeout=15)
+            try:
+                con.execute("PRAGMA journal_mode=" + self.journal)
+            finally:
+                con.close()
+        except sqlite3.Error:
+            pass
 
     def _lookup_indexes(self):
         """Indexes for finding an attachment by file name or content (1.9.8). Not part of the schema version:
@@ -363,9 +405,12 @@ class Archive:
     @contextmanager
     def _db(self):
         # mode=rw: a removed database must not silently become a new empty archive.
-        con = sqlite3.connect(self.path.as_uri() + "?mode=rw", uri=True, timeout=5)
+        # timeout 15 s (was 5): a scan's write transaction may take a few seconds on a large folder.
+        con = sqlite3.connect(self.path.as_uri() + "?mode=rw", uri=True, timeout=15)
         con.row_factory = sqlite3.Row
         con.execute("PRAGMA foreign_keys=ON")
+        if getattr(self, "journal", "") == "WAL":
+            con.execute("PRAGMA synchronous=NORMAL")   # safe with WAL: a power cut can lose the last commit, never corrupt
         try:
             with con:
                 yield con
@@ -502,6 +547,7 @@ class Archive:
             with closing(sqlite3.connect(self.path.as_uri() + "?mode=ro", uri=True)) as source:
                 with closing(sqlite3.connect(backup_path)) as target:
                     source.backup(target)
+                    target.execute("PRAGMA journal_mode=DELETE")    # a backup is one self-contained file
             if version == 1:
                 con.execute("ALTER TABLE cards ADD COLUMN organize_state TEXT NOT NULL DEFAULT 'classified' CHECK(organize_state IN ('classified','unclassified','ignored'))")
                 self._create_inbox_tables(con)

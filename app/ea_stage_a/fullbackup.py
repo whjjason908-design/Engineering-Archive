@@ -40,6 +40,7 @@ def _snapshot(db_path, target):
         copy = sqlite3.connect(target)
         try:
             source.backup(copy)
+            copy.execute("PRAGMA journal_mode=DELETE")         # one self-contained file, whatever the archive uses
             if copy.execute("PRAGMA quick_check").fetchone()[0] != "ok":
                 raise ArchiveError("damaged_database")
             cards = copy.execute("SELECT COUNT(*) FROM cards").fetchone()[0]

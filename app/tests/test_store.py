@@ -353,3 +353,48 @@ else:
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class JournalModeTests(unittest.TestCase):
+    """WAL on a local disk, the classic journal on a network share; backups are single files (1.9.9)."""
+
+    def setUp(self):
+        import tempfile
+        self.temp = tempfile.TemporaryDirectory(prefix="ea-journal-")
+        self.addCleanup(self.temp.cleanup)
+        self.base = Path(self.temp.name)
+
+    def mode(self, path):
+        import sqlite3
+        from contextlib import closing
+        with closing(sqlite3.connect(path)) as con:
+            return con.execute("PRAGMA journal_mode").fetchone()[0]
+
+    def test_local_archive_uses_wal_and_backups_do_not(self):
+        from ea_stage_a import backups
+        from ea_stage_a.content import ContentIndex, INDEX_NAME
+        a = Archive(self.base / "data")
+        self.assertEqual(self.mode(a.path), "wal")
+        ContentIndex(a.directory)
+        self.assertEqual(self.mode(a.directory / INDEX_NAME), "wal")
+        self.assertEqual(self.mode(backups.snapshot(a.path, self.base / "copy.sqlite3")), "delete")
+        Archive(self.base / "data")                                        # reopening keeps it
+        self.assertEqual(self.mode(a.path), "wal")
+
+    def test_network_share_falls_back_to_classic_journal(self):
+        from unittest.mock import patch
+        from ea_stage_a import store
+        from ea_stage_a.content import ContentIndex, INDEX_NAME
+        a = Archive(self.base / "data")
+        self.assertEqual(self.mode(a.path), "wal")
+        with patch.object(store, "on_network_drive", lambda p: True):
+            b = Archive(self.base / "data")                                # moved onto a share: back to DELETE
+            self.assertEqual((b.journal, self.mode(b.path)), ("DELETE", "delete"))
+            ContentIndex(b.directory)
+            self.assertEqual(self.mode(b.directory / INDEX_NAME), "delete")
+
+    def test_network_paths(self):
+        from ea_stage_a.store import on_network_drive
+        for p in ("\\\\server\\share\\x", "//server/share", "\\\\?\\UNC\\server\\share"):
+            self.assertTrue(on_network_drive(p), p)
+        self.assertFalse(on_network_drive("\\\\?\\C:\\Data"))

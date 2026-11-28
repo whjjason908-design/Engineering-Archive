@@ -7,7 +7,7 @@ its file. fingerprint also rejects a file changing during its actual read.
 from __future__ import annotations
 
 import json
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 import os
 import re
 import sqlite3
@@ -35,6 +35,7 @@ MAX_PREVIEW_FILES = 5000           # files listed one by one when adding a folde
 
 
 DELETE_GRACE_SECONDS = 600     # a gone file waits this long before its untouched inbox card is tidied away
+LAST_SEEN_REFRESH = 86400      # an unchanged file's last_seen is rewritten at most this often (1.9.9)
 ALL_SUBFOLDERS = "*"          # in exclude_dirs: leave out every subfolder, also ones made later
 
 
@@ -930,8 +931,12 @@ class Inbox:
                 # work only gets its last-seen time, written for all such files in one transaction at the end.
                 # Before 1.9.8 every file of every watched folder was its own write transaction every minute.
                 with self.archive._db() as con:
-                    known = {r['path_key']: (r['signature'], r['disposition'], r['source_state'], r['stable_since'])
-                             for r in con.execute("SELECT path_key,signature,disposition,source_state,stable_since FROM discovered_items")}
+                    known = {r['path_key']: (r['signature'], r['disposition'], r['source_state'], r['stable_since'], r['last_seen'])
+                             for r in con.execute("SELECT path_key,signature,disposition,source_state,stable_since,last_seen FROM discovered_items")}
+                # last_seen of an unchanged file is refreshed at most once a day (1.9.9): nothing reads it for
+                # decisions (deleted files use _missing_since), and rewriting tens of thousands of rows every
+                # minute only held the write lock and wore the disk.
+                stale = (datetime.now(timezone.utc) - timedelta(seconds=LAST_SEEN_REFRESH)).isoformat(timespec="seconds")
                 quiet, fresh = [], []
                 for key, (path, sig) in files.items():
                     if self.cancel.is_set():
@@ -945,7 +950,8 @@ class Inbox:
                         continue
                     if seen[0] == sig:
                         # Unchanged: exactly what _observe would conclude, without its own write.
-                        quiet.append(key)
+                        if (seen[4] or "") < stale:
+                            quiet.append(key)
                         if seen[1] in ('ignored', 'old') or (seen[1] == 'tracked' and seen[2] == 'ok'):
                             continue
                         if self.clock() - seen[3] < STABLE_SECONDS:

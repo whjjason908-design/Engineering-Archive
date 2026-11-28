@@ -114,6 +114,7 @@ def report(session, masked=True):
         data["archive"] = {"folder": m.path(str(a.directory)), "counts": _try(a.counts), "trash": _try(a.trash_count),
                            "attachments": _try(lambda: len(a.all_attachments())),
                            "categories": _try(lambda: len(a.vocabulary()["categories"])), "tags": _try(lambda: len(a.vocabulary()["tags"])),
+                           "journal": getattr(a, "journal", ""),
                            "view": _try(lambda: a.setting("ui:view", "")), "language": _try(lambda: a.setting("language", ""))}
 
         def watch():

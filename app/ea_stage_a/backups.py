@@ -30,6 +30,7 @@ def snapshot(database, target):
             copy = sqlite3.connect(tmp)
             try:
                 source.backup(copy)
+                copy.execute("PRAGMA journal_mode=DELETE")     # one self-contained file, whatever the archive uses
                 ok = copy.execute("PRAGMA quick_check").fetchone()[0] == "ok"
             finally:
                 copy.close()
