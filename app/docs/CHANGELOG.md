@@ -13,6 +13,13 @@
 - **沒變動的檔案一天才更新一次「最後看到時間」**（原本每分鐘每個檔案都寫一次）。這個欄位沒有用在任何判斷上，原檔刪除的偵測另有紀錄，行為不變。
 
 **驗收**：`python run_tests.py` 全部通過（新增 `JournalModeTests`、`test_unchanged_files_refresh_last_seen_once_a_day`）。在 Windows 上開啟資料庫後，`Data` 裡的資料庫旁應出現 `-wal` / `-shm`；關閉程式後消失。
+## 未發布：「資料庫無法驗證」誤報
+
+掃描或建立索引正在寫入資料庫的同時，視窗剛好也要讀寫，等超過 5 秒就會跳出「資料庫無法驗證，請保留原檔」——其實資料庫完好，只是暫時被鎖住。現在這種情況改成提示「資料庫正忙，請稍後再試一次。資料沒有損壞。」，只有真正驗證失敗才顯示原本的警告。
+
+另外，加入監看資料夾時同時選「只收新檔／某日期之後」和「先不收這些檔案」，原本會把整個資料夾走訪兩次，現在只走一次。
+
+**驗收**：`python run_tests.py` 全部通過（新增 `test_locked_database_is_busy_not_damaged`、`test_add_new_only_with_skipped_files_walks_the_folder_once`）。
 
 ## 未發布：清單檢視的分類只剩一個字
 

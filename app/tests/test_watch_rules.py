@@ -178,6 +178,16 @@ class WatchRuleTests(unittest.TestCase):
         with self.assertRaises(ArchiveError):
             self.s.watch_add({"path": str(self.src / "W38"), "skip_files": "notes.md"})
 
+    def test_add_new_only_with_skipped_files_walks_the_folder_once(self):
+        walks, real = [], self.s.inbox.walk
+        self.s.inbox.walk = lambda *a, **k: walks.append(a) or real(*a, **k)
+        self.s.watch_add({"path": str(self.src), "existing": "new", "skip_files": ["notes.md"]})
+        self.assertEqual(len(walks), 1)
+        self.s.inbox.walk = real
+        self.assertEqual(self.s.watch()["old_count"], 6)                      # every file now there is "old"
+        self.scan()
+        self.assertEqual(self.titles(), [])
+
     def test_cards_from_groups_of_files(self):
         r = self.s.intake_cards({"items": [{"paths": [str(self.src / "W39" / "c.txt"), str(self.src / "W39" / "deep" / "d.txt")], "title": "W39 · 文字檔"},
                                            {"path": str(self.src / "notes.md")}, {"paths": []}], "state": "unclassified"})

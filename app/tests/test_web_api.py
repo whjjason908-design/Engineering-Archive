@@ -4,6 +4,7 @@ import time
 import json
 from pathlib import Path
 import shutil
+import sqlite3
 import tempfile
 import threading
 import unittest
@@ -12,7 +13,7 @@ import urllib.parse
 import urllib.request
 from ea_stage_a.store import Archive, ArchiveError
 from ea_stage_a.store import Archive
-from ea_web.server import Session, serve
+from ea_web.server import Session, serve, sqlite_busy
 
 PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==")
 
@@ -67,6 +68,36 @@ class WebApiTests(unittest.TestCase):
         status, body, _ = self.call("/api/card/save", {"data": data})
         self.assertEqual(status, 200, body)
         return body["card"]
+
+    def test_locked_database_is_busy_not_damaged(self):
+        """A lock held by another connection (a scan writing) must not show the damaged-database warning."""
+        def locked_error():
+            path = str(self.root / "lock.sqlite3")
+            holder = sqlite3.connect(path, isolation_level=None)
+            holder.execute("CREATE TABLE IF NOT EXISTS t(x)")
+            holder.execute("BEGIN EXCLUSIVE")
+            other = sqlite3.connect(path, timeout=0)
+            try:
+                other.execute("SELECT * FROM t")
+            except sqlite3.Error as e:
+                return e
+            finally:
+                other.close(); holder.execute("ROLLBACK"); holder.close()
+            self.fail("no lock error")
+        busy = locked_error()
+        self.assertTrue(sqlite_busy(busy))
+        self.assertFalse(sqlite_busy(sqlite3.DatabaseError("file is not a database")))
+
+        def raises(error):
+            def call(*_):
+                raise error
+            return call
+        self.session.overview = raises(busy)
+        status, body, _ = self.call("/api/overview")
+        self.assertEqual((status, body["error"]["code"]), (503, "database_busy"))
+        self.session.overview = raises(sqlite3.DatabaseError("database disk image is malformed"))
+        status, body, _ = self.call("/api/overview")
+        self.assertEqual((status, body["error"]["code"]), (500, "damaged_database"))
 
     def test_requires_secret_and_local_host(self):
         self.assertEqual(self.call("/api/overview", cookie=False)[0], 403)

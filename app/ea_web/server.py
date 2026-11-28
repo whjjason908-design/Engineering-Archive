@@ -1183,10 +1183,14 @@ class Session:
         if any(k in b for k in ("categories", "tags", "classify")):
             defaults = (normalize_categories(b.get("categories", [])), normalize_tags(b.get("tags", [])), bool(b.get("classify")))
         rules = {"exclude_dirs": dirs, "exclude_exts": exts}
+        # One walk of the folder serves both "leave old files out" and "leave these files out".
+        files = None
+        if not folders and (existing != "all" or skip):
+            files, _ = self.inbox.walk(b.get("path", ""), rules)
         if existing != "all" and not folders:
-            self.inbox.skip_existing(b.get("path", ""), rules, before)
+            self.inbox.skip_existing(b.get("path", ""), rules, before, files=files)
         if not folders:
-            self.inbox.skip_files(b.get("path", ""), skip, rules)
+            self.inbox.skip_files(b.get("path", ""), skip, rules, files=files)
         self.inbox.add_root(b.get("path", ""))
         if defaults or group:
             key = self.inbox.validate_root(b.get("path", ""))
@@ -1922,6 +1926,15 @@ POST_ROUTES = {"/api/card/save": "card_save", "/api/card/delete": "card_delete",
                "/api/version/open": "version_open", "/api/version/save": "version_save", "/api/vault/clean": "vault_clean"}
 
 
+def sqlite_busy(error):
+    """True when an sqlite3 error only means another connection holds the lock (SQLITE_BUSY / SQLITE_LOCKED,
+    extended codes included). Python 3.11+ names the code; the message check covers anything else."""
+    name = getattr(error, "sqlite_errorname", "") or ""
+    if name.startswith(("SQLITE_BUSY", "SQLITE_LOCKED")):
+        return True
+    return isinstance(error, sqlite3.OperationalError) and "database is locked" in str(error).lower()
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "EngineeringArchive"
     protocol_version = "HTTP/1.1"
@@ -1982,7 +1995,12 @@ class Handler(BaseHTTPRequestHandler):
             info = {k: v for k, v in e.info.items() if isinstance(v, (str, int, float, bool))}
             self._error(404 if e.code == "not_found" else 400, e.code, e.detail, info)
         except sqlite3.Error as e:
-            self._error(500, "damaged_database", str(e))
+            # A busy or locked database (a scan or the index writing at the same moment) is not damage:
+            # say "busy, try again" instead of the damaged-database warning.
+            if sqlite_busy(e):
+                self._error(503, "database_busy", str(e))
+            else:
+                self._error(500, "damaged_database", str(e))
         except Exception as e:
             traceback.print_exc()
             self._error(500, "internal", str(e))
