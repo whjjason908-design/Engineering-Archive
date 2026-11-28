@@ -245,6 +245,18 @@ class PlanApplyTests(unittest.TestCase):
         fresh = [c for c in self.archive.list_cards(state="unclassified") if c["title"] == "fresh"]
         self.assertEqual(len(fresh), 1)
 
+    def test_hand_picked_card_edited_after_the_preview_is_a_conflict(self):
+        card = self.archive.save({"title": "Inbox card", "summary": "mine", "organize_state": "unclassified"})
+        p = self.plan({"title": "AI", "summary": "from the assistant"})
+        listed = next(c for c in p["inbox"] if c["id"] == card["id"])
+        self.assertEqual(listed["revision"], card["revision"])
+        edited = self.archive.save({"title": "Inbox card", "summary": "edited after the preview"}, card["id"], card["revision"])
+        results = ai_import.apply(self.archive, p, {0: {"action": "update", "card": card["id"], "revision": listed["revision"]}})
+        self.assertEqual((results[0]["ok"], results[0]["error"]), (False, "conflict"))
+        self.assertEqual(self.archive.get(card["id"])["summary"], "edited after the preview")
+        results = ai_import.apply(self.archive, p, {0: {"action": "update", "card": card["id"], "revision": edited["revision"]}})
+        self.assertTrue(results[0]["ok"], results)
+
     def test_stale_revision_is_a_conflict_and_others_still_import(self):
         f = str(self.files / "review.txt")
         card = self.archive.save({"title": "Done", "attachments": [{"path": f}]})

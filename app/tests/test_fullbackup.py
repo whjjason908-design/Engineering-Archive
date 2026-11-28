@@ -111,6 +111,46 @@ class FullBackupTests(unittest.TestCase):
         self.assertEqual(len({a["saved_copy"]["sha256"] for a in detail["attachments"]}), 1)
         self.assertIsNone(restored.card({"id": self.card["id"]})["card"]["attachments"][0]["saved_copy"])
 
+    def register(self, sha, path="C:/fictional/report.xlsx"):
+        import sqlite3
+        from contextlib import closing
+        with closing(sqlite3.connect(self.archive.path)) as con, con:
+            con.execute("INSERT INTO file_versions VALUES (?,?,?,?,?,?)", (path.lower(), path, sha, 1, 1, "2026-01-01T00:00:00+00:00"))
+
+    def test_saved_copy_gone_from_the_vault_is_reported_not_passed(self):
+        kept = self.add_vault_blob(b"kept copy")
+        self.register(kept, "C:/fictional/kept.xlsx")
+        self.register("ab" * 32, "C:/fictional/lost.xlsx")                 # listed, file no longer there
+        r = fullbackup.create(self.archive, self.out, "test")
+        self.assertEqual((r["vault_files"], r["vault_missing"], r["vault_missing_files"]), (1, 1, ["C:/fictional/lost.xlsx"]))
+        self.assertEqual(fullbackup.check(r["path"])["vault_missing"], 1)
+        folder, _ = fullbackup.restore(r["path"], self.dir / "Data")      # said up front: still restorable
+        self.assertTrue((folder / "vault" / kept[:2] / kept).is_file())
+
+    def test_zip_missing_a_promised_copy_fails_the_check(self):
+        sha = self.add_vault_blob()
+        self.register(sha)
+        good = Path(fullbackup.create(self.archive, self.out, "test")["path"])
+        cut = self.dir / "cut.zip"
+        with zipfile.ZipFile(good) as src, zipfile.ZipFile(cut, "w") as z:
+            for n in src.namelist():
+                if not n.startswith("vault/"):
+                    z.writestr(n, src.read(n))
+        with self.assertRaises(ArchiveError) as e:
+            fullbackup.check(cut)
+        self.assertEqual(e.exception.code, "backup_invalid")
+        # An older backup without the list: the database's own list still catches it on restore.
+        old = self.dir / "old.zip"
+        with zipfile.ZipFile(cut) as src, zipfile.ZipFile(old, "w") as z:
+            m = json.loads(src.read("manifest.json"))
+            for k in ("vault_sha256", "vault_missing", "vault_missing_files"):
+                m.pop(k)
+            m["vault_files"] = 0
+            z.writestr("manifest.json", json.dumps(m)); z.writestr(DB_NAME, src.read(DB_NAME))
+        with self.assertRaises(ArchiveError):
+            fullbackup.restore(old, self.dir / "Data")
+        self.assertEqual([p for p in (self.dir / "Data").iterdir()] if (self.dir / "Data").exists() else [], [])
+
     def test_damaged_or_foreign_zips_are_refused_and_leave_nothing(self):
         r = fullbackup.create(self.archive, self.out, "test")
         good = Path(r["path"])

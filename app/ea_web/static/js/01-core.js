@@ -2,6 +2,7 @@
    One of the interface scripts in static/js, loaded in order by index.html into one shared scope
    (see CLAUDE.md). Every piece of user or file text is inserted as text, never as HTML. */
 'use strict';
+const MAX_CARD_FILES = 300;   // files on one card; same limit as store.MAX_CARD_FILES
 const pad2 = (n) => String(n).padStart(2, '0');
 
 // ---------------------------------------------------------------- utilities

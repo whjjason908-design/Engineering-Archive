@@ -189,12 +189,12 @@ function renderEditor() {
     const r = await api('/api/intake/expand', { paths: [typed] });
     const folder = r.items.find((it) => it.kind === 'folder');
     if (folder) {
-      const room = Math.max(0, 100 - S.draft.attachments.length);
+      const room = Math.max(0, MAX_CARD_FILES - S.draft.attachments.length);
       const files = folder.files.slice(0, room), left = folder.files.length - files.length + (folder.more || 0);
-      if (!files.length) { toast(folder.files.length ? L('這張卡片已有 100 份附件。', 'This card already has 100 files.') : L('這個資料夾裡沒有檔案。', 'This folder has no files.'), 'error'); return; }
+      if (!files.length) { toast(folder.files.length ? L(`這張卡片已有 ${MAX_CARD_FILES} 份附件。`, `This card already has ${MAX_CARD_FILES} files.`) : L('這個資料夾裡沒有檔案。', 'This folder has no files.'), 'error'); return; }
       addPaths(files);
       toast(L(`已加入資料夾「${folder.name}」裡的 ${files.length} 份檔案。`, `Added ${files.length} files from “${folder.name}”.`)
-        + (left ? L(`另有 ${left} 份超過一張卡片 100 份的上限，沒有加入；檔案很多的資料夾建議改用「監看來源」。`, ` ${left} more did not fit (a card holds 100); for large folders use Watched folders.`) : ''));
+        + (left ? L(`另有 ${left} 份超過一張卡片 ${MAX_CARD_FILES} 份的上限，沒有加入；檔案很多的資料夾建議改用「監看來源」。`, ` ${left} more did not fit (a card holds ${MAX_CARD_FILES}); for large folders use Watched folders.`) : ''));
     } else addPaths([typed]);
     pathInput.value = ''; renderEditor();
   });

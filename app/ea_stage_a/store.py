@@ -73,6 +73,7 @@ def text(value, limit):
 # FOLDER_SHA + a hash of the names inside (not their contents), its size the number of files in it and mtime_ns the
 # folder's own time. No schema change; everything that would read, copy or compare file contents skips these rows.
 FOLDER_SHA = "folder:"
+MAX_CARD_FILES = 300              # files on one card: saving, merging and AI import share this limit (1.9.9)
 MAX_FOLDER_NAMES = 20_000          # names remembered for search; a bigger folder is cut there
 _SKIP_NAMES = frozenset((".git", "__pycache__", "desktop.ini", "thumbs.db", ".ds_store"))
 
@@ -626,7 +627,7 @@ class Archive:
                     raise ArchiveError('conflict')
                 cards[cid] = c
             keep, others = cards[main], [cards[c[0]] for c in choices if c[0] != main]
-            if sum(len(c['attachments']) for c in cards.values()) > 300:
+            if sum(len(c['attachments']) for c in cards.values()) > MAX_CARD_FILES:
                 raise ArchiveError('merge_selection')
             seen = {os.path.normcase(a['path']) for a in keep['attachments']}
             notes = [keep['notes']] if keep['notes'] else []
@@ -750,7 +751,19 @@ class Archive:
 
     @staticmethod
     def _load_cards(con, card_id=None):
-        """All cards (newest first) or one card, each with attachments, tags and categories in order."""
+        """All cards (newest first) or one card, each with attachments, tags and categories in order.
+        The four queries share one read transaction (1.9.9): a scan adding a card between them must not
+        leave an attachment whose card was not read (KeyError)."""
+        if con.in_transaction:
+            return Archive._read_cards(con, card_id)
+        con.execute("BEGIN")
+        try:
+            return Archive._read_cards(con, card_id)
+        finally:
+            con.commit()
+
+    @staticmethod
+    def _read_cards(con, card_id=None):
         where, args = ("WHERE id=?", (card_id,)) if card_id else ("", ())
         cards = {r["id"]: {**dict(r), "tags": [], "categories": [], "attachments": []}
                  for r in con.execute(f"SELECT * FROM cards {where} ORDER BY updated_at DESC,rowid DESC", args)}
@@ -794,7 +807,7 @@ class Archive:
             raise ArchiveError("invalid_state")
         tags = normalize_tags(data.get("tags", []))
         specs = data.get("attachments", [])
-        if not isinstance(specs, list) or len(specs) > 100:
+        if not isinstance(specs, list) or len(specs) > MAX_CARD_FILES:
             raise ArchiveError("invalid_attachments")
         old = self.get(card_id) if card_id else None
         # A caller that does not yet expose categories must not erase them.

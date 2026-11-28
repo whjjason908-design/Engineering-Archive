@@ -333,7 +333,8 @@ def plan(archive, raw, base=None):
     }
     summary["new_tags"] = [{"group": g, "name": n} for g, n in summary["new_tags"]]
     # Inbox cards an entry can be pointed at by hand when the AI left out the code.
-    inbox = [{"id": c["id"], "code": card_code(c["id"]), "title": c["title"], "files": [a["name"] for a in c["attachments"]][:5]}
+    inbox = [{"id": c["id"], "code": card_code(c["id"]), "title": c["title"], "revision": c["revision"],
+              "files": [a["name"] for a in c["attachments"]][:5]}
              for c in archive.list_cards(state="unclassified")[:300]]
     return {"items": items, "summary": summary, "warnings": top_warnings,
             "base": str(base) if base else None, "inbox": inbox}
@@ -396,10 +397,10 @@ def apply(archive, preview, choices, *, review=False):
             if item["action"] == "invalid":
                 raise ArchiveError(item["error"] or "invalid_request")
             if action == "update" and isinstance(choice.get("card"), str):
-                # Pointed at a card by hand in the preview.
+                # Pointed at a card by hand in the preview. The revision sent with it is the one the preview
+                # listed (1.9.9): the card changed since then (its summary edited, say) -> conflict, not overwritten.
                 chosen = archive.get(choice["card"])
                 item = {**item, "target": {"id": chosen["id"], "revision": chosen["revision"]}}
-                choice = {**choice, "revision": None}
             if action not in ("new", "update") or (action == "update" and not item["target"]):
                 raise ArchiveError("invalid_request")
             paths = [f["path"] for f in item["files"] if f.get("path") and f.get("problem") != "file_moved"]

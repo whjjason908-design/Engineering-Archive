@@ -193,15 +193,16 @@ function renderResultsNow() {
       return node;
     });
     S.cardNodes = next;
+    const drawn = nodes.length;              // cards only: the list view's header row below is not a card
     if (S.view === 'list') {
       S.listHead = S.listHead && S.listHead.dataset.lang === S.lang ? S.listHead
         : h('div', { class: 'row-head', 'data-lang': S.lang }, h('span', { text: L('類型', 'Type') }), h('span', { text: L('日期', 'Date') }),
           h('span', { text: L('標題 · 內容', 'Title · contents') }), h('span', { text: L('分類 · 標籤', 'Category · tags') }), h('span'));
       nodes.unshift(S.listHead);
     }
-    if (nodes.length < S.cards.length) {
+    if (drawn < S.cards.length) {
       S.moreNode = S.moreNode || h('div', { class: 'more-cards', 'aria-hidden': 'true' });
-      S.moreNode.textContent = L(`還有 ${S.cards.length - nodes.length} 張…`, `${S.cards.length - nodes.length} more…`);
+      S.moreNode.textContent = L(`還有 ${S.cards.length - drawn} 張…`, `${S.cards.length - drawn} more…`);
       nodes.push(S.moreNode);
     }
     if (grid.children.length !== nodes.length || nodes.some((n, i) => grid.children[i] !== n)) fill(grid, ...nodes);

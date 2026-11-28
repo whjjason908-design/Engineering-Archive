@@ -26,6 +26,17 @@ class Base(unittest.TestCase):
 
 
 class ExtractionTests(Base):
+    def test_nothing_to_forget_keeps_the_search_cache(self):
+        import tempfile
+        from ea_stage_a.content import ContentIndex
+        with tempfile.TemporaryDirectory(prefix="ea-cache-") as d:
+            index = ContentIndex(d)
+            index._cache[("ripple", 1)] = {"cached": True}
+            index.forget([])
+            self.assertIn(("ripple", 1), index._cache)
+            index.forget(["0" * 32])                          # something to forget: cache cleared
+            self.assertEqual(index._cache, {})
+
     def test_decoding(self):
         self.assertEqual(decode_text("溫度 ok".encode("utf-8")), "溫度 ok")
         self.assertEqual(decode_text(b"\xef\xbb\xbf" + "溫度".encode("utf-8")), "溫度")

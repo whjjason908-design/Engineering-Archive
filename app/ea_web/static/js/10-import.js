@@ -215,7 +215,8 @@ async function applyImport() {
   const imp = S.imp, choices = {};
   for (const it of imp.preview.items) {
     const a = imp.choices[it.index];
-    if (a && a !== 'skip') choices[it.index] = imp.assign[it.index] && a === 'update' ? { action: 'update', card: imp.assign[it.index] }
+    const hand = imp.assign[it.index] && (imp.preview.inbox || []).find((c) => c.id === imp.assign[it.index]);
+    if (a && a !== 'skip') choices[it.index] = imp.assign[it.index] && a === 'update' ? { action: 'update', card: imp.assign[it.index], revision: hand ? hand.revision : undefined }
       : { action: a, revision: a === 'update' ? it.target.revision : undefined };
     if (choices[it.index] && imp.edits[it.index]) {
       commitImportDraft(it.index);
@@ -233,4 +234,4 @@ async function applyImport() {
 }
 const ERRS = { conflict: ['預覽之後這張卡片被改過，沒有覆蓋。請重新讀取 JSON。', 'The card changed after the preview; nothing was overwritten. Load the JSON again.'],
   missing: ['檔案不見了。', 'A file is missing.'], unreadable: ['檔案讀不到。', 'A file could not be read.'], internal_attachment: ['不能連結資料庫自己的檔案。', 'Cannot link the archive’s own files.'],
-  invalid_attachments: ['附件超過 100 份。', 'Over 100 files.'], entry_empty: ['沒有內容。', 'Empty entry.'], entry_not_object: ['不是卡片格式。', 'Not a card.'] };
+  invalid_attachments: ['附件超過 300 份。', 'Over 300 files.'], entry_empty: ['沒有內容。', 'Empty entry.'], entry_not_object: ['不是卡片格式。', 'Not a card.'] };

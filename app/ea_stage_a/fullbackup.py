@@ -7,6 +7,7 @@ backups/. Original files that only have a link are NOT in the zip; the card keep
 
 Restore never touches an existing archive: it always unpacks into a fresh folder and opens that.
 """
+from contextlib import closing
 from datetime import datetime
 import hashlib
 import json
@@ -95,6 +96,12 @@ def _write_blob(z, sha, path):
         raise ArchiveError("backup_invalid", f"saved content {sha[:12]} changed during backup or is damaged")
 
 
+def _registered(db_path):
+    """sha256 -> one path, for every saved copy the database says exists."""
+    with closing(sqlite3.connect(db_path)) as con:
+        return {sha: path for sha, path in con.execute("SELECT sha256, min(path) FROM file_versions GROUP BY sha256")}
+
+
 def create(archive, dest_dir, app_version, *, now=None, progress=None):
     """Write <dest_dir>/EngineeringArchive-backup-<time>.zip and return its path and summary."""
     dest_dir = Path(dest_dir)
@@ -120,10 +127,15 @@ def create(archive, dest_dir, app_version, *, now=None, progress=None):
         except sqlite3.Error as e:
             raise ArchiveError("damaged_database", str(e)) from e
         dropped, dropped_missing = _include_dropped(db_copy, archive.directory.parent / "Dropped", blobs)
+        # Saved copies the database lists but the vault folder no longer has (1.9.9). They are already gone
+        # from this PC, so the backup cannot hold them; it is still made, but says so instead of passing as complete.
+        missing = {sha: path for sha, path in _registered(db_copy).items() if sha not in blobs}
         manifest = {"format": FORMAT, "version": 1, "app": app_version, "created": (now or datetime.now()).astimezone().isoformat(timespec="seconds"),
                     "source": str(archive.directory), "database_sha256": _sha256(db_copy), **info,
                     "vault_files": len(blobs), "vault_bytes": sum(p.stat().st_size for p in blobs.values()),
-                    "dropped_files": dropped, "dropped_missing": dropped_missing}
+                    "dropped_files": dropped, "dropped_missing": dropped_missing,
+                    "vault_sha256": sorted(blobs), "vault_missing": len(missing),
+                    "vault_missing_files": sorted(missing.values())[:50]}
         try:
             with zipfile.ZipFile(part, "w", allowZip64=True) as z:
                 z.writestr("manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2), zipfile.ZIP_DEFLATED)
@@ -167,6 +179,14 @@ def check(path):
                     h.update(chunk)
             if h.hexdigest() != manifest.get("database_sha256"):
                 raise ArchiveError("backup_invalid", "database checksum differs")
+            inside = {n.rsplit("/", 1)[1] for n in names if n.startswith(VAULT + "/")}
+            promised = manifest.get("vault_sha256")
+            if isinstance(promised, list):                     # 1.9.9+: every listed copy must be inside
+                gone = set(promised) - inside
+                if gone:
+                    raise ArchiveError("backup_invalid", f"{len(gone)} saved copies missing from the zip")
+            elif isinstance(manifest.get("vault_files"), int) and len(inside) < manifest["vault_files"]:
+                raise ArchiveError("backup_invalid", "saved copies missing from the zip")
             bad = z.testzip()
             if bad:
                 raise ArchiveError("backup_invalid", f"damaged entry {bad!r}")
@@ -202,6 +222,12 @@ def restore(path, parent, *, now=None):
         try:
             if con.execute("PRAGMA quick_check").fetchone()[0] != "ok":
                 raise ArchiveError("backup_invalid", "database check failed")
+            # Every copy the restored database lists is in the zip, or the backup said up front it was missing.
+            listed = {r[0] for r in con.execute("SELECT DISTINCT sha256 FROM file_versions")}
+            present = {p.name for p in (work / VAULT).glob("??/*")} if (work / VAULT).is_dir() else set()
+            unexplained = len(listed - present) - int(manifest.get("vault_missing") or 0)
+            if unexplained > 0:
+                raise ArchiveError("backup_invalid", f"{unexplained} saved copies listed in the database are not in the zip")
             # Settings that point at this PC's folders still apply; slide covers and the content
             # index are rebuilt on their own.
         finally:

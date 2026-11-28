@@ -376,6 +376,8 @@ class Session:
             known = self.imports.get(b["id"])
             if not known:
                 raise ArchiveError("import_expired")
+            if known.get("archive") != str(a.path):
+                raise ArchiveError("import_expired")
             raw, base = known["raw"], known["base"]
         elif b.get("source") == "text":
             raw, base = b.get("text"), None
@@ -411,14 +413,14 @@ class Session:
         preview = ai_import.plan(a, raw, base)
         pid = b.get("id") or secrets.token_hex(8)
         self.imports = {k: v for k, v in list(self.imports.items())[-4:]}  # keep a few, not forever
-        self.imports[pid] = {"raw": raw, "base": base, "preview": preview}
+        self.imports[pid] = {"raw": raw, "base": base, "preview": preview, "archive": str(a.path)}
         return {"id": pid, **preview}
 
     def import_apply(self, b):
         a = self.need()
         known = self.imports.get(b.get("id"))
-        if not known:
-            raise ArchiveError("import_expired")
+        if not known or known.get("archive") != str(a.path):
+            raise ArchiveError("import_expired")      # made in another archive: preview again here
         choices = b.get("choices")
         if not isinstance(choices, dict):
             raise ArchiveError("invalid_request")
@@ -1408,6 +1410,7 @@ class Session:
             if self.inbox:
                 self.inbox.cancel.set()
             self.archive, self.inbox = archive, Inbox(archive)
+            self.imports = {}                  # previews belong to the archive they were made in (1.9.9)
             self.content = ContentIndex(archive.directory)
             self.render_cache = renders.RenderCache(archive.directory)
             self.render_stalled = None
