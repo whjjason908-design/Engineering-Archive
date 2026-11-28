@@ -45,3 +45,19 @@ python app/tools/build_package.py 1.9.7 ../ea-release
 - [架構](app/docs/ARCHITECTURE.md)
 - [更新紀錄](app/docs/CHANGELOG.md)
 - [第三方套件](app/vendor/README.md)
+
+## 授權
+
+本專案採用 [MIT License](LICENSE)。
+
+以下中文說明僅供參考，以 LICENSE 的英文條款為準：
+
+1. 本軟體免費開源，採用 MIT 授權。你可以自由使用、複製、修改、合併、發布、
+再授權或販售本軟體，條件是所有副本或主要部分都須保留上方的版權聲明與授權條款。
+
+2. 本軟體依「現狀」提供，不附帶任何明示或默示的保證。本軟體只以唯讀方式讀取
+你的原始檔案，但仍請自行定期備份重要資料；作者不對使用本軟體造成的任何損失
+（包括資料遺失）負責。
+
+3. 內附的第三方元件（Python 執行環境、pypdf、KaTeX 等）各自適用其原本的授權，
+詳見 THIRD_PARTY_LICENSES.txt。
