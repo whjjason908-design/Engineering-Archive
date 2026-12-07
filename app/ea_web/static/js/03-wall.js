@@ -24,7 +24,7 @@ function renderWall() {
   // The selection bar is carried over to the new header (not made again), so that going from the inbox to the
   // wall folds it away (renderBatch → barOut) instead of it vanishing with the old header.
   const batch = $('batch') || h('div', { id: 'batch', class: 'batch', hidden: true });
-  const titles = { all: [L('工作牆', 'Work wall'), 'WORK WALL'], unclassified: [L('收件匣', 'Inbox'), 'INBOX'], ignored: [L('已忽略', 'Ignored'), 'IGNORED'] }[S.stateFilter];
+  const titles = { all: [L('工作牆', 'Work wall'), 'WORK WALL'], classified: [L('工作牆', 'Work wall'), 'WORK WALL'], unclassified: [L('收件匣', 'Inbox'), 'INBOX'], ignored: [L('已忽略', 'Ignored'), 'IGNORED'] }[S.stateFilter];
   const search = h('input', { id: 'search', class: 'search-input', type: 'search', value: S.query, autocomplete: 'off',
     placeholder: L('搜尋標題、筆記、標籤、分類、檔名、資料夾，以及附件裡的文字', 'Search titles, notes, tags, categories, file and folder names, and the text inside files'),
     'aria-label': L('搜尋', 'Search') });
@@ -57,6 +57,16 @@ function renderWall() {
   const sort = h('select', { class: 'select', 'aria-label': L('排序', 'Sort'),
     onchange: async (e) => { S.filters.sort = e.target.value; await guard(async () => { await loadCards(true); renderResults(); }); } },
   SORTS().map(([v, t]) => h('option', { value: v, selected: f.sort === v ? '' : null }, t)));
+  // 全部 / 只看已整理: the wall with or without the cards still in the inbox; remembered per archive.
+  const wallScope = () => h('div', { class: 'segs', role: 'group', 'aria-label': L('工作牆範圍', 'Wall scope') },
+    [[false, L('全部', 'All'), L('已整理和收件匣裡的卡片', 'Organized cards and inbox cards')],
+     [true, L('已整理', 'Organized'), L('只列已完成整理的卡片', 'Only cards marked classified')]].map(([only, label, tip]) =>
+      h('button', { class: 'seg seg-text' + (S.wallOnly === only ? ' seg-on' : ''), type: 'button', title: tip, 'aria-pressed': S.wallOnly === only ? 'true' : 'false',
+        onclick: async () => {
+          if (S.wallOnly === only) return;
+          S.wallOnly = only; S.stateFilter = wallState(); S.selected.clear();
+          await guard(async () => { await api('/api/settings', { wall_only: only }); await loadCards(true); renderAll(); });
+        } }, label)));
   const viewBtn = (mode, name, label) => h('button', { class: 'seg' + (viewKind() === mode ? ' seg-on' : ''), type: 'button', 'aria-label': label, title: label, 'data-view': mode,
     onclick: async () => { S.view = mode; renderResults(); renderWallHeadState(); guard(() => api('/api/settings', { view: mode })); } }, icon(name));
   fill(wall, 
@@ -76,7 +86,7 @@ function renderWall() {
         filterButton('kinds', L('類型', 'Types'), f.kinds.length),
         filterButton('folders', L('資料夾', 'Folders'), f.folders.length),
         filterButton('date', L('日期', 'Dates'), f.date_from || f.date_to)),
-      h('div', { class: 'toolbar-group' }, sort,
+      h('div', { class: 'toolbar-group' }, isWall() ? wallScope() : null, sort,
         h('div', { id: 'view-toggle', class: 'segs' }, viewBtn('compact', 'grid', L('大卡片', 'Large cards')), viewBtn('dense', 'dense', L('精簡（字多的簡報與文件不放封面）', 'Compact (no covers for text-heavy decks and documents)')), viewBtn('list', 'list', L('清單檢視', 'List view'))))),
     h('div', { id: 'active', class: 'active-filters' }),
     batch,
@@ -163,8 +173,9 @@ function renderResultsNow() {
     const text = filtered ? L('沒有符合條件的卡片。', 'No cards match.')
       : S.stateFilter === 'unclassified' ? L('收件匣是空的。監看資料夾發現的新檔案會出現在這裡。', 'The inbox is empty. New files from watched folders appear here.')
         : S.stateFilter === 'ignored' ? L('沒有已忽略的卡片。', 'No ignored cards.')
+          : S.stateFilter === 'classified' && (S.overview.counts || {}).unclassified ? L('還沒有整理好的卡片。收件匣裡的卡片按「完成整理」後會出現在這裡；也可以切回「全部」一起看。', 'No organized cards yet. Cards appear here once marked classified in the inbox; or switch back to All.')
           : L('還沒有卡片。按「新增內容」建立第一張，或到「監看來源」加入資料夾。', 'No cards yet. Use Add content, or add a folder under Watched.');
-    const c = S.overview.counts || {}, brandNew = !filtered && S.stateFilter === 'all' && !((c.classified || 0) + (c.unclassified || 0) + (c.ignored || 0));
+    const c = S.overview.counts || {}, brandNew = !filtered && isWall() && !((c.classified || 0) + (c.unclassified || 0) + (c.ignored || 0));
     // 1.8.7: the reason is written out (it used to be only a tooltip), and when search or filters left nothing,
     // one button clears them all.
     const clearAll = async () => {

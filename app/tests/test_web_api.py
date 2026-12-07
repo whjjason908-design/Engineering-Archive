@@ -108,6 +108,22 @@ class WebApiTests(unittest.TestCase):
         self.assertEqual(e.exception.code, "import_expired")
         self.assertEqual(other.list_cards(state=None), [])
 
+    def test_wall_can_list_organized_cards_only(self):
+        done = self.new_card(title="Fictional organized note")
+        inbox = self.new_card(title="Fictional inbox note")
+        self.call("/api/card/state", {"id": inbox["id"], "revision": inbox["revision"], "state": "unclassified"})
+        titles = lambda state: sorted(c["title"] for c in self.call("/api/cards?state=" + state)[1]["cards"])
+        self.assertEqual(titles("all"), sorted([done["title"], inbox["title"]]))
+        self.assertEqual(titles("classified"), [done["title"]])
+        self.assertFalse(self.call("/api/overview")[1]["wall_only"])          # default: the wall shows both
+        self.assertEqual(self.call("/api/settings", {"wall_only": True})[0], 200)
+        self.assertTrue(self.call("/api/overview")[1]["wall_only"])
+        status, body, _ = self.call("/api/views/save", {"name": "Organized", "state": "classified", "query": "", "filters": {}})
+        self.assertEqual(status, 200, body)
+        self.assertEqual(body["views"][-1]["state"], "classified")
+        self.call("/api/settings", {"wall_only": False})
+        self.assertFalse(self.call("/api/overview")[1]["wall_only"])
+
     def test_requires_secret_and_local_host(self):
         self.assertEqual(self.call("/api/overview", cookie=False)[0], 403)
         self.assertEqual(self.call("/", cookie=False)[0], 403)

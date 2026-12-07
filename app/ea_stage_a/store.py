@@ -960,7 +960,7 @@ class Archive:
 
     # ---- saved views: a search and its filters kept under a name, shown in the side rail ----
     MAX_VIEWS = 30
-    VIEW_STATES = ("all", "unclassified", "ignored")
+    VIEW_STATES = ("all", "classified", "unclassified", "ignored")   # classified: the wall without the inbox
 
     RECENT = 5
 

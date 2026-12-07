@@ -652,7 +652,8 @@ class Session:
                 "palette": palette if palette in PALETTES else "orange",
                 "style": style if style in STYLES else "standard",
                 "counts": counts, "categories": categories, "options": options, "scan": self.scan_view(), "views": a.saved_views(),
-                "recent": a.recent_cards()[:a.RECENT], "recent_open": a.setting("ui:recent", "open") != "closed"}
+                "recent": a.recent_cards()[:a.RECENT], "recent_open": a.setting("ui:recent", "open") != "closed",
+                "wall_only": a.setting("ui:wall", "all") == "classified"}
 
     def pulse(self, _=None):
         if self.archive is None:
@@ -1311,6 +1312,9 @@ class Session:
                 raise ArchiveError("invalid_setting")
             with a._db() as con:
                 con.execute("INSERT OR REPLACE INTO settings VALUES (?,?)", ("ui:palette", b["palette"]))
+        if "wall_only" in b:                    # the wall lists organized cards only (inbox cards stay in the inbox)
+            with a._db() as con:
+                con.execute("INSERT OR REPLACE INTO settings VALUES (?,?)", ("ui:wall", "classified" if b["wall_only"] else "all"))
         if "recent_open" in b:
             with a._db() as con:
                 con.execute("INSERT OR REPLACE INTO settings VALUES (?,?)", ("ui:recent", "open" if b["recent_open"] else "closed"))

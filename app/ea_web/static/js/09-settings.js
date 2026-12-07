@@ -89,7 +89,7 @@ function archiveList() {
   return h('div', { class: 'files' }, rows.length ? rows : h('p', { class: 'hint', text: L('Data 資料夾裡還沒有資料庫。', 'No archives in the Data folder yet.') }));
 }
 async function afterSwitch() {
-  Object.assign(S, { route: 'wall', stateFilter: 'all', query: '', detailId: null, detail: null, draft: null });
+  Object.assign(S, { route: 'wall', stateFilter: 'all', wallSeen: false, query: '', detailId: null, detail: null, draft: null });
   S.selected.clear(); Object.assign(S.filters, { categories: [], uncategorized: false, tags: [], kinds: [], folders: [], date_from: '', date_to: '', sort: 'updated' });
   excerptCache.clear();
   await guard(() => refresh()); toast(L('已開啟資料庫。', 'Archive opened.'));
