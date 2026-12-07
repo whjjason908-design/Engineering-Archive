@@ -117,6 +117,9 @@ Chinese first, English second (every string goes through `L('中文', 'English')
   pair to its table when a converted word reads wrong) and `en`. Write every `L(zh, en)` in Traditional Chinese.
 - **Standalone package**: `runtime/` (Python embeddable) and `EngineeringArchive.exe` exist only in the release zip
   (git-ignored). The `.cmd` launchers try `runtime\python.exe`, then `py -3`, then `python`, each run once.
+- **Wall scope (1.9.9)**: the wall is `S.stateFilter` `'all'` (organized + inbox) or `'classified'` (organized only),
+  chosen by the 全部／已整理 switch and remembered per archive (`ui:wall`, overview `wall_only`). Use `isWall()` /
+  `wallState()` from `02-shell.js` wherever code means "the wall", never `stateFilter === 'all'` alone.
 - **Card listing (1.9.9)**: `Archive._load_cards` runs its four queries in one read transaction (`_read_cards` does the work);
   keep any new per-card query inside it. One file limit per card: `store.MAX_CARD_FILES` (300) and `MAX_CARD_FILES` in
   `01-core.js`; save, merge, drop, folder add and AI import all use it.

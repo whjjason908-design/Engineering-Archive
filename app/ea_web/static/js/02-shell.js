@@ -9,9 +9,15 @@ function applyChrome() {
   document.documentElement.dataset.style = S.style || 'standard';
   document.documentElement.lang = S.lang === 'zh-TW' ? 'zh-Hant' : S.lang === 'zh-CN' ? 'zh-Hans' : 'en';
 }
+// The wall is stateFilter 'all' (organized and inbox cards) or 'classified' (organized only, "只看已整理").
+const wallState = () => (S.wallOnly ? 'classified' : 'all');
+const isWall = () => S.stateFilter === 'all' || S.stateFilter === 'classified';
 async function loadOverview() {
   const o = await api('/api/overview');
   S.overview = o; S.rev = o.data_rev; S.lang = o.language; S.view = o.view; S.theme = o.theme; S.palette = o.palette || 'orange'; S.style = o.style || 'standard';
+  S.wallOnly = !!o.wall_only;
+  // The first overview of an archive puts the wall in the remembered mode; after that the user's choice stands.
+  if (!S.wallSeen && o.archive) { S.wallSeen = true; if (S.stateFilter === 'all' && S.wallOnly) S.stateFilter = 'classified'; }
   applyChrome();
   return o;
 }
@@ -251,7 +257,7 @@ function renderRail() {
       onclick: async () => {
         if (S.route === 'editor' && !(await leaveEditor())) return;
         S.filters.categories = one === cat.name && onWall ? [] : [cat.name];
-        if (!onWall) S.stateFilter = 'all';          // in the inbox or ignored list, filter there instead of jumping to the wall
+        if (!onWall) S.stateFilter = wallState();    // in the inbox or ignored list, filter there instead of jumping to the wall
         const from = S.route;
         S.route = 'wall'; S.selected.clear();
         await pageSlide(from, 'wall', () => guard(async () => { await loadCards(true); renderAll(); }));
@@ -273,7 +279,7 @@ function renderRail() {
   fill(rail, 
     brand,
     h('div', { class: 'rail-group' }, h('div', { class: 'micro rail-title', text: L('工作空間', 'WORKSPACE') }),
-      navButton(L('工作牆', 'Work wall'), c.classified + c.unclassified, onWall && S.stateFilter === 'all', setState('all'), false, 'wall', 'classified'),
+      navButton(L('工作牆', 'Work wall'), S.wallOnly ? c.classified : c.classified + c.unclassified, onWall && isWall(), setState(wallState()), false, 'wall', 'classified'),
       navButton(L('收件匣', 'Inbox'), c.unclassified, onWall && S.stateFilter === 'unclassified', setState('unclassified'), true, 'tray', 'unclassified'),
       navButton(L('已忽略', 'Ignored'), c.ignored, onWall && S.stateFilter === 'ignored', setState('ignored'), false, 'hidden', 'ignored'),
       c.trash ? navButton(L('最近刪除', 'Recently deleted'), c.trash, S.route === 'trash', () => go('trash'), false, 'bin') : null),
