@@ -164,6 +164,44 @@ class WatchRuleTests(unittest.TestCase):
             with self.subTest(bad=bad), self.assertRaises(ArchiveError):
                 self.s.watch_folder_rules({"id": root["id"], "rules": bad})
 
+    def test_changed_defaults_can_switch_cards_already_collected(self):
+        """1.9.10: new settings apply only to new files, or also swap the old ones on collected cards."""
+        self.s.watch_add({"path": str(self.src)})
+        root = self.s.watch()["roots"][0]
+        base = {"id": root["id"], "classify": False, "group": "file", "keep": False}
+        self.s.watch_defaults({**base, "categories": ["Old project"], "tags": [{"name": "old", "group": "專案"}]})
+        self.scan()
+        card = lambda name: next(c for c in self.s.archive.list_cards(state=None) if c["attachments"][0]["name"] == name)
+        mine = card("b.csv")                                                     # a tag added by hand stays
+        self.s.archive.save({"title": mine["title"], "tags": mine["tags"] + [{"name": "mine", "group": ""}],
+                             "categories": mine["categories"], "attachments": [{"id": x["id"]} for x in mine["attachments"]]},
+                            mine["id"], mine["revision"])
+        ignored = card("notes.md")
+        self.s.archive.set_organize_state(ignored["id"], "ignored", ignored["revision"])
+        # only new files: collected cards keep the old defaults
+        w = self.s.watch_defaults({**base, "categories": ["New project"], "tags": [{"name": "new", "group": "專案"}], "existing": "new"})
+        self.assertEqual(w["changed"], 0)
+        self.assertEqual(card("a.txt")["categories"], ["Old project"])
+        self.s.watch_defaults({**base, "categories": ["Old project"], "tags": [{"name": "old", "group": "專案"}], "existing": "new"})   # back again
+        # switch: old ones off, new ones on, the rest kept, ignored cards untouched
+        w = self.s.watch_defaults({**base, "categories": ["New project"], "tags": [{"name": "new", "group": "專案"}, {"name": "kept", "group": ""}],
+                                   "existing": "replace"})
+        self.assertEqual(w["changed"], 5)
+        b = card("b.csv")
+        self.assertEqual((b["categories"], sorted(x["name"] for x in b["tags"])), (["New project"], ["kept", "mine", "new"]))
+        n = next(c for c in self.s.archive.list_cards(state="ignored") if c["attachments"][0]["name"] == "notes.md")
+        self.assertEqual((n["organize_state"], n["categories"], [x["name"] for x in n["tags"]]), ("ignored", ["Old project"], ["old"]))
+        # running the same settings again changes nothing
+        self.assertEqual(self.s.watch_defaults({**base, "categories": ["New project"], "tags": [{"name": "new", "group": "專案"}, {"name": "kept", "group": ""}],
+                                                "existing": "replace"})["changed"], 0)
+        # subfolder rules swap too: W39's tag replaced, other folders untouched
+        self.s.watch_folder_rules({"id": root["id"], "apply_existing": True, "rules": [{"dir": "W39", "categories": [], "tags": [{"name": "波形", "group": ""}], "classify": False}]})
+        w = self.s.watch_folder_rules({"id": root["id"], "apply_existing": True, "rules": [{"dir": "W39", "categories": [], "tags": [{"name": "頻譜", "group": ""}], "classify": False}]})
+        self.assertEqual(w["changed"], 2)
+        d = card("d.txt")
+        self.assertEqual(sorted(x["name"] for x in d["tags"]), ["kept", "new", "頻譜"])
+        self.assertNotIn("頻譜", [x["name"] for x in card("b.csv")["tags"]])
+
     def test_preview_lists_files_and_add_can_skip_some_and_set_defaults(self):
         p = self.s.watch_preview({"path": str(self.src)})["preview"]
         self.assertTrue(p["files_complete"])

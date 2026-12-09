@@ -1014,6 +1014,9 @@ class Session:
             raise ArchiveError("invalid_state")
         add_categories = normalize_categories(b.get("add_categories", []))
         add_tags = normalize_tags(b.get("add_tags", []))
+        # Removing (1.9.10): exact names; a category's subcategories are separate names and stay.
+        drop_categories = {norm(x) for x in normalize_categories(b.get("remove_categories", []))}
+        drop_tags = {(norm(x["group"]), norm(x["name"])) for x in normalize_tags(b.get("remove_tags", []))}
         delete = bool(b.get("delete"))
         forget = b.get("forget", True) is not False       # deleted watched files stay skipped unless asked otherwise
         comeback = []
@@ -1025,12 +1028,12 @@ class Session:
                     paths = [x["path"] for x in a.get(cid)["attachments"]] if not forget else []
                     a.delete(cid, revision)
                     comeback += paths
-                elif add_categories or add_tags:
+                elif add_categories or add_tags or drop_categories or drop_tags:
                     card = a.get(cid)
                     data = {"title": card["title"], "summary": card["summary"], "notes": card["notes"],
                             "content_date": card["content_date"] or "",
-                            "tags": card["tags"] + add_tags,
-                            "categories": card["categories"] + add_categories,
+                            "tags": [x for x in card["tags"] if (norm(x["group"]), norm(x["name"])) not in drop_tags] + add_tags,
+                            "categories": [c for c in card["categories"] if norm(c) not in drop_categories] + add_categories,
                             "attachments": [{"id": x["id"]} for x in card["attachments"]]}
                     if state:
                         data["organize_state"] = state
@@ -1258,18 +1261,24 @@ class Session:
     def watch_defaults(self, b):
         self.need()
         categories = b.get("categories", [])
-        self.inbox.set_defaults(b.get("id", ""), categories, bool(b.get("classify")), b.get("group", "file"), bool(b.get("keep")),
+        root_id = b.get("id", "")
+        before = self.inbox.defaults(root_id)
+        self.inbox.set_defaults(root_id, categories, bool(b.get("classify")), b.get("group", "file"), bool(b.get("keep")),
                                 tags=b.get("tags"))
+        # existing: "new" (default) leaves collected cards as they are; "replace" swaps the old defaults for the new ones.
+        changed = self.inbox.retag_existing(root_id, before) if b.get("existing") == "replace" else 0
         self.touch()
-        return self.watch()
+        return {**self.watch(), "changed": changed}
 
     def watch_folder_rules(self, b):
         """Subfolder rules: files in a subfolder get these categories and tags (and may skip the inbox)."""
         self.need()
         root_id = b.get("id", "")
-        d = self.inbox.readable(self.inbox.defaults(root_id))
+        before = self.inbox.defaults(root_id)
+        d = self.inbox.readable(before)
         self.inbox.set_defaults(root_id, d["categories"], d["classify"], d["group"], d["keep"], folder_rules=b.get("rules"))
-        changed = self.inbox.apply_rules_to_existing(root_id) if b.get("apply_existing") else 0
+        # apply_existing (1.9.10): cards already collected swap the old rules' categories and tags for the new ones.
+        changed = self.inbox.retag_existing(root_id, before, classify=True) if b.get("apply_existing") else 0
         self.touch()
         return {**self.watch(), "changed": changed}
 

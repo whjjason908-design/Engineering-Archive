@@ -486,6 +486,61 @@ class Inbox:
                 continue
         return changed
 
+    def retag_existing(self, root_id, before, classify=False):
+        """After a folder's defaults or subfolder rules change: cards already collected from it lose the categories and
+        tags the old settings gave them and get the new ones (1.9.10). `before` is defaults() from before the change.
+        Only cards whose files all sit in this folder; ignored cards are left alone; what the old and new settings both
+        give stays. A name the user also added by hand goes too if the old settings gave it. classify: a card the new
+        subfolder rules mark as classified leaves the inbox. Returns how many cards changed."""
+        from .store import norm
+        root = next((r for r in self.roots() if r["id"] == root_id), None)
+        if root is None:
+            raise ArchiveError("not_found")
+        after = self.defaults(root_id)
+        cat_names, tag_names = self._names()
+        base = path_key(root["path"]).rstrip(os.sep) + os.sep
+        tag_key = lambda x: (norm(x["group"]), norm(x["name"]))
+
+        def given(preset, paths):
+            """Category ids, tag ids and classify that the settings give every one of these files."""
+            sets = [self.rules_for(root["path"], preset, p) for p in paths]
+            cats = set.intersection(*(set(c) for c, _, _ in sets))
+            tags = set.intersection(*(set(t) for _, t, _ in sets))
+            return cats, tags, all(k for _, _, k in sets)
+
+        changed = 0
+        for card in self.archive.list_cards(state=None):
+            if card["organize_state"] == "ignored":
+                continue
+            paths = [a["path"] for a in card["attachments"]]
+            if not paths or not all(path_key(p).startswith(base) for p in paths):
+                continue
+            old_c, old_t, _ = given(before, paths)
+            new_c, new_t, new_k = given(after, paths)
+            drop_c = {norm(cat_names[i]) for i in old_c - new_c if i in cat_names}
+            drop_t = {tag_key(tag_names[i]) for i in old_t - new_t if i in tag_names}
+            cats = [c for c in card["categories"] if norm(c) not in drop_c]
+            tags = [x for x in card["tags"] if tag_key(x) not in drop_t]
+            have_c, have_t = {norm(c) for c in cats}, {tag_key(x) for x in tags}
+            cats += [cat_names[i] for i in after["category_ids"] + [i for r in after["folder_rules"] for i in r["category_ids"]]
+                     if i in new_c and i in cat_names and norm(cat_names[i]) not in have_c and not have_c.add(norm(cat_names[i]))]
+            tags += [tag_names[i] for i in after["tag_ids"] + [i for r in after["folder_rules"] for i in r["tag_ids"]]
+                     if i in new_t and i in tag_names and tag_key(tag_names[i]) not in have_t and not have_t.add(tag_key(tag_names[i]))]
+            to_classify = classify and new_k and card["organize_state"] == "unclassified"
+            if cats == card["categories"] and tags == card["tags"] and not to_classify:
+                continue
+            data = {"title": card["title"], "summary": card["summary"], "notes": card["notes"],
+                    "content_date": card["content_date"] or "", "tags": tags[:100], "categories": cats[:30],
+                    "attachments": [{"id": a["id"]} for a in card["attachments"]]}
+            if to_classify:
+                data["organize_state"] = "classified"
+            try:
+                self.archive.save(data, card["id"], card["revision"])
+                changed += 1
+            except ArchiveError:
+                continue
+        return changed
+
     def excluded_inbox_cards(self, root_id):
         """Inbox cards whose files all sit where this folder now leaves out."""
         root = next((r for r in self.roots() if r["id"] == root_id), None)

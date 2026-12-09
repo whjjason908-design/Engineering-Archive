@@ -362,7 +362,11 @@ async function editFolderRules(r) {
       .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
     const rules = (r.defaults.folder_rules || []).map((fr) => ({ ...fr, categories: [...fr.categories], tags: [...fr.tags], draft: { pendingCategory: '', pendingTag: '', pendingGroup: '' } }));
     const box = h('div', { class: 'stack' });
-    const applyNow = h('input', { type: 'checkbox', checked: true });
+    let existing = 'new';
+    const existingBox = h('div', { class: 'stack' });
+    const drawExisting = () => fill(existingBox, choice(L('已經收進來的卡片', 'Cards already collected'), EXISTING_MODES(), existing, (v) => { existing = v; drawExisting(); }),
+      existing === 'replace' ? h('p', { class: 'hint', text: existingHint() + L('勾了「直接完成整理」的規則，也會把收件匣裡符合的卡片完成整理。', ' Rules set to skip the inbox also mark matching inbox cards as classified.') }) : null);
+    drawExisting();
     const block = (fr, i) => {
       const el = h('div', { class: 'rule-block' });
       const draw = () => {
@@ -390,7 +394,7 @@ async function editFolderRules(r) {
     const ok = await dialog(L('子資料夾規則', 'Subfolder rules'), h('div', { class: 'stack' },
       h('div', { class: 'file-path', text: r.display }),
       h('p', { class: 'hint', text: L('放進某個子資料夾（含其下的資料夾）的檔案，會自動帶上這裡設定的分類和標籤。例如 旅行\\2026京都 放的都是京都的照片，就設定「旅行 › 日本」和 #京都，之後丟進去的照片都會自動歸好類。', 'Files that land in a subfolder (or below it) automatically get these categories and tags — e.g. Travel\\2026 Kyoto holds only Kyoto photos: set “Travel › Japan” and #Kyoto, and every photo dropped there is filed for you.') }),
-      box, h('label', { class: 'check' }, applyNow, L('也套用到已經收進來的卡片（只加不減；已忽略的不動）', 'Also apply to cards already collected (adds only; ignored cards untouched)'))),
+      box, existingBox),
     [{ label: L('取消', 'Cancel'), value: false }, { label: L('儲存', 'Save'), value: true, primary: true }], { wide: true });
     if (!ok) return;
     for (const fr of rules) {          // text typed but not yet added with Enter still counts
@@ -399,7 +403,7 @@ async function editFolderRules(r) {
       const tg = typedText(fr.draft, 'tag').replace(/^#/, '');
       if (tg && !fr.tags.some((x) => sameTag(x, { name: tg, group: fr.draft.pendingGroup || '' }))) fr.tags.push({ name: tg, group: fr.draft.pendingGroup || '' });
     }
-    const res = await api('/api/watch/folder_rules', { id: r.id, apply_existing: applyNow.checked,
+    const res = await api('/api/watch/folder_rules', { id: r.id, apply_existing: existing === 'replace',
       rules: rules.map(({ dir, categories, tags, classify }) => ({ dir, categories, tags, classify })) });
     S.watch = res; await loadOverview(); renderAll();
     toast(L('已儲存規則。', 'Rules saved.') + (res.changed ? L(`已更新 ${res.changed} 張既有卡片。`, ` ${res.changed} existing cards updated.`) : ''));
@@ -434,6 +438,11 @@ const GROUP_HINT = () => ({
   folders: L('監看資料夾底下的每個子資料夾（只看第一層）各自成為一張「資料夾卡片」，點開直接開啟那個資料夾。卡片連結的是資料夾本身，不是裡面的檔案；裡面的檔名可以搜尋得到。直接放在監看資料夾裡的檔案不收。', 'Each first-level subfolder becomes one folder card that opens the folder itself. The card links the folder, not the files inside, but their names are searchable. Files sitting directly in the watched folder are not collected.'),
   parent: L('放在同一個資料夾裡的檔案合成一張卡片，標題用資料夾名稱；子資料夾另外一張。直接放在監看資料夾裡的檔案仍然一個一張。', 'Files sitting in the same folder share one card titled with the folder name; each subfolder gets its own. Files directly in the watched folder still get a card each.'),
 });
+// 1.9.10: what happens to cards already collected when a folder's categories and tags change.
+const EXISTING_MODES = () => [['new', L('只套用到之後收進來的新檔案', 'Only files collected from now on')],
+  ['replace', L('已收錄的卡片也換成新的設定', 'Also switch cards already collected')]];
+const existingHint = () => L('換成新設定時：這次修改前的設定所加上的分類和標籤，會從這個資料夾的卡片拿掉，再加上新的；你自己加的其他分類和標籤保留（但和舊設定同名的也會一起拿掉）。已忽略的卡片不動。',
+  'Switching: categories and tags the settings before this change gave are taken off this folder’s cards and the new ones added. Others you added stay (except ones with the same name as an old setting). Ignored cards are left alone.');
 async function editDefaults(r) {
   const chosen = new Set(r.defaults.categories);
   const all = [...new Set([...S.overview.options.categories, ...r.defaults.categories])];
@@ -463,22 +472,28 @@ async function editDefaults(r) {
   const drawGroup = () => fill(groupBox, choice(L('新檔案怎麼變成卡片', 'How new files become cards'), GROUP_MODES(), group, (v) => { group = v; drawGroup(); }),
     h('p', { class: 'hint', text: GROUP_HINT()[group] }));
   drawGroup();
+  let existing = 'new';
+  const existingBox = h('div', { class: 'stack' });
+  const drawExisting = () => fill(existingBox, choice(L('已經收進來的卡片', 'Cards already collected'), EXISTING_MODES(), existing, (v) => { existing = v; drawExisting(); }),
+    existing === 'replace' ? h('p', { class: 'hint', text: existingHint() }) : null);
+  drawExisting();
   const body = h('div', { class: 'stack' },
-    h('p', { class: 'hint', text: L('之後從這個資料夾收進來的新檔案，會自動加上勾選的分類。已經建立的卡片不受影響。', 'New files from this folder get the ticked categories. Existing cards are not changed.') }),
+    h('p', { class: 'hint', text: L('從這個資料夾收進來的檔案，會自動加上勾選的分類和下面的標籤。', 'Files from this folder get the ticked categories and the tags below.') }),
     h('div', { class: 'file-path', text: r.display }), list, add,
     h('div', { class: 'field-label', text: L('自動加上的標籤', 'Tags added automatically') }), tagBox,
     h('p', { class: 'hint', text: L('只想讓某個子資料夾（例如放京都照片的資料夾）自動帶分類和標籤，請用「子資料夾規則…」。', 'For one subfolder only (say, the one with the Kyoto photos), use “Subfolder rules…”.') }),
     h('label', { class: 'check' }, classify, L('直接完成整理，不放進收件匣', 'Mark as classified; skip the inbox')),
     h('label', { class: 'check' }, keep, L('保存副本：把新檔案複製一份存進資料庫，改過時保留舊版本', 'Keep copies: store new files in the archive and keep earlier versions')),
-    groupBox);
+    groupBox, existingBox);
   const ok = await dialog(L('這個資料夾的收錄方式', 'Defaults for this folder'), body,
     [{ label: L('取消', 'Cancel'), value: false }, { label: L('儲存', 'Save'), value: true, primary: true }], { wide: true });
   if (!ok) return;
   await guard(async () => {
     const typed = typedText(tagDraft, 'tag').replace(/^#/, '');
     if (typed && !tags.some((x) => sameTag(x, { name: typed, group: tagDraft.pendingGroup || '' }))) tags.push({ name: typed, group: tagDraft.pendingGroup || '' });
-    S.watch = await api('/api/watch/defaults', { id: r.id, categories: all.filter((x) => chosen.has(x)), classify: classify.checked, group, keep: keep.checked, tags });
-    await loadOverview(); renderAll(); toast(L('已儲存。', 'Saved.'));
+    const res = await api('/api/watch/defaults', { id: r.id, categories: all.filter((x) => chosen.has(x)), classify: classify.checked, group, keep: keep.checked, tags, existing });
+    S.watch = res; await loadOverview(); renderAll();
+    toast(L('已儲存。', 'Saved.') + (res.changed ? L(`已更新 ${res.changed} 張既有卡片。`, ` ${res.changed} existing cards updated.`) : ''));
   });
 }
 async function removeWatch(r) {
