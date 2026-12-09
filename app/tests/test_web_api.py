@@ -124,6 +124,18 @@ class WebApiTests(unittest.TestCase):
         self.call("/api/settings", {"wall_only": False})
         self.assertFalse(self.call("/api/overview")[1]["wall_only"])
 
+    def test_batch_removes_categories_and_tags(self):
+        cards = [self.new_card(title=f"Fictional {i}", categories=["Keep", "Drop", "Drop › Sub"],
+                               tags=[{"name": "x", "group": "G"}, {"name": "x", "group": ""}, {"name": "y", "group": ""}]) for i in range(2)]
+        items = [{"id": c["id"], "revision": c["revision"]} for c in cards]
+        status, body, _ = self.call("/api/cards/batch", {"items": items, "remove_categories": ["drop"], "remove_tags": [{"name": "X", "group": "g"}]})
+        self.assertEqual((status, body["done"]), (200, 2), body)
+        for c in cards:
+            now = self.call(f"/api/card?id={c['id']}")[1]["card"]
+            self.assertEqual(now["categories"], ["Keep", "Drop › Sub"])          # exact names only; subcategories stay
+            self.assertEqual([(x["group"], x["name"]) for x in now["tags"]], [("自訂", "x"), ("自訂", "y")])   # an empty group is 自訂
+        self.assertIn("Drop", self.call("/api/overview")[1]["options"]["categories"])   # the category itself is not deleted
+
     def test_requires_secret_and_local_host(self):
         self.assertEqual(self.call("/api/overview", cookie=False)[0], 403)
         self.assertEqual(self.call("/", cookie=False)[0], 403)

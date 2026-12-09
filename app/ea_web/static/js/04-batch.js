@@ -42,6 +42,31 @@ async function batchAdd(kind) {
   if (r.finish) add.state = 'classified';
   runBatch(add, (d) => (r.finish ? L(`已為 ${d} 張加入並完成整理。`, `Added and classified ${d}.`) : L(`已為 ${d} 張加入。`, `Added to ${d}.`)));
 }
+// Remove categories or tags from every selected card (1.9.10): tick the ones to remove from what these cards have.
+async function batchRemove(kind) {
+  const picked = S.cards.filter((c) => S.selected.has(c.id));
+  const isCat = kind === 'category';
+  const keyOf = (x) => (isCat ? x.toLowerCase() : (x.group || '').toLowerCase() + '\u0000' + x.name.toLowerCase());
+  const found = new Map();                       // key -> { value, count }
+  for (const c of picked) for (const x of (isCat ? c.categories : c.tags) || []) {
+    const k = keyOf(x); const e = found.get(k) || { value: x, count: 0 }; e.count += 1; found.set(k, e);
+  }
+  const entries = [...found.values()].sort((a, b) => b.count - a.count || String(isCat ? a.value : tagLabel(a.value)).localeCompare(String(isCat ? b.value : tagLabel(b.value))));
+  if (!entries.length) { toast(isCat ? L('勾選的卡片沒有分類。', 'The selected cards have no categories.') : L('勾選的卡片沒有標籤。', 'The selected cards have no tags.')); return; }
+  const chosen = new Set();
+  const list = h('div', { class: 'pop-list defaults-list' }, entries.map((e) => h('label', { class: 'check' },
+    h('input', { type: 'checkbox', onchange: (ev) => { if (ev.target.checked) chosen.add(e); else chosen.delete(e); } }),
+    isCat ? e.value : tagLabel(e.value), h('span', { class: 'hint', text: ` ${e.count}/${picked.length}` }))));
+  const body = h('div', { class: 'stack' }, list,
+    h('p', { class: 'hint', text: L(`勾選要從這 ${picked.length} 張卡片拿掉的${isCat ? '分類' : '標籤'}，右邊數字是有這一項的張數。其他的保留；${isCat ? '分類' : '標籤'}本身不會被刪除，要刪除請到「分類與標籤」管理頁。`,
+      `Tick what to take off these ${picked.length} cards; the number is how many of them have it. Everything else stays, and the ${isCat ? 'categories' : 'tags'} themselves are not deleted (use Categories & tags for that).`) }));
+  const ok = await dialog(isCat ? L('移除分類', 'Remove categories') : L('移除標籤', 'Remove tags'), body,
+    [{ label: L('取消', 'Cancel'), value: false }, { label: L('移除', 'Remove'), primary: true, value: true }], { wide: true });
+  if (!ok || !chosen.size) return;
+  const values = [...chosen].map((e) => e.value);
+  runBatch(isCat ? { remove_categories: values } : { remove_tags: values.map((x) => ({ name: x.name, group: x.group || '' })) },
+    (d) => L(`已從 ${d} 張卡片移除。`, `Removed from ${d} cards.`));
+}
 async function batchDelete() {
   const n = S.selected.size;
   const skip = h('input', { type: 'checkbox', checked: true });
@@ -70,6 +95,8 @@ function renderBatch() {
     picked.some((c) => c.organize_state !== 'classified') ? h('button', { class: 'btn btn-ink', type: 'button', onclick: () => runBatch({ state: 'classified' }, (d) => L(`${d} 張已完成整理。`, `${d} classified.`)) }, L('完成整理', 'Mark classified')) : null,
     h('button', { class: 'btn', type: 'button', onclick: () => batchAdd('category') }, L('加分類…', 'Add category…')),
     h('button', { class: 'btn', type: 'button', onclick: () => batchAdd('tag') }, L('加標籤…', 'Add tag…')),
+    picked.some((c) => (c.categories || []).length) ? h('button', { class: 'btn', type: 'button', onclick: () => batchRemove('category') }, L('移除分類…', 'Remove category…')) : null,
+    picked.some((c) => (c.tags || []).length) ? h('button', { class: 'btn', type: 'button', onclick: () => batchRemove('tag') }, L('移除標籤…', 'Remove tag…')) : null,
     canMerge ? h('button', { class: 'btn', type: 'button', onclick: () => mergeSelected(picked) }, L('合併成一張…', 'Merge into one…')) : null,
     picked.some((c) => c.organize_state !== 'ignored') ? h('button', { class: 'btn', type: 'button', onclick: () => runBatch({ state: 'ignored' }, (d) => L(`${d} 張已忽略。`, `${d} ignored.`)) }, L('忽略', 'Ignore')) : null,
     picked.some((c) => c.organize_state === 'ignored') ? h('button', { class: 'btn', type: 'button', onclick: () => runBatch({ state: 'unclassified' }, (d) => L(`${d} 張已移回收件匣。`, `${d} moved to the inbox.`)) }, L('移回收件匣', 'Back to inbox')) : null,

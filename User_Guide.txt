@@ -134,6 +134,14 @@ Views:
 
    Advanced: "Subfolder rules" give one subfolder its own categories and tags.
 
+   Changing these later: under "Watched", use the folder's "Defaults…" or
+   "Subfolder rules…". Before saving, choose what happens to cards already collected:
+     - Only files collected from now on: existing cards stay as they are.
+     - Also switch cards already collected: the categories and tags that the settings
+       before this change gave are taken off this folder's cards and the new ones
+       added. Others you added stay, except ones with the same name as an old
+       setting. Ignored cards are left alone.
+
 2. Drag and drop
    Drag files or folders from File Explorer into the EA window to make cards.
    EA links the originals; nothing is copied or moved.
@@ -157,7 +165,9 @@ Inbox:
 Many cards at once:
   Tick the box at the top left of a card (hold Shift to tick a whole range).
   The toolbar then offers Mark classified / Add category… / Add tag… /
-  Merge into one… / Ignore / Delete….
+  Remove category… / Remove tag… / Merge into one… / Ignore / Delete….
+  "Remove category…" and "Remove tag…" list what the selected cards have and how
+  many have each; tick the ones to take off. The names themselves are not deleted.
   Easiest: search or filter for the cards first, then click "All".
 
 Categories and tags:
