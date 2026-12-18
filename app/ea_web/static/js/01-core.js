@@ -10,7 +10,7 @@ const S = { searchSeq: 0,
   lang: 'zh-TW', theme: 'light', palette: 'orange', style: 'standard', view: 'compact', overview: null, rev: 0,
   route: 'wall', stateFilter: 'all', query: '', cards: [], selected: new Map(),
   filters: { categories: [], uncategorized: false, tags: [], kinds: [], folders: [], date_from: '', date_to: '', sort: 'relevance' },
-  detailId: null, detail: null, draft: null, draftInitial: '', watch: null, stale: false, loadSeq: 0, offline: false, anchor: null,
+  detailSeq: 0, detailPending: false, detailId: null, detail: null, draft: null, draftInitial: '', watch: null, stale: false, loadSeq: 0, offline: false, anchor: null,
   imp: null, impResults: null, impPrompt: null, impPaste: '',
   collapsed: (() => { try { return new Set(JSON.parse(localStorage.getItem('ea.collapsed') || '[]')); } catch (_) { return new Set(); } })(),
 };
@@ -19,7 +19,7 @@ const _T2S_PHRASES = [
   ['副檔名', '扩展名'], ['工作列', '任务栏'], ['投影片', '幻灯片'], ['儲存格', '单元格'],
   ['收件匣', '收件箱'], ['壓縮檔', '压缩包'], ['備忘稿', '备注'], ['工作牆', '工作墙'],
   ['資料卡', '资料卡'], ['檔案', '文件'], ['檔名', '文件名'], ['捷徑', '快捷方式'],
-  ['視窗', '窗口'], ['滑鼠', '鼠标'], ['預設', '默认'], ['軟體', '软件'], ['硬體', '硬件'],
+  ['視窗', '窗口'], ['滑鼠', '鼠标'], ['閒置', '空闲'], ['按鍵', '按键'], ['預設', '默认'], ['軟體', '软件'], ['硬體', '硬件'],
   ['網路', '网络'], ['連結', '链接'], ['螢幕', '屏幕'], ['簡報', '演示文稿'], ['程式', '程序'],
   ['唯讀', '只读'], ['量測', '测量'], ['設定', '设置'], ['資訊', '信息'], ['專案', '项目'],
   ['點選', '点击'], ['拖放', '拖拽'], ['載入', '加载'], ['儲存', '保存'], ['開啟', '打开'],
@@ -114,14 +114,36 @@ const sameTag = (a, b) => a.name.toLowerCase() === b.name.toLowerCase() && a.gro
 class ApiError extends Error {
   constructor(e) { super(S.lang === 'zh-TW' ? e.zh : S.lang === 'zh-CN' ? toHans(e.zh) : e.en); this.code = e.code; this.info = e.info || {}; this.detail = e.detail; }
 }
-async function api(path, body) {
+async function api(path, body, signal) {
+  const done = Gestures.busy(path);
+  const switching = path==='/api/archive/open' || path==='/api/archive/create';
+  if (switching && S.activating) {done?.();return {cancelled:true};}
+  if (switching) S.activating=true;
+  try { return await requestData(path, body, signal); }
+  finally { if (switching) S.activating=false; done?.(); }
+}
+function archiveHeaders(generation = S.overview?.generation) {
+  return generation ? { 'X-EA-Archive': generation } : {};
+}
+async function requestData(path, body, signal) {
   let response;
   try {
-    response = await fetch(path, body === undefined ? { cache: 'no-store' } : {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    const headers = path.startsWith('/api/pulse') ? {} : archiveHeaders();
+    response = await fetch(path, body === undefined ? { cache: 'no-store', signal, headers } : {
+      method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal,
     });
   } catch (_) {
-    throw new ApiError({ code: 'offline', zh: '與本機程式的連線中斷。請重新啟動 Engineering Archive。', en: 'Lost the connection to the local program. Start Engineering Archive again.' });
+    if (signal?.aborted) throw signal.reason;
+    Connection.check();
+    throw new ApiError({ code: 'offline', zh: '與本機程式暫時失去連線。連上後請確認剛才的操作。', en: 'Connection interrupted. Check your last action after reconnecting.' });
+  }
+  if (response.ok && response.headers.get('Content-Type')?.startsWith('application/x-ndjson')) {
+    try { return await readWallBlocks(response, signal); }
+    catch (error) {
+      if (signal?.aborted) throw error;
+      throw new ApiError({ code: 'incomplete', zh: '卡片清單未完整載入，已保留原有畫面。請重新整理。',
+        en: 'The card list did not finish loading. The previous view is still available. Please refresh.' });
+    }
   }
   let data = {};
   try { data = await response.json(); } catch (_) { /* empty body */ }
@@ -138,11 +160,12 @@ async function guard(fn) {
 }
 
 // ---------------------------------------------------------------- toasts, dialogs
-function toast(text, kind, action) {
+function toast(text, kind, action, receipt) {
   // action: { label, run } shows a button (e.g. Undo); such a toast stays a little longer.
   const node = h('div', { class: 'toast' + (kind ? ' toast-' + kind : ''), role: kind === 'error' ? 'alert' : 'status' }, text,
     action ? h('button', { class: 'toast-action', type: 'button', onclick: () => { node.remove(); action.run(); } }, action.label) : null);
   $('toasts').append(node);
+  if (kind !== 'error' && receipt) Gestures.receipt(node, receipt);
   setTimeout(() => (typeof dropToast === 'function' ? dropToast(node) : node.remove()), kind === 'error' ? 8000 : action ? 8000 : 4000);
 }
 // Put cards back from Recently deleted.
@@ -150,7 +173,7 @@ async function undoDelete(ids) {
   let back = 0;
   for (const id of ids) { try { await api('/api/trash/restore', { id }); back += 1; } catch (e) { /* not deleted after all */ } }
   await guard(() => refresh());
-  toast(L(`已還原 ${back} 張卡片。`, `${back} card(s) restored.`));
+  toast(L(`已還原 ${back} 張卡片。`, `${back} card(s) restored.`), null, null, back ? 'restore' : null);
 }
 function closeLayer() {
   const pop = $('layer').querySelector('.popover');

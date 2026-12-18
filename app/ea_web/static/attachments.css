@@ -1,0 +1,123 @@
+/* Motion Lab 16 · file picker and direct original-file handoff. */
+#grid .tf-trigger, .tf-panel button, .tf-panel label {cursor:pointer}
+#card-menu .tf-key {margin-left:auto;font:11px/1.3 var(--font-mono);color:var(--muted)}
+/* Leave room for the comparison action that appears with just two cards. */
+#batch.lab-batch-picked .batch-actions:has(.tf-batch) {column-gap:5px}
+#batch.lab-batch-picked .batch-actions:has(.tf-batch)>.btn {padding-inline:10px}
+#grid .tf-trigger {
+  display:inline-flex; align-items:center; justify-content:center; gap:5px;
+  position:absolute; z-index:3; bottom:8px; left:9px; max-width:calc(100% - 21px);
+  min-height:26px; padding:3px 9px; color:var(--ink); background:var(--card);
+  border:1px solid color-mix(in srgb,var(--ink) 19%,var(--card));
+  border-radius:clamp(4px,var(--radius),10px);box-shadow:0 1px 4px #17191b25;
+  font:650 12px/1.35 var(--font-body);letter-spacing:normal;pointer-events:auto;
+  text-transform:none;white-space:nowrap;clip-path:none;isolation:isolate;
+}
+#grid .tf-trigger>svg {color:var(--accent-ink);flex:none}
+#grid .tf-trigger :is(.tf-long,.tf-mini) {overflow:hidden;text-overflow:ellipsis}
+#grid .tf-trigger .tf-mini {display:none}
+#grid .tf-trigger:is(:hover,:focus-visible,[aria-expanded="true"]) {
+  color:var(--accent-ink);border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--card));
+}
+#grid .tf-trigger:focus-visible,.tf-panel :focus-visible {outline:2px solid var(--accent);outline-offset:1px}
+#grid .card .cover:has(>.tf-trigger){position:relative}
+#grid.grid:not(.grid-dense) .card .cover-none:has(>.tf-trigger),
+#grid.grid-dense .card .cover:has(>.tf-trigger) {min-height:28px}
+#grid.grid:not(.grid-dense) .card .cover-none:has(>.tf-trigger) .meta,
+#grid.grid-dense .card .cover:has(>.tf-trigger) .meta {display:none}
+#grid.grid:not(.grid-dense) .card .cover-none>.tf-trigger,
+#grid.grid-dense .card .cover>.tf-trigger {
+  left:auto;right:44px;top:2px;bottom:auto;max-width:calc(100% - 112px);
+  min-height:22px;line-height:1.25;font-size:11px;padding:2px 5px;gap:3px;box-shadow:none
+}
+#grid.rows .row-main:has(>.tf-trigger) {position:relative;padding-right:89px;min-height:32px;justify-content:center}
+#grid.rows .row-main>.tf-trigger {left:auto;right:1px;bottom:50%;transform:translateY(50%);font-size:11px;padding:3px 6px;max-width:85px;box-shadow:none}
+#batch .tf-batch {display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+#grid .card:has(.tf-trigger[aria-expanded=true]) {outline:2px solid var(--accent);outline-offset:1px}
+.tf-panel{
+  position:fixed;z-index:48;display:flex;flex-direction:column;
+  width:min(408px,calc(100vw - 16px));max-height:min(520px,calc(100vh - 16px));
+  padding:0;overflow:hidden;overscroll-behavior:contain;isolation:isolate;
+  background:var(--card);color:var(--ink);font:14px/1.42 var(--font-body);
+  box-shadow:0 14px 45px #10151c2b,0 2px 8px #10151c12;
+  border:1px solid color-mix(in srgb,var(--ink) 19%,var(--card));
+  border-radius:clamp(6px,calc(var(--radius) + 4px),16px);outline:none;user-select:none;
+}
+.tf-panel :is(.tf-head,.tf-nav,.tf-row,.tf-foot,.tf-scope,.tf-origin,.tf-kind,.tf-close,.tf-submit),
+.tf-ghost {display:flex;align-items:center}
+.tf-panel :is(.tf-nav,.tf-foot){justify-content:space-between;gap:8px}
+.tf-panel :is(.tf-head,.tf-nav,.tf-foot,.tf-loading){flex:none}
+.tf-panel :is(.tf-loading,.tf-head){padding:13px 14px 12px 16px;gap:12px}
+.tf-panel .tf-head>svg{flex:none;color:var(--accent-ink)}
+.tf-panel .tf-heading{font-size:16px;letter-spacing:.012em;font-weight:700}
+.tf-panel .tf-info {flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.tf-panel .tf-head .tf-scope {display:block;color:var(--muted);font-size:12.5px}
+.tf-panel .tf-close {justify-content:center;width:30px;height:30px;padding:0;margin-left:auto;flex:none;
+  border:0;border-radius:5px;background:transparent;color:var(--muted)}
+.tf-panel .tf-close:hover {background:var(--panel);color:var(--ink)}
+.tf-panel .tf-nav {padding:8px 16px;font-size:12px;
+  background:color-mix(in srgb,var(--accent) 5%,var(--card));border-block:1px solid var(--line)}
+.tf-panel .tf-nav>label {display:flex;gap:11px;align-items:center;font-weight:600;flex:none;min-height:21px}
+.tf-panel .tf-nav>span {font-weight:650;color:var(--accent-ink)}
+.tf-panel input[type=checkbox]{width:16px;height:16px;margin:0;padding:0;flex:none;accent-color:var(--accent);cursor:pointer}
+.tf-panel .tf-body {overflow:auto;overscroll-behavior:contain;min-height:0;scrollbar-width:thin;padding:5px 6px;scroll-padding:5px}
+.tf-panel .tf-row {gap:11px;padding:10px;min-height:63px;position:relative;
+  border-radius:clamp(4px,var(--radius),9px);cursor:grab}
+.tf-panel .tf-row + .tf-row {margin-top:2px}
+.tf-panel .tf-on {background:color-mix(in srgb,var(--accent) 8%,var(--card))}
+.tf-panel .tf-row:not([data-disabled]):is(:hover,:focus-within) {background:color-mix(in srgb,var(--accent) 13%,var(--card))}
+.tf-panel .tf-row>svg {flex:none;color:var(--muted);opacity:.72}
+.tf-panel .tf-row[data-disabled], .tf-panel input:disabled,.tf-panel button:disabled {cursor:default}
+.tf-panel .tf-row[data-disabled] {color:var(--muted)}
+.tf-panel .tf-row[draggable=false]:not([data-disabled]) {cursor:pointer}
+.tf-panel .tf-reason {font-size:11px;white-space:nowrap}
+.tf-panel .tf-kind {
+  flex:none;justify-content:center;display:block;text-align:center;overflow:hidden;text-overflow:ellipsis;
+  color:var(--accent-ink);background:var(--card);font:700 11px/1.2 var(--font-mono);
+  width:44px;padding:6px 2px;border:1px solid color-mix(in srgb,currentColor 30%,var(--card));
+  border-radius:4px;letter-spacing:.02em;white-space:nowrap;
+}
+.tf-panel .tf-row[data-kind=sheet] .tf-kind{color:color-mix(in srgb,#159873 55%,var(--ink))}
+.tf-panel .tf-row[data-kind=slides] .tf-kind{color:color-mix(in srgb,#e26d2f 57%,var(--ink))}
+.tf-panel .tf-row[data-kind=document] .tf-kind{color:color-mix(in srgb,#458de5 57%,var(--ink))}
+.tf-panel .tf-row strong {font-size:14px;font-weight:650;text-align:left}
+.tf-panel :is(.tf-info strong,.tf-scope,.tf-origin span,.tf-nav>span){min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tf-panel .tf-origin {font-size:12px;color:var(--muted);gap:7px}
+.tf-panel .tf-origin span:first-child:not(:only-child){font-weight:600;max-width:51%;flex:none}
+.tf-panel .tf-folder {text-align:left}
+.tf-panel .tf-folder:not(:only-child){border-left:1px solid var(--line);padding-left:7px}
+.tf-panel .tf-more {display:block;width:100%;min-height:36px;padding:7px 10px;margin-block:4px;
+  border:1px dashed var(--line);background:transparent;border-radius:4px;
+  color:var(--accent-ink);font-weight:600;font-size:13px}
+.tf-panel .tf-more:hover {background:var(--panel)}
+.tf-panel .tf-more::before {content:'＋';padding-right:5px}
+.tf-panel .tf-more[aria-expanded=true]::before {content:'−'}
+.tf-panel .tf-empty {font-size:12px;color:var(--muted);padding:8px 10px}
+.tf-panel .tf-foot {border-top:1px solid var(--line);padding:10px 15px}
+.tf-panel .tf-count {font-size:13px;font-weight:600}
+.tf-panel .tf-submit {gap:7px;padding-inline:13px;min-height:34px;font-size:13px;white-space:nowrap}
+.tf-panel .tf-submit:disabled {opacity:.45}
+.tf-ghost {
+  position:fixed;left:0;top:0;z-index:85;pointer-events:none;gap:8px;
+  font:13px/1.35 var(--font-body);color:var(--ink);background:var(--card);
+  border:1px solid var(--line);border-left:3px solid var(--accent);padding:8px 12px;
+  box-shadow:0 4px 10px #16191b24;border-radius:4px;
+}
+.tf-ghost strong {max-width:min(320px,65vw);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+@media(max-width:900px) {
+  #grid.rows .row-main:has(>.tf-trigger) {padding-right:64px}
+  #grid.rows .tf-trigger .tf-long {display:none}
+  #grid.rows .tf-trigger .tf-mini {display:inline}
+}
+@media(max-width:375px) {
+  .tf-panel .tf-row {gap:8px;padding-inline:7px}
+  .tf-panel .tf-kind {width:39px;font-size:10px}
+  .tf-panel .tf-origin{gap:4px}
+  .tf-panel .tf-nav{padding-inline:13px}
+}
+@media(max-height:460px){
+  .tf-panel .tf-head,.tf-panel .tf-foot {padding-block:6px}
+  .tf-panel .tf-nav {padding-block:3px}
+  .tf-panel .tf-row {padding-block:6px;min-height:49px}
+  .tf-panel .tf-body {padding-block:3px}
+}

@@ -15,7 +15,7 @@ TYPES = {
     'file': ('FILE', '其他檔案', 'Other files', '#eceff3', '#657388'),
 }
 EXTENSIONS = {**dict.fromkeys(('.ppt', '.pptx', '.odp'), 'slides'),
-              **dict.fromkeys(('.xls', '.xlsx', '.csv', '.tsv', '.ods'), 'sheet'),
+              **dict.fromkeys(('.xls', '.xlsx', '.xlsm', '.xlsb', '.xlt', '.xltx', '.xltm', '.csv', '.tsv', '.ods'), 'sheet'),
               **dict.fromkeys(('.doc', '.docx', '.odt', '.epub'), 'document'),
               **dict.fromkeys(('.png', '.jpg', '.jpeg', '.gif', '.bmp', '.webp', '.tif', '.tiff'), 'image'),
               **dict.fromkeys(('.zip', '.7z', '.rar', '.tar', '.gz'), 'archive'),

@@ -65,6 +65,23 @@ def query_terms(query):
     return list(dict.fromkeys(terms))
 
 
+def wall_literal(term):
+    """A necessary substring of a plain word, never of a measured quantity.
+
+    Reject numeric shortcuts here. Exponents, alternative units and decimal
+    notation must all keep the normal exact matcher.
+    """
+    folded = norm(term)
+    if _quantity(term) or _NUMBER.fullmatch(folded):
+        return ""
+    return folded.removesuffix("*")
+
+
+def maybe_contains(value, literal):
+    # One-pass scan. Don't evict the exact matcher's LRU with a large wall.
+    return literal in value or literal in _fold_width(value).casefold().replace("μ", "u")
+
+
 def candidate_needles(term):
     """A match must contain at least one of these strings in folded text."""
     quantity = _quantity(term)

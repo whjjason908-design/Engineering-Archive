@@ -13,6 +13,8 @@ const MARKDOWN_FILE = /\.(md|markdown|mdown|mkd)$/i;
 // ---- plain text -------------------------------------------------------------------------------------------
 function mdPlain(text) {
   let s = String(text || '').replace(/\r\n?/g, '\n');
+  // A wall excerpt can end halfway through the machine-readable link.
+  if(s.startsWith('```ea-compare\n'))s=s.replace(/^```ea-compare\n[^\n]*(?:\n```\n?)?/,'');
   s = s.replace(/^---\n[\s\S]*?\n---\n?/, '');                        // front matter
   s = s.replace(/^```[^\n]*\n?/gm, '').replace(/^~~~[^\n]*\n?/gm, '');  // fences (keep the code)
   s = s.replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1');                        // pictures -> alt text
@@ -144,7 +146,10 @@ function mdHighlight(code, lang) {
   if (last < code.length) frag.push(code.slice(last));
   return frag;
 }
-function mdCodeBlock(code, lang) {
+function mdCodeBlock(code, lang, observation) {
+  if(lang==='ea-compare'&&typeof Desk!=='undefined'){
+    const ref=Desk.reference(code,observation);if(ref)return ref;
+  }
   const copy = h('button', { class: 'btn btn-quiet md-copy', type: 'button', text: L('複製', 'Copy') });
   copy.addEventListener('click', async () => {
     try { await navigator.clipboard.writeText(code); copy.textContent = L('已複製', 'Copied'); }
@@ -202,7 +207,7 @@ function mdBlocks(lines, ctx) {
       i++;
       const lang = m[3];
       if (/^(math|latex|tex|katex)$/i.test(lang)) out.push(h('div', { class: 'md-math' }, mathText('$$' + body.join('\n') + '$$')));
-      else out.push(mdCodeBlock(body.join('\n'), lang));
+      else out.push(mdCodeBlock(body.join('\n'), lang,lang==='ea-compare'&&i===3?ctx.observation:null));
       continue;
     }
     if (/^\s{0,3}\$\$/.test(line)) {                                     // display formula
@@ -310,6 +315,12 @@ function renderMarkdown(text, ctx = {}) {
     }
   }
   try {
+    // Read the human paragraph, so editing it in EA also updates a
+    // reopened comparison. Never index a duplicate inside the JSON fence.
+    if(lines[0]==='```ea-compare'&&lines[2]==='```'&&lines[4]?.startsWith('**A**')&&lines[6]?.startsWith('**B**')){
+      const source=String(text||'').replace(/\r\n?/g,'\n'),i=source.indexOf('\n---\n\n');
+      if(i>=0)ctx={...ctx,observation:source.slice(i+6).trim()};
+    }
     doc.append(...mdBlocks(lines, ctx));
   } catch (e) {
     // never lose the note because of a parsing problem: show it as plain text

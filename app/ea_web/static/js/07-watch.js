@@ -339,7 +339,7 @@ async function watchDialog(paths) {
         if (res.excluded_inbox) leftOut.push([res.root_id, res.excluded_inbox]);
       } catch (e) { toast(s.path + '：' + e.message, 'error'); }
     }
-    if (done) toast(L(`已加入 ${done} 個監看資料夾，正在掃描。`, `${done} folder(s) added. Scanning now.`));
+    if (done) toast(L(`已加入 ${done} 個監看資料夾，正在掃描。`, `${done} folder(s) added. Scanning now.`), null, null, 'scan');
     const n = leftOut.reduce((a, x) => a + x[1], 0);
     if (n && await confirmBox(L('清理收件匣', 'Tidy the inbox'),
       L(`這個資料夾之前收過檔案：收件匣裡有 ${n} 張卡片的檔案都在這次不收的位置。要移除這些卡片嗎？原始檔案不會被動到。`, `This folder was collected before: ${n} inbox cards come only from places now left out. Remove them? Originals stay.`),
@@ -622,7 +622,7 @@ function renderWatch() {
       h('section', { class: 'panel' },
         h('div', { class: 'panel-head' }, h('h2', { text: L(`資料夾 · ${w.roots.length}`, `Folders · ${w.roots.length}`) }),
           h('div', { class: 'inline' },
-            h('button', { class: 'btn', type: 'button', disabled: !w.roots.some((r) => r.enabled), onclick: () => guard(async () => { await api('/api/watch/scan', {}); toast(L('已開始掃描。', 'Scan started.')); }) }, L('立即掃描', 'Scan now')),
+            h('button', { class: 'btn', type: 'button', disabled: !w.roots.some((r) => r.enabled), onclick: () => guard(async () => { await api('/api/watch/scan', {}); toast(L('已開始掃描。', 'Scan started.'), null, null, 'scan'); }) }, L('立即掃描', 'Scan now')),
             h('button', { class: 'btn', type: 'button', onclick: () => openNameRules() }, L('依檔名自動加標籤…', 'Tags from file names…')),
             h('button', { class: 'btn btn-ink', type: 'button', onclick: () => addWatch() }, icon('plus', 14), L('新增監看資料夾…', 'Add folder…')))),
         h('p', { class: 'hint', text: status + (w.pending ? L(` 另有 ${w.pending} 份檔案正在等待寫入完成。`, ` ${w.pending} file(s) waiting to finish writing.`) : '') }),

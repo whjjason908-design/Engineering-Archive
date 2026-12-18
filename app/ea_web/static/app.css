@@ -7417,11 +7417,13 @@ mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: in
 .wall-scroll { padding-top: 10px; margin-top: -8px; }
 
 
-/* Support dialog QR & sidebar footer row (CSP-safe, no inline styles) */
+/* Sidebar footer row (CSP-safe, no inline styles) */
 .rail-meta-row { display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: nowrap; }
 .rail-meta-row .micro { white-space: nowrap; }
-.rail-support-btn { font-size: 11px; opacity: 0.72; white-space: nowrap; flex-shrink: 0; text-decoration: none; }
-.rail-support-btn:hover { opacity: 1; }
-.support-qr-wrap { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 10px 0 4px; }
-.support-qr-img { width: 210px; max-width: 100%; height: auto; display: block; border-radius: 8px; border: 1px solid var(--line, rgba(128, 128, 128, 0.25)); }
-.support-links { margin-top: 8px; }
+.rail-meta-row .rail-support-btn {flex-shrink:0;white-space:nowrap;font-size:12px;padding:3px 2px;text-underline-offset:3px}
+.rail-support-btn:focus-visible {outline:2px solid currentColor;outline-offset:2px}
+.support-box {line-height:1.65}
+.support-qr-wrap {display:flex;flex-direction:column;gap:10px;align-items:center;text-align:center;margin:4px 0}
+.support-qr-img {display:block;width:min(240px,100%);max-height:37vh;object-fit:contain;background:white;padding:6px;border-radius:8px}
+.support-links {margin-top:8px}
+

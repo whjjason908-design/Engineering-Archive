@@ -90,7 +90,7 @@ class PlanApplyTests(unittest.TestCase):
         self.assertTrue(results[0]["ok"], results)
         card = self.archive.get(results[0]["id"])
         self.assertEqual((card["title"], card["summary"], card["content_date"]), ("我的標題", "改過的摘要", "2026-09-04"))
-        self.assertEqual(len(card["notes"]), ai_import.LIMITS["notes"])
+        self.assertEqual(card["notes"], "")  # Only people write personal notes.
         self.assertEqual(card["categories"], ["量測數據"])
         self.assertEqual(sorted(t["name"] for t in card["tags"]), ["TPS-X1", "電感"])
         # fields the user did not send keep the AI's text
@@ -232,7 +232,7 @@ class PlanApplyTests(unittest.TestCase):
         after = self.archive.get(card["id"])
         self.assertEqual(after["title"], "Review")
         self.assertEqual(after["summary"], "old")
-        self.assertEqual(after["notes"], "mine\n\nAI note")
+        self.assertEqual(after["notes"], "mine")
         self.assertEqual(after["categories"], ["量測數據", "設計審查"])
         self.assertEqual(sorted(a["name"] for a in after["attachments"]), ["bench.csv", "review.txt"])
 

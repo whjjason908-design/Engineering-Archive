@@ -83,7 +83,7 @@ def tag_window(hwnd):
             wintypes.HWND(hwnd), ctypes.byref(GUID.parse(IID_IPropertyStore)), ctypes.byref(store))
         # Windows requires the relaunch command and name together, and the ID with them.
         _write(store, [(PID_ID, APP_ID), (PID_RELAUNCH_COMMAND, relaunch_command()),
-                       (PID_RELAUNCH_NAME, "Engineering Archive"), (PID_RELAUNCH_ICON, f"{ICON},0")], commit=False)
+                       (PID_RELAUNCH_NAME, "Engineering Archive 2.0"), (PID_RELAUNCH_ICON, f"{ICON},0")], commit=False)
         return True
     except OSError:
         return False
@@ -93,7 +93,7 @@ def desktop_shortcut():
     """The desktop folder as Windows knows it (it may be redirected, e.g. to OneDrive)."""
     buf = ctypes.create_unicode_buffer(260)
     ctypes.windll.shell32.SHGetFolderPathW(None, 0x10, None, 0, buf)   # CSIDL_DESKTOPDIRECTORY
-    return Path(buf.value) / "Engineering Archive.lnk"
+    return Path(buf.value) / "Engineering Archive 2.0.lnk"
 
 
 def tag_shortcut(path):

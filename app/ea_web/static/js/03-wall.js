@@ -9,11 +9,12 @@ const kindLabel = (key) => { const k = S.overview.kinds.find((x) => x.key === ke
 
 function wallSignature() {
   const f = S.filters;
-  return JSON.stringify([S.lang, S.theme, S.stateFilter, f.categories.length + (f.uncategorized ? 1 : 0), f.tags.length, f.kinds.length, f.folders.length, f.date_from, f.date_to, f.sort]);
+  return JSON.stringify([S.lang, S.theme, S.style, !!S.overview?.lab_history, S.stateFilter, f.categories.length + (f.uncategorized ? 1 : 0), f.tags.length, f.kinds.length, f.folders.length, f.date_from, f.date_to]);
 }
 const SEARCH_PAUSE = 600;          // ms without typing before the wall searches
 function renderWall() {
   const wall = $('wall');
+  SearchHistory.syncInput();
   // Rebuild the header only when it would look different, so typing in the search box is never interrupted.
   if ($('grid') && wall.dataset.sig === wallSignature()) { renderResults(); renderWallHeadState(); return; }
   wall.dataset.sig = wallSignature();
@@ -25,60 +26,49 @@ function renderWall() {
   // wall folds it away (renderBatch → barOut) instead of it vanishing with the old header.
   const batch = $('batch') || h('div', { id: 'batch', class: 'batch', hidden: true });
   const titles = { all: [L('工作牆', 'Work wall'), 'WORK WALL'], classified: [L('工作牆', 'Work wall'), 'WORK WALL'], unclassified: [L('收件匣', 'Inbox'), 'INBOX'], ignored: [L('已忽略', 'Ignored'), 'IGNORED'] }[S.stateFilter];
-  const search = h('input', { id: 'search', class: 'search-input', type: 'search', value: S.query, autocomplete: 'off',
-    placeholder: L('搜尋標題、筆記、標籤、分類、檔名、資料夾，以及附件裡的文字', 'Search titles, notes, tags, categories, file and folder names, and the text inside files'),
-    'aria-label': L('搜尋', 'Search') });
-  // Search once the typing stops: SEARCH_PAUSE ms after the last key, never in the middle of a word being
-  // composed with an input method (注音, 倉頡, pinyin…), at once on Enter, and only when the words changed.
-  let timer = null, composing = false;
-  const run = () => {
-    clearTimeout(timer);
-    if (search.value.trim() === S.query.trim()) { S.query = search.value; return; }
-    S.query = search.value;
-    const mine = ++S.searchSeq;
-    const box = search.closest('.search');
-    const busy = setTimeout(() => box && box.classList.add('searching'), 150);   // a line moves while it takes time
-    guard(async () => {
-      try {
-        await loadCards(true);
-        if (mine !== S.searchSeq) return;              // a newer search has started: drop this answer
-        renderResults(); $('wall-scroll').scrollTop = 0; if (S.detailId) renderDetail();
-      } finally { if (mine === S.searchSeq) { clearTimeout(busy); if (box) box.classList.remove('searching'); } }
-    });
+  // Leave the actual search row attached while rebuilding the filter header.
+  // This preserves IME composition, keyboard focus and a held history button.
+  // Studio.updateButtons refreshes the theme labels in place on every draw.
+  const keptRow = wall.dataset.searchLang === S.lang && !!$('search-reset') === !!S.overview?.lab_history &&
+    wall.querySelector(':scope > .lab-search-row');
+  const buildRow = () => {
+    const search = h('input', { id: 'search', class: 'search-input', type: 'search', value: S.query, autocomplete: 'off',
+      placeholder: L('搜尋標題、筆記、標籤、分類、檔名、資料夾，以及附件裡的文字', 'Search titles, notes, tags, categories, file and folder names, and the text inside files'),
+      'aria-label': L('搜尋', 'Search') });
+    SearchHistory.bind(search);
+    wall.dataset.searchLang = S.lang;
+    return Studio.toolbar(SearchTools.bar(h('div', { class: 'search' }, icon('search', 18), search, h('kbd', { class: 'kbd', text: 'Ctrl K' }))));
   };
-  const later = () => { clearTimeout(timer); if (!composing) timer = setTimeout(run, SEARCH_PAUSE); };
-  search.addEventListener('compositionstart', () => { composing = true; clearTimeout(timer); });
-  search.addEventListener('compositionend', () => { composing = false; later(); });
-  search.addEventListener('input', (e) => { if (!e.isComposing) later(); });
-  search.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); run(); } });
   const filterButton = (key, label, active) => h('button', { class: 'chip-btn' + (active ? ' chip-btn-on' : ''), type: 'button', 'data-pop': key,
     onclick: (e) => openFilter(key, e.currentTarget) }, label, icon('down', 12));
   const f = S.filters;
-  const sort = h('select', { class: 'select', 'aria-label': L('排序', 'Sort'),
-    onchange: async (e) => { S.filters.sort = e.target.value; await guard(async () => { await loadCards(true); renderResults(); }); } },
+  const sort = h('select', { id: 'wall-sort', class: 'select', 'aria-label': L('排序', 'Sort'),
+    onchange: async (e) => { S.filters.sort = e.target.value; await guard(async () => { if (await loadCards(true)) renderAll(); }); } },
   SORTS().map(([v, t]) => h('option', { value: v, selected: f.sort === v ? '' : null }, t)));
   // 全部 / 只看已整理: the wall with or without the cards still in the inbox; remembered per archive.
+  const classified = S.stateFilter === 'classified';
   const wallScope = () => h('div', { class: 'segs', role: 'group', 'aria-label': L('工作牆範圍', 'Wall scope') },
     [[false, L('全部', 'All'), L('已整理和收件匣裡的卡片', 'Organized cards and inbox cards')],
      [true, L('已整理', 'Organized'), L('只列已完成整理的卡片', 'Only cards marked classified')]].map(([only, label, tip]) =>
-      h('button', { class: 'seg seg-text' + (S.wallOnly === only ? ' seg-on' : ''), type: 'button', title: tip, 'aria-pressed': S.wallOnly === only ? 'true' : 'false',
+      h('button', { class: 'seg seg-text' + (classified === only ? ' seg-on' : ''), type: 'button', title: tip, 'aria-pressed': classified === only ? 'true' : 'false',
         onclick: async () => {
-          if (S.wallOnly === only) return;
+          if (classified === only) return;
           S.wallOnly = only; S.stateFilter = wallState(); S.selected.clear();
-          await guard(async () => { await api('/api/settings', { wall_only: only }); await loadCards(true); renderAll(); });
+          guard(() => api('/api/settings', { wall_only: only }));
+          await guard(async () => { if (await loadCards(true)) renderAll(); });
         } }, label)));
   const viewBtn = (mode, name, label) => h('button', { class: 'seg' + (viewKind() === mode ? ' seg-on' : ''), type: 'button', 'aria-label': label, title: label, 'data-view': mode,
-    onclick: async () => { S.view = mode; renderResults(); renderWallHeadState(); guard(() => api('/api/settings', { view: mode })); } }, icon(name));
-  fill(wall, 
+    onclick: async () => { if(S.view===mode)return; Windowed.remember(); S.view = mode; renderResults(); renderWallHeadState(); guard(() => api('/api/settings', { view: mode })); } }, icon(name));
+  const header =
     h('header', { class: 'wall-head' },
       h('div', { class: 'title-block' },
         h('div', { class: 'micro eyebrow' }, h('span', { class: 'hatch-mark' }), titles[1]),
         h('div', { class: 'title-row' }, h('h1', { text: titles[0] }), h('span', { id: 'count', class: 'count' }))),
       h('div', { class: 'head-actions' },
-        h('button', { class: 'btn', type: 'button', onclick: toggleTheme }, icon('theme'), isDark() ? L('淺色', 'Light') : L('深色', 'Dark')),
+        h('button', { id: 'lab-light', class: 'btn lab-light', type: 'button', onclick: toggleTheme }, icon('theme'), isDark() ? L('淺色', 'Light') : L('深色', 'Dark')),
         h('button', { class: 'btn', type: 'button', title: L('寫一則筆記，不需要附件', 'Write a note; no files needed'), onclick: openNote }, icon('edit', 14), L('新筆記', 'New note')),
-        h('button', { class: 'btn btn-primary btn-cut', type: 'button', onclick: () => openEditor(null) }, icon('plus', 14), L('新增內容', 'Add content')))),
-    h('div', { class: 'search' }, icon('search', 18), search, h('kbd', { class: 'kbd', text: 'Ctrl K' })),
+        h('button', { class: 'btn btn-primary btn-cut', type: 'button', onclick: () => openEditor(null) }, icon('plus', 14), L('新增內容', 'Add content'))));
+  const toolbar =
     h('div', { class: 'toolbar' },
       h('div', { class: 'toolbar-group' },
         filterButton('categories', L('分類', 'Categories'), f.categories.length || f.uncategorized),
@@ -87,10 +77,16 @@ function renderWall() {
         filterButton('folders', L('資料夾', 'Folders'), f.folders.length),
         filterButton('date', L('日期', 'Dates'), f.date_from || f.date_to)),
       h('div', { class: 'toolbar-group' }, isWall() ? wallScope() : null, sort,
-        h('div', { id: 'view-toggle', class: 'segs' }, viewBtn('compact', 'grid', L('大卡片', 'Large cards')), viewBtn('dense', 'dense', L('精簡（字多的簡報與文件不放封面）', 'Compact (no covers for text-heavy decks and documents)')), viewBtn('list', 'list', L('清單檢視', 'List view'))))),
-    h('div', { id: 'active', class: 'active-filters' }),
-    batch,
-    h('div', { id: 'wall-scroll', class: 'wall-scroll' }, h('div', { id: 'grid' })));
+        h('div', { id: 'view-toggle', class: 'segs view-toggle' }, viewBtn('compact', 'grid', L('大卡片', 'Large cards')), viewBtn('dense', 'dense', L('精簡（字多的簡報與文件不放封面）', 'Compact (no covers for text-heavy decks and documents)')), viewBtn('list', 'list', L('清單檢視', 'List view')))));
+  if (keptRow) {
+    wall.querySelector(':scope > .wall-head').replaceWith(header);
+    wall.querySelector(':scope > .toolbar').replaceWith(toolbar);
+  } else {
+    fill(wall, header, buildRow(), toolbar,
+      h('div', { id: 'active', class: 'active-filters' }), batch,
+      h('div', { id: 'wall-scroll', class: 'wall-scroll' }, h('div', { id: 'grid' })));
+  }
+  SearchTools.sync();
   renderResults();
   $('wall-scroll').scrollTop = keep;
   playTitle(oldTitle);
@@ -99,7 +95,9 @@ function renderWall() {
   if (scroller && !scroller.dataset.fold) {
     scroller.dataset.fold = '1';
     scroller.addEventListener('scroll', () => {
+      SearchHistory.remember();
       const y = scroller.scrollTop;
+      if(WallFlow.keepsHeading(scroller))return;
       if (y > 120 && !wallEl.classList.contains('wall-folded')) {
         // how far the title row moves up as it folds away (its height and the gap under it)
         const head = wallEl.querySelector('.wall-head');
@@ -112,14 +110,15 @@ function renderWall() {
 }
 const viewKind = () => (S.view === 'list' || S.view === 'dense' ? S.view : 'compact');
 function renderWallHeadState() {
+  const sort = $('wall-sort');
+  if (sort && sort.value !== S.filters.sort) sort.value = S.filters.sort;
   const toggle = $('view-toggle'); if (!toggle) return;
   [...toggle.children].forEach((b) => b.classList.toggle('seg-on', b.dataset.view === viewKind()));
 }
 const isDark = () => S.theme === 'dark' || S.theme === 'warmdark';
 async function toggleTheme() {
   // Light ↔ dark, keeping warm or cool as it is.
-  S.theme = { light: 'dark', dark: 'light', warm: 'warmdark', warmdark: 'warm' }[S.theme] || 'dark'; applyChrome(); renderAll();
-  guard(() => api('/api/settings', { theme: S.theme }));
+  return Studio.change({theme: { light: 'dark', dark: 'light', warm: 'warmdark', warmdark: 'warm' }[S.theme] || 'dark'});
 }
 // While searching: how many results of each file type, so the right kind is one click away.
 function kindCounts() {
@@ -130,12 +129,12 @@ function kindCounts() {
   return [h('span', { class: 'kind-counts-label', text: L('結果類型', 'Result types') }),
     ...[...counts].sort((a, b) => b[1] - a[1]).map(([k, n]) => h('button', { class: 'chip kind-' + k + ' kind-count', type: 'button',
       title: L('只看這種檔案', 'Show only this kind'),
-      onclick: async () => { S.filters.kinds = [k]; await guard(async () => { await loadCards(true); renderAll(); }); } },
+      onclick: async () => { S.filters.kinds = [k]; await guard(async () => { if (await loadCards(true)) renderAll(); }); } },
     h('span', { class: 'kind-dot' }), kindLabel(k) + ' ' + n))];
 }
 function activeFilterChips() {
   const f = S.filters, chips = [];
-  const drop = (fn) => async () => { fn(); await guard(async () => { await loadCards(true); renderAll(); }); };
+  const drop = (fn) => async () => { fn(); await guard(async () => { if (await loadCards(true)) renderAll(); }); };
   const chip = (text, fn) => h('button', { class: 'chip chip-on', type: 'button', title: L('移除這個條件', 'Remove this filter'), onclick: drop(fn) }, text, icon('close', 10));
   if (f.uncategorized) chips.push(chip(L('沒有分類', 'No category'), () => { f.uncategorized = false; }));
   f.categories.forEach((c) => chips.push(chip(c, () => { f.categories = f.categories.filter((x) => x !== c); })));
@@ -143,30 +142,36 @@ function activeFilterChips() {
   f.kinds.forEach((k) => chips.push(chip(kindLabel(k), () => { f.kinds = f.kinds.filter((x) => x !== k); })));
   f.folders.forEach((d) => chips.push(h('span', { title: d }, chip('▸ ' + d.split(/[\\/]/).filter(Boolean).slice(-2).join('\\'), () => { f.folders = f.folders.filter((x) => x !== d); }))));
   if (f.date_from || f.date_to) chips.push(chip((f.date_from || '…') + ' → ' + (f.date_to || '…'), () => { f.date_from = ''; f.date_to = ''; }));
-  if (chips.length) chips.push(h('button', { class: 'link', type: 'button', onclick: drop(() => { Object.assign(f, { categories: [], uncategorized: false, tags: [], kinds: [], folders: [], date_from: '', date_to: '' }); }) }, L('清除全部', 'Clear all')));
+  if (chips.length) chips.push(h('button', { class: 'link', type: 'button', onclick: drop(() => { Object.assign(f, { ...EMPTY_FILTERS(), sort: f.sort }); }) }, L('清除篩選', 'Clear filters')));
   if (chips.length || S.query.trim()) chips.push(h('button', { class: 'link', type: 'button', title: L('把現在的搜尋和篩選存到左側欄，之後一鍵回來', 'Keep this search and these filters in the side rail'), onclick: saveView },
     (S.overview.views || []).some(viewIsActive) ? L('更新常用篩選…', 'Update saved view…') : L('儲存成常用篩選…', 'Save as a view…')));
   return chips;
 }
-// Long lists are drawn a screenful at a time: the first CARD_PAGE cards at once, more as the end comes into
-// view. A new search or filter starts again from the top; a refresh in the background keeps what is drawn.
+// Short results use ordinary document flow. Larger sets keep a bounded row
+// window with the same card identity, absolute selection indices and actions.
 const CARD_PAGE = 150;
 function renderResults() {
+  WallFlow.reset();
+  Space.beforeResults();
   const shot = S.cardShot !== undefined && S.cardShot !== null ? S.cardShot : captureCards();
   const user = S.animateCards; S.cardShot = null; S.animateCards = false;
-  if (user || !S.shown) S.shown = CARD_PAGE;
+  if(user)Windowed.reset();
   if (user && shot) markSwap();
   renderResultsNow();
+  Studio.updateButtons();
   if (user && $('wall-scroll')) $('wall-scroll').scrollTop = 0;     // a new list starts at its top
   queueMicrotask(() => playCards(shot, user));   // after the caller has put the scroll position back
 }
-function renderResultsNow() {
+function renderResultsNow(scrollOnly = false) {
   const grid = $('grid'); if (!grid) return;
   $('count').textContent = L(`${pad2(S.cards.length)} 張卡片`, `${pad2(S.cards.length)} card${S.cards.length === 1 ? '' : 's'}`);
-  const [chipShot, chipHeight] = S.chipShot || [captureChips(), $('active').offsetHeight]; S.chipShot = null;
-  fill($('active'), ...kindCounts(), ...activeFilterChips());
-  playChips(chipShot, chipHeight);
+  if(!scrollOnly){
+    const [chipShot, chipHeight] = S.chipShot || [captureChips(), $('active').offsetHeight]; S.chipShot = null;
+    fill($('active'), ...kindCounts(), ...activeFilterChips());
+    playChips(chipShot, chipHeight);
+  }
   grid.className = S.view === 'list' ? 'rows' : S.view === 'dense' ? 'grid grid-dense' : 'grid';
+  const range=Windowed.range(grid);
   if (!S.cards.length) {
     const f = S.filters;
     const filtered = S.query.trim() || f.categories.length || f.uncategorized || f.tags.length || f.kinds.length || f.folders.length || f.date_from || f.date_to;
@@ -178,23 +183,26 @@ function renderResultsNow() {
     const c = S.overview.counts || {}, brandNew = !filtered && isWall() && !((c.classified || 0) + (c.unclassified || 0) + (c.ignored || 0));
     // 1.8.7: the reason is written out (it used to be only a tooltip), and when search or filters left nothing,
     // one button clears them all.
-    const clearAll = async () => {
-      Object.assign(f, { ...EMPTY_FILTERS(), sort: f.sort }); S.query = '';
-      if ($('search')) $('search').value = '';
-      await guard(async () => { await loadCards(true); renderAll(); });
-    };
+    const clearAll = () => SearchHistory.reset();
     fill(grid, brandNew ? onboarding() : h('div', { class: 'empty' }, h('div', { class: 'empty-code', text: 'EMPTY', 'aria-hidden': 'true' }),
       h('p', { class: 'empty-text', text }),
+      S.query.trim() ? h('p',{class:'hint',text:L('輸入 Excel 找試算簿，輸入「Excel」（含引號）找文字。','Type Excel for workbooks or "Excel" for the word.')}) : null,
       filtered ? h('button', { class: 'btn', type: 'button', onclick: clearAll }, icon('close', 12), L('清除搜尋和篩選', 'Clear search and filters')) : null));
   } else {
     // Reuse the card elements that have not changed. Rebuilding every card on each refresh (the wall refreshes
     // while folders are scanned and files are read) made the browser decode every cover picture again,
     // which showed up as stutter when searching or clicking.
     const old = S.cardNodes || new Map(), next = new Map();
-    const nodes = S.cards.slice(0, Math.max(S.shown || CARD_PAGE, CARD_PAGE)).map((card, i) => {
-      const key = [card.id, card.revision, JSON.stringify(card.cover), JSON.stringify(card.matches || null), i, S.view, L('zh', 'en'),
-        S.filters.categories.join('\u0000'), S.stateFilter].join('|');
-      const node = old.get(key) || cardNode(card, i);
+    const nodes = S.cards.slice(range.start, range.end).map((card, localIndex) => {
+      const i=localIndex+range.start;
+      const row = card;
+      card = WallPages.view(row);
+      const identity = [i, S.view, S.lang, S.filters.categories.join('\u0000'), S.stateFilter,
+        card.proof||card.attachments?.length>1?S.query+'|'+S.filters.kinds.join(','):''].join('|');
+      const frame = 'window|' + row.id + '|' + row.revision + '|' + identity;
+      const key = card.cover ? [card.id, card.revision, JSON.stringify(card.cover), JSON.stringify(card.proof||card.matches||null), identity].join('|') : frame;
+      const node = old.get(key) || cardNode(card, i, old.get(frame));
+      node.archiveIndex=i; // Absolute index even on a compressed scroll track.
       next.set(key, node);
       // Selection and the open card change without a rebuild: bring a reused element up to date.
       const picked = S.selected.has(card.id);
@@ -204,39 +212,41 @@ function renderResultsNow() {
       return node;
     });
     S.cardNodes = next;
-    const drawn = nodes.length;              // cards only: the list view's header row below is not a card
+    WallPages.prefetch(range.start, range.end);
     if (S.view === 'list') {
       S.listHead = S.listHead && S.listHead.dataset.lang === S.lang ? S.listHead
         : h('div', { class: 'row-head', 'data-lang': S.lang }, h('span', { text: L('類型', 'Type') }), h('span', { text: L('日期', 'Date') }),
           h('span', { text: L('標題 · 內容', 'Title · contents') }), h('span', { text: L('分類 · 標籤', 'Category · tags') }), h('span'));
       nodes.unshift(S.listHead);
     }
-    if (drawn < S.cards.length) {
-      S.moreNode = S.moreNode || h('div', { class: 'more-cards', 'aria-hidden': 'true' });
-      S.moreNode.textContent = L(`還有 ${S.cards.length - drawn} 張…`, `${S.cards.length - drawn} more…`);
-      nodes.push(S.moreNode);
+    if (grid.children.length !== nodes.length || nodes.some((n, i) => grid.children[i] !== n)) {
+      const focus=grid.contains(document.activeElement)?document.activeElement:null;
+      if(scrollOnly){
+        // A width or scroll change often replaces just a handful of cells.
+        // Leave the common interval, decoded images, focus and any running
+        // disclosure animation in the tree instead of detaching the wall.
+        const wanted=new Set(nodes);
+        for(const child of [...grid.children]){
+          if(wanted.has(child))continue;
+          if(coverObserver)for(const n of child.querySelectorAll('[data-excerpt], [data-facts]'))coverObserver.unobserve(n);
+          child.remove();
+        }
+        let at=grid.firstElementChild;
+        for(const node of nodes){
+          if(node===at)at=at.nextElementSibling;
+          else grid.insertBefore(node,at);
+        }
+      }else{
+        if (coverObserver) for (const n of grid.querySelectorAll('[data-excerpt], [data-facts]'))coverObserver.unobserve(n);
+        fill(grid, ...nodes);
+      }
+      if(focus?.isConnected)focus.focus({preventScroll:true});
     }
-    if (grid.children.length !== nodes.length || nodes.some((n, i) => grid.children[i] !== n)) fill(grid, ...nodes);
-    watchMore();
+    if (range.virtual) Windowed.mounted(grid);
     observeCovers(grid);
     watchFit(grid); queueFit();
   }
-  renderBatch();
-}
-
-// The "more" line at the end of a long list: when it comes near the screen, the next CARD_PAGE cards are added.
-let moreWatch = null;
-function watchMore() {
-  const node = S.moreNode, box = $('wall-scroll');
-  if (moreWatch) moreWatch.disconnect();
-  if (!node || !node.isConnected || !box || !window.IntersectionObserver) return;
-  moreWatch = new IntersectionObserver((entries) => {
-    if (!entries.some((e) => e.isIntersecting)) return;
-    moreWatch.disconnect();
-    S.shown = (S.shown || CARD_PAGE) + CARD_PAGE;
-    renderResultsNow();
-  }, { root: box, rootMargin: '900px 0px' });
-  moreWatch.observe(node);
+  if(!scrollOnly)renderBatch();
 }
 
 // ---------------------------------------------------------------- cards
@@ -310,6 +320,10 @@ function pageLines(lines, md, title) {
 }
 const failedCovers = new Set();
 const smallPptxCovers = new Set();
+function coverAddress(card) {
+  const c=card.cover;
+  return '/api/cover?card=' + encodeURIComponent(card.id) + (c.att ? '&att=' + encodeURIComponent(c.att) : '') + '&r=' + card.revision + (c.g ? '&g=' + c.g : '');
+}
 function coverNode(card, large, eager) {
   const box = h('div', { class: 'cover' + (large ? ' cover-large' : '') });
   const c = card.cover;
@@ -323,7 +337,7 @@ function coverNode(card, large, eager) {
     if (c.mode === 'pptx' && c.att) { box.dataset.excerpt = card.id + '|' + c.att + '|' + card.revision; fillExcerpt(box); }
   };
   if (c.mode === 'manual' || c.mode === 'image' || c.mode === 'pptx') {
-    const src = '/api/cover?card=' + encodeURIComponent(card.id) + (c.att ? '&att=' + encodeURIComponent(c.att) : '') + '&r=' + card.revision + (c.g ? '&g=' + c.g : '');
+    const src = coverAddress(card);
     if (failedCovers.has(src) || (large && c.mode === 'pptx' && c.pref !== 'preview' && smallPptxCovers.has(src))) {
       fallbackToText();
       return box;
@@ -359,6 +373,8 @@ function coverNode(card, large, eager) {
     const key = card.id + '|' + c.att + '|' + card.revision;
     if (excerptCache.has(key)) box.append(excerptCache.get(key) ? excerptNode(excerptCache.get(key), card.title) : glyphCover(card));
     else { box.append(glyphCover(card)); box.dataset.excerpt = key; }
+  } else if (c.mode === 'note' && c.pair && typeof Evidence!=='undefined') {
+    box.append(Evidence.cover(c));
   } else if (c.mode === 'note') {
     const note = (card.notes ? mdPlain(card.notes) : '') || card.summary || card.title;
     box.append(hasMath(note) ? h('div', { class: 'cover-sheet cover-note' }, mathText(note.slice(0, 400)))
@@ -427,8 +443,8 @@ async function fillExcerpt(box) {
     fill(box, excerptNode(excerptCache.get(key), owner ? owner.title : undefined), ...keepTags);
   } catch (_) { excerptCache.set(key, null); /* keep the type cover, and do not ask again */ }
 }
-// Categories and tags under the title. A category the wall is already filtered by says nothing new, so it is
-// left out (a subcategory of a chosen parent shows only its own name). Tags are shown whole or not at all.
+// Keep the exact category under the title, including after filtering.
+// A child of a filtered parent may use its short name. Tags stay whole.
 function topicNode(card) {
   const row = h('div', { class: 'topic' });
   const chosen = S.filters.categories.map((c) => c.toLowerCase());
@@ -437,7 +453,9 @@ function topicNode(card) {
   const parents = chosen.map((x) => (x.includes(CAT_SEP.toLowerCase()) ? x.split(CAT_SEP.toLowerCase())[0] : x));
   for (const c of card.categories) {
     const k = c.toLowerCase();
-    if (chosen.includes(k)) continue;
+    // A selected classification still belongs to the record. Keep its chip and the
+    // space it occupies stable when entering or leaving that exact filter.
+    if (chosen.includes(k)) { cats.unshift(c); continue; }
     const parent = parents.find((x) => k.startsWith(x + CAT_SEP.toLowerCase()));
     cats.push(parent ? c.slice(parent.length + CAT_SEP.length) : c);
   }
@@ -625,6 +643,7 @@ function mathPreview(textarea) {
 }
 
 function summaryNode(card) {
+  if (S.query&&card.proof) return SearchSources.summary(card);
   const m = S.query ? bestMatch(card) : null;
   if (m) {
     const label = h('span', { class: 'match-label', text: m.together ? togetherLabel(m.loc) : (FIELD_LABELS()[m.field] || m.field) });
@@ -662,7 +681,7 @@ function stateBadge(card) {
   if (card.organize_state === 'classified') return null;
   return h('span', { class: 'state-badge', text: card.organize_state === 'unclassified' ? L('未整理', 'Not organized') : L('已忽略', 'Ignored') });
 }
-function cardNode(card, index) {
+function cardNode(card, index, frame) {
   const selected = S.selected.has(card.id);
   const check = h('input', { type: 'checkbox', class: 'pick', checked: selected, 'aria-label': L('選取這張卡片', 'Select this card'),
     onclick: (e) => {
@@ -670,23 +689,67 @@ function cardNode(card, index) {
       if (e.shiftKey && S.anchor !== null && S.anchor !== index) {     // Shift: tick every card between the last one and this one
         const [a, b] = [Math.min(S.anchor, index), Math.max(S.anchor, index)];
         S.cards.slice(a, b + 1).forEach((c) => S.selected.set(c.id, c.revision));
-        S.anchor = index; e.preventDefault(); renderResults(); return;
+        S.anchor = index; e.preventDefault(); renderResults();
+        // Cancelling a checkbox click restores its old checked property after
+        // dispatch. Match the range again once the browser finishes that step.
+        setTimeout(() => { if (check.isConnected) check.checked = S.selected.has(card.id); }, 0);
+        return;
       }
       S.anchor = index;
     },
     onchange: (e) => { if (e.target.checked) S.selected.set(card.id, card.revision); else S.selected.delete(card.id); node.classList.toggle('card-picked', e.target.checked); renderBatch(); } });
   const attrs = (cls) => ({ class: cls + ' kind-' + (card.kind || 'file') + (S.detailId === card.id ? ' card-active' : '') + (selected ? ' card-picked' : ''), tabindex: '0', role: 'button', 'data-id': card.id, draggable: 'true',
-    ondragstart: (e) => startCardDrag(e, card), ondragend: endCardDrag, 'aria-label': card.title, onclick: () => showCard(card.id),
+    ondragstart: (e) => startCardDrag(e, card), ondragend: endCardDrag, 'aria-label': card.title,
+    onclick:e=>{
+      if (TakeFiles.enabled() && (e.ctrlKey || e.shiftKey) && !e.altKey && !e.metaKey) {
+        // Use the original Shift-range and check/uncheck paths, including
+        // the current checkbox retained by a virtualized card frame.
+        const input=e.currentTarget.querySelector('.pick');
+        input?.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,shiftKey:e.shiftKey}));
+        e.currentTarget.focus({preventScroll:true});return;
+      }
+      showCard(card.id);
+    },
+    'aria-haspopup': S.overview?.lab_card_menu ? 'menu' : null,
+    'aria-keyshortcuts': S.overview?.lab_card_menu ? 'Shift+F10 Control+C' : null,
     onkeydown: (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target === node) { e.preventDefault(); showCard(card.id); } } });
   let node;
+  const render = (cls, ...parts) => {
+    if (!frame) return h('article', attrs(cls), ...parts);
+    // Keep the original event handlers, drag payload, focus and the actual
+    // checkbox, even when the user pressed a pointer between two chunks.
+    const mark = frame.classList.contains('lab-found');
+    const active = document.activeElement;
+    const pick = frame.querySelector(':scope > .pick-wrap');
+    const focused = pick && pick.contains(active);
+    if (pick) parts[parts.length-1] = pick;
+    frame.className = attrs(cls).class;
+    if (mark) frame.classList.add('lab-found');
+    frame.removeAttribute('aria-busy');
+    fill(frame, ...parts);
+    if (focused) active.focus({preventScroll:true});
+    return frame;
+  };
+  if (!card.cover) {
+    // The real title and ID are already here. Keep all actions available
+    // without fabricating a date, file type, summary or thumbnail.
+    const title = h('div', { class: 'card-title', title: card.title }, breakable(card.title));
+    const pick = h('label', { class: 'pick-wrap', onclick: (e) => e.stopPropagation() }, check);
+    node = S.view==='list' ? render('card row-card', h('span'), h('span'),
+      h('div',{class:'row-main'}, title), h('div',{class:'row-topic'}, topicNode(card)), pick) :
+      render('card', h('div',{class:'cover cover-none'}), h('div',{class:'card-body'},title,topicNode(card)), pick);
+    node.setAttribute('aria-busy','true');
+    return node;
+  }
   if (S.view === 'list') {
     // List: a table of fixed columns, no pictures. Type and date line up for comparing versions.
-    node = h('article', attrs('card row-card'),
-      h('span', { class: 'row-type', text: typeCode(card) }),
+    node = render('card row-card',
+      h('span', { class: 'row-type' }, h('span',{class:'file-kind',text:typeCode(card)})),
       (() => { const d = cardDate(card); return h('span', { class: 'row-date' + (d && d.soft ? ' date-soft' : ''), title: d ? d.title : null, text: d ? d.text : '—' }); })(),
-      h('div', { class: 'row-main' }, h('div', { class: 'card-title', title: card.title }, breakable(displayTitle(card))), summaryNode(card)),
+      h('div', { class: 'row-main' }, h('div', { class: 'card-title', title: card.title }, breakable(displayTitle(card))), summaryNode(card),TakeFiles.countButton(card)),
       h('div', { class: 'row-topic' }, S.stateFilter === 'all' ? stateBadge(card) : null, topicNode(card)),
       h('label', { class: 'pick-wrap', onclick: (e) => e.stopPropagation() }, check));
+    Inspector.wallTools(card,node);
     return node;
   }
   // Compact view: a cover only where a picture tells you something (photos, scope shots, your own covers);
@@ -696,16 +759,18 @@ function cardNode(card, index) {
   // Compact cards are all the same height; a picture is a small square beside the title, not a banner.
   const cover = dense ? h('div', { class: 'cover cover-none' }) : coverNode(card, false, index < 30);   // the first screens load at once (1.9.4)
   const thumb = dense && pictured ? h('img', { class: 'dense-thumb', alt: '', loading: 'lazy', decoding: 'async', draggable: 'false',
-    src: '/api/cover?card=' + encodeURIComponent(card.id) + (card.cover.att ? '&att=' + encodeURIComponent(card.cover.att) : '') + '&r=' + card.revision + (card.cover.g ? '&g=' + card.cover.g : ''),
+    src: coverAddress(card),
     onerror: (e) => e.target.remove() }) : null;
   // Type, date and number of files sit together on the top line (in the type's colour); no footer row.
   const n = card.attachments.length;
   const when = cardDate(card);
-  cover.append(h('span', { class: 'tag-type', title: kindLabel(card.kind) }, typeCode(card),
+  cover.append(h('span', { class: 'tag-type', title: kindLabel(card.kind) }, h('span',{class:'file-kind',text:typeCode(card)}),
     when ? h('span', { class: 'meta' + (when.soft ? ' date-soft' : ''), title: when.title, text: '  ·  ' + when.text }) : null,
-    n > 1 ? h('span', { class: 'meta', text: L(`  ·  ${n} 份`, `  ·  ${n} files`) }) : null,
+    n > 1 && !TakeFiles.enabled() ? h('span', { class: 'meta', text: L(`  ·  ${n} 份`, `  ·  ${n} files`) }) : null,
     S.stateFilter === 'all' ? stateBadge(card) : null));        // on the top line, never over the cover's text
-  node = h('article', attrs('card' + (thumb ? ' has-thumb' : '')),
+  const filesButton = TakeFiles.countButton(card);
+  if (filesButton) cover.append(filesButton);
+  node = render('card' + (thumb ? ' has-thumb' : ''),
   cover,
   h('div', { class: 'card-body' }, thumb,
     h('div', { class: 'card-title', title: card.title }, breakable(displayTitle(card))),
@@ -713,6 +778,7 @@ function cardNode(card, index) {
     topicNode(card)),
 
   h('label', { class: 'pick-wrap', onclick: (e) => e.stopPropagation() }, check));
+  Inspector.wallTools(card,node);
   return node;
 }
 
@@ -720,11 +786,13 @@ function cardNode(card, index) {
 // Cards onto the sidebar: a category adds it, Work wall / Inbox / Ignored change where the cards are.
 // Categories within the sidebar: reorder. Ticked cards travel together.
 function startCardDrag(e, card) {
+  if (TakeFiles.dragCard(e,card)) return;
   const items = S.selected.has(card.id) ? selectedItems() : [{ id: card.id, revision: card.revision }];
   S.dragCards = items;
+  S.dragOrigin=e.currentTarget;
   e.dataTransfer.effectAllowed = 'copyMove';
   e.dataTransfer.setData('application/x-ea-cards', JSON.stringify(items.map((x) => x.id)));
-  e.dataTransfer.setData('text/plain', card.title);
+  if (!TakeFiles.enabled()) e.dataTransfer.setData('text/plain', card.title);
   if (items.length > 1) {
     const ghost = h('div', { class: 'drag-ghost', text: L(`${items.length} 張卡片`, `${items.length} cards`) });
     document.body.append(ghost); e.dataTransfer.setDragImage(ghost, 20, 20); setTimeout(() => ghost.remove(), 0);
@@ -732,7 +800,7 @@ function startCardDrag(e, card) {
   document.body.classList.add('dragging-cards');
 }
 function endCardDrag() {
-  S.dragCards = null; document.body.classList.remove('dragging-cards');
+  S.dragCards = null; S.dragOrigin=null; document.body.classList.remove('dragging-cards');
   document.querySelectorAll('.drop-hot').forEach((x) => x.classList.remove('drop-hot'));
 }
 function cardDropTarget(el, apply) {

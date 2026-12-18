@@ -9,7 +9,7 @@ import webbrowser
 
 from ea_stage_a.store import Archive, ArchiveError, DB_NAME
 
-from . import __version__
+from . import __version__, lab_window
 from .config import config_path, remember_directory, remembered_directory
 from .server import Session, serve
 
@@ -32,7 +32,7 @@ ICON = Path(__file__).resolve().parent / "static" / "icons" / "app.ico"
 _icon_watch = False        # one watcher per program run
 
 
-def sharpen_window_icon(title="Engineering Archive", wait=20.0, every=3.0):
+def sharpen_window_icon(title=lab_window.TITLE, wait=20.0, every=3.0, *, binding=None):
     """Best effort, Windows only: give the app window our .ico at the sizes the screen really needs.
 
     Edge builds the window icon from the page's small favicon and the taskbar enlarges it, which
@@ -106,6 +106,8 @@ def sharpen_window_icon(title="Engineering Archive", wait=20.0, every=3.0):
                 found.clear()
                 user32.EnumWindows(callback, 0)
                 for hwnd in found:
+                    if not binding or not binding.current(hwnd):
+                        continue
                     dpi, (big, small, big_px, small_px) = icons_for(hwnd)
                     if not big:
                         continue
@@ -128,16 +130,26 @@ def sharpen_window_icon(title="Engineering Archive", wait=20.0, every=3.0):
     threading.Thread(target=run, name="ea-window-icon", daemon=True).start()
 
 
-def show(url):
+def show(url, *, lab=False, session=None):
     exe = find_app_browser()
     if exe:
         try:
             # The page says it should not be translated (translate="no"); the switch also stops the browser offering it.
-            subprocess.Popen([exe, "--app=" + url, "--window-size=1440,900", "--disable-features=Translate"], shell=False)
-            sharpen_window_icon()
+            target = url
+            if session is not None:
+                from .lab_window import LabWindow
+                try:
+                    session.lab_window = LabWindow(exe)
+                    target += session.lab_window.fragment
+                except (OSError, AttributeError, ValueError):
+                    session.lab_window = None
+            subprocess.Popen([exe, "--app=" + target, "--window-size=1440,900", "--disable-features=Translate"], shell=False)
+            if session and session.lab_window:
+                sharpen_window_icon(binding=session.lab_window)
             return "app"
         except OSError:
-            pass
+            if session is not None:
+                session.lab_window = None
     webbrowser.open(url)
     return "browser"
 
@@ -181,32 +193,25 @@ def running_instance(paths=None):
     return None
 
 
-def bring_to_front(title="Engineering Archive"):
-    """Windows: raise the running app window. Returns False when there is none to raise."""
+def bring_to_front(url):
+    """Ask our launcher session to restore only its own verified app window."""
     if sys.platform != "win32":
         return False
+    from http.client import HTTPConnection, HTTPException
+    from urllib.parse import urlsplit, parse_qs
+    from contextlib import closing
     try:
-        import ctypes
-        from ctypes import wintypes
-        user32 = ctypes.windll.user32
-        found = []
-        proc = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
-
-        def each(hwnd, _):
-            buf = ctypes.create_unicode_buffer(256)
-            user32.GetWindowTextW(hwnd, buf, 256)
-            if user32.IsWindowVisible(hwnd) and buf.value == title:
-                found.append(hwnd)
-            return True
-        user32.EnumWindows(proc(each), 0)
-        for hwnd in found[:1]:
-            if user32.IsIconic(hwnd):
-                user32.ShowWindow(hwnd, 9)           # SW_RESTORE
-            user32.SetForegroundWindow(hwnd)
-            return True
-    except Exception:
-        pass
-    return False
+        address = urlsplit(url)
+        if address.scheme != "http" or address.hostname != "127.0.0.1" or not address.port:
+            return False
+        token = parse_qs(address.query)["t"][0]
+        with closing(HTTPConnection("127.0.0.1", address.port, timeout=2)) as connection:
+            connection.request("POST", "/api/window/restore", b"",
+                               {"Cookie": "ea_t=" + token, "X-EA-Launcher": "restore"})
+            response = connection.getresponse()
+            return response.status == 200 and json.loads(response.read(512)).get("restored") is True
+    except (OSError, ValueError, TypeError, AttributeError, KeyError, HTTPException):
+        return False
 
 
 def main(directory=None, *, open_window=True, port=0, intake=None):
@@ -217,7 +222,7 @@ def main(directory=None, *, open_window=True, port=0, intake=None):
         url = running_instance(intake)
         if url:
             print("Engineering Archive is already running; switching to its window.", flush=True)
-            if not bring_to_front():
+            if not bring_to_front(url):
                 show(url)
             return 0
     session = open_session(directory)
@@ -236,7 +241,7 @@ def main(directory=None, *, open_window=True, port=0, intake=None):
     if session.archive:
         print("資料庫 / Archive:", session.archive.directory, flush=True)
     if open_window:
-        show(server.url)
+        show(server.url, session=session)
     else:
         print(server.url, flush=True)
     try:

@@ -7,7 +7,7 @@ async function openArchive(extra) {
   try {
     const r = await api('/api/archive/open', { title: L('選擇含有 workwall.sqlite3 的資料夾', 'Choose the folder containing workwall.sqlite3'), ...(extra || {}) });
     if (r.cancelled) return;
-    afterSwitch();
+    await afterSwitch(r);
   } catch (e) {
     if (e.code === 'choose_archive' && e.info.choices) {
       const picked = await dialog(L('選擇資料庫', 'Choose an archive'), h('p', { text: e.message }),
@@ -29,11 +29,11 @@ async function createArchive(elsewhere) {
   try {
     const r = await api('/api/archive/create', { name, in_data: !elsewhere, title: L('選擇新資料庫的存放位置', 'Choose where to put the new archive') });
     if (r.cancelled) return;
-    afterSwitch();
+    await afterSwitch(r);
   } catch (e) {
     if (e.code === 'picker_unavailable') {
       const path = await promptBox(L('建立新資料庫', 'Create archive'), L('貼上上層資料夾的完整路徑', 'Paste the full path of the parent folder'), '', L('建立', 'Create'));
-      if (path) await guard(async () => { await api('/api/archive/create', { name, parent: cleanPath(path) }); afterSwitch(); });
+      if (path) await guard(async () => { const next=await api('/api/archive/create', { name, parent: cleanPath(path) }); await afterSwitch(next); });
     } else toast(e.message, 'error');
   }
 }
@@ -81,18 +81,25 @@ function archiveList() {
         it.current ? h('span', { class: 'hint', text: L('· 目前開啟中', '· open now') }) : null,
         h('span', { class: 'hint', text: it.cards === null ? '' : L(`· ${it.cards} 張卡片`, `· ${it.cards} cards`) })),
       h('div', { class: 'file-path', text: it.path }),
-      it.demo ? h('div', { class: 'hint', text: L('每次執行 Try_Synthetic_Demo.cmd 都會重建，裡面的修改不會保留。', 'Rebuilt by every Try_Synthetic_Demo.cmd run; changes here are not kept.') }) : null),
+      it.demo ? h('div', { class: 'hint', text: L('這份舊版示範資料庫在重建時會清除修改。', 'Rebuilding this older demo archive discards any changes.') }) : null),
     h('div', { class: 'file-actions' },
       it.current ? null : h('button', { class: 'btn', type: 'button', onclick: () => switchTo(it.path) }, L('切換到這個', 'Switch to this')),
       it.demo ? null : h('button', { class: 'btn', type: 'button', onclick: () => renameArchive(it) }, L('重新命名…', 'Rename…')),
       it.current || it.demo || !it.in_data ? null : h('button', { class: 'btn btn-danger-quiet', type: 'button', onclick: () => deleteArchive(it) }, L('刪除…', 'Delete…')))));
   return h('div', { class: 'files' }, rows.length ? rows : h('p', { class: 'hint', text: L('Data 資料夾裡還沒有資料庫。', 'No archives in the Data folder yet.') }));
 }
-async function afterSwitch() {
+async function afterSwitch(next) {
+  if(!next?.archive || !next.generation)return;
+  ++S.searchSeq; ++S.detailSeq; ++S.loadSeq;
+  wallRequest?.abort();
+  QuickPages.close(); TakeFiles.hide(); SearchSources.hide(); closeLayer();
+  S.overview=next;
+  Object.assign(S,{detailPending:false,anchor:null,imp:null,impPrompt:null,impPaste:'',impResults:null,
+    editorAiPaste:'',watch:null,stale:false,wallQuery:'',cards:[]});
   Object.assign(S, { route: 'wall', stateFilter: 'all', wallSeen: false, query: '', detailId: null, detail: null, draft: null });
   S.selected.clear(); Object.assign(S.filters, { categories: [], uncategorized: false, tags: [], kinds: [], folders: [], date_from: '', date_to: '', sort: 'updated' });
   excerptCache.clear();
-  await guard(() => refresh()); toast(L('已開啟資料庫。', 'Archive opened.'));
+  await refresh(); toast(L('已開啟資料庫。', 'Archive opened.'));
 }
 function choice(label, options, current, onpick) {
   return h('div', { class: 'field' }, h('span', { class: 'field-label', text: label }),
@@ -429,7 +436,7 @@ function onboarding() {
     step('04', false, L('或者手動新增一張', 'Or add one by hand'),
       L('選檔案、寫幾句摘要和標籤就好，每一欄都可以留空。', 'Choose files, add a line or two and some tags; every field is optional.'),
       h('button', { class: 'btn', type: 'button', onclick: () => openEditor(null) }, L('新增內容…', 'Add content…'))),
-    h('p', { class: 'hint start-foot', text: L('想先看看用起來的樣子？關掉程式，執行 Try_Synthetic_Demo.cmd 開一份虛構的示範資料庫。', 'Want to see it in use first? Close the app and run Try_Synthetic_Demo.cmd for a fictional demo archive.') }));
+    h('p', { class: 'hint start-foot', text: L('雙擊 EngineeringArchive.exe 即可開啟 EA。若使用舊版更新的資料夾沒有此檔，也可用 Launch_Windows.cmd。', 'Double-click EngineeringArchive.exe to open EA. If an updated installation has no EXE, use Launch_Windows.cmd.') }));
 }
 async function presetDialog() {
   const data = await guard(() => api('/api/presets'));
@@ -463,15 +470,15 @@ async function presetDialog() {
 }
 
 // ---------------------------------------------------------------- the settings page and archive setup
-function renderSettings() {
-  const o = S.overview, page = $('page');
-  fill(page, 
-    h('header', { class: 'page-head' }, h('div', { class: 'title-block' }, h('div', { class: 'micro eyebrow' }, h('span', { class: 'hatch-mark' }), 'SETTINGS'), h('h1', { text: L('設定', 'Settings') }))),
-    h('div', { class: 'form' },
-      h('section', { class: 'panel' }, h('div', { class: 'panel-head' }, h('h2', { text: L('顯示', 'Display') })),
+// Switching the visual style must not rebuild the entire settings page.
+function displaySettings() {
+  return h('section', { class: 'panel', id:'display-settings' }, h('div', { class: 'panel-head' }, h('h2', { text: L('顯示', 'Display') })),
+        Studio.settingsEntry(),
         h('div', { class: 'field' }, h('span', { class: 'field-label', text: L('快速套用', 'Quick presets') }),
           h('div', { class: 'inline wrap' },
             [
+              [L('紙境（淺色）', 'Paperwork (Light)'), 'light', 'paper', 'paper'],
+              [L('紙境（深色）', 'Paperwork (Dark)'), 'dark', 'paper', 'paper'],
               [L('經典標準（淺色）', 'Classic Standard (Light)'), 'light', 'orange', 'standard'],
               [L('腥紅漫畫（深色）', 'Crimson Comic (Dark)'), 'dark', 'blackred', 'phantom'],
               [L('蔚藍深潛（深色）', 'Abyssal Glass (Dark)'), 'dark', 'reload', 'reload'],
@@ -487,23 +494,45 @@ function renderSettings() {
             ].map(([label, th, pa, st]) => h('button', {
               class: 'btn btn-small' + (S.theme === th && S.palette === pa && S.style === st ? ' btn-primary' : ''),
               type: 'button',
-              onclick: async () => { S.theme = th; S.palette = pa; S.style = st; applyChrome(); renderAll(); guard(() => api('/api/settings', { theme: th, palette: pa, style: st })); },
+              onclick: () => Studio.change({theme: th, palette: pa, style: st}),
             }, label)))),
         choice(L('語言', 'Language'), [['zh-TW', '繁體中文'], ['zh-CN', '简体中文'], ['en', 'English']], S.lang, async (v) => { S.lang = v; applyChrome(); renderAll(); guard(() => api('/api/settings', { language: v })); }),
-        choice(L('外觀', 'Appearance'), [['light', L('淺色', 'Light')], ['warm', L('暖色淺', 'Warm light')], ['dark', L('深色', 'Dark')], ['warmdark', L('暖色深', 'Warm dark')]], S.theme, async (v) => { S.theme = v; applyChrome(); renderAll(); guard(() => api('/api/settings', { theme: v })); }),
+        choice(L('外觀', 'Appearance'), [['light', L('淺色', 'Light')], ['warm', L('暖色淺', 'Warm light')], ['dark', L('深色', 'Dark')], ['warmdark', L('暖色深', 'Warm dark')]], S.theme, (v) => Studio.change({theme: v})),
         choice(L('配色', 'Colours'), [['orange', L('橘色（預設）', 'Orange (default)')], ['blackred', L('黑紅', 'Black-red')], ['reload', L('蔚藍深潛', 'Abyssal cyan')], ['revival', L('復古訊號', 'Broadcast yellow')], ['viridian', L('翠蝕石碑', 'Viridian')], ['neko', L('星浮櫻粉', 'Sakura Neko')], ['cyberpunk', L('高壓終端', 'Voltage cyan')], ['yellow', L('工業黃', 'Industrial yellow')],
-          ['cobalt', L('鈷藍', 'Cobalt')], ['teal', L('青綠', 'Teal')]], S.palette || 'orange',
-          async (v) => { S.palette = v; applyChrome(); renderAll(); guard(() => api('/api/settings', { palette: v })); }),
-        choice(L('風格', 'Style'), [['standard', L('標準', 'Standard')], ['slash', L('斜鋒', 'Slash')], ['phantom', L('腥紅漫畫', 'Crimson Comic')], ['reload', L('蔚藍深潛', 'Abyssal Glass')], ['revival', L('復古訊號', 'Retro Broadcast')], ['viridian', L('翠蝕石碑', 'Viridian Monolith')], ['neko', L('星浮貓耳', 'Starlight Neko')], ['cyberpunk', L('高壓終端', 'Voltage Terminal')]], S.style || 'standard',
-          async (v) => { S.style = v; applyChrome(); renderAll(); guard(() => api('/api/settings', { style: v })); }),
+          ['paper', L('赤陶墨', 'Terracotta')], ['cobalt', L('鈷藍', 'Cobalt')], ['teal', L('青綠', 'Teal')]], S.palette || 'orange',
+          (v) => Studio.change({palette: v})),
+        choice(L('風格', 'Style'), [['paper', L('紙境', 'Paperwork')], ['standard', L('標準', 'Standard')], ['slash', L('斜鋒', 'Slash')], ['phantom', L('腥紅漫畫', 'Crimson Comic')], ['reload', L('蔚藍深潛', 'Abyssal Glass')], ['revival', L('復古訊號', 'Retro Broadcast')], ['viridian', L('翠蝕石碑', 'Viridian Monolith')], ['neko', L('星浮貓耳', 'Starlight Neko')], ['cyberpunk', L('高壓終端', 'Voltage Terminal')], ['dragon', L('GPT 泡泡', 'GPT Bubble')]], S.style || 'standard',
+          (v) => Studio.change({style: v})),
+        h('p', { class: 'hint', text: L('紙境採用布面書脊、赤陶墨和紙頁轉場。按 Alt + T 可隨時調整動效。', 'Paperwork pairs a cloth spine and terracotta ink with page turns. Press Alt + T to adjust motion.') }),
         h('p', { class: 'hint', text: L('斜鋒：斜角按鈕與滑入動畫。腥紅漫畫：高對比漫畫網點、斜條紋、不規則切角、星芒標記與斜切轉場動畫（建議搭配「深色」），同時保持工程資料清晰好讀。蔚藍深潛：水下玻璃質感，切換頁面時新頁面從一圈水波擴散出來。復古訊號：經典播映亮黃與青綠、細掃描線，換頁像復古螢幕開機從中間一條線上下展開。翠蝕石碑：雨中石碑的黑白、螢光翠綠與一縷紅絲，換頁時從菱形印記展開。星浮貓耳：賽博貓耳風格 ✦——抖耳貓耳標題牌、草莓牛奶／星夜櫻粉霓虹、零重力彈跳卡片與星芒軌道展開轉場，外表萌系反差、工程資料照樣俐落好讀。高壓終端：未來義眼 HUD 與硬核終端風格——黑曜腥紅暗底／戰術白晝底、45° 硬核切角、高壓霓虹黃與掃描電光青、微幅色差鎖定回饋與階梯式光學掃描切頁轉場，沉浸感與工程可讀性兼備。配色選該風格的同名配色時是預設色調，選其他配色時整體跟著換色。Windows 設定了「減少動畫」時只保留外觀、不播動畫。',
           'Slash: skewed buttons and quick slide motion. Crimson Comic: high-contrast halftone textures, diagonal stripes, jagged cuts, star accents and slash transitions while keeping engineering text crisp. Abyssal Glass: underwater glass, and a new page opens out of a water ripple. Retro Broadcast: broadcast yellow and turquoise with faint scanlines; a page opens like a retro screen switching on. Viridian Monolith: rain-soaked monoliths, phosphor green and a crimson thread; pages open from a diamond seal. Starlight Neko: playful cyber-catgirl look ✦ — perky cat-ear plaques, strawberry-milk / starlit-plum sakura glow, zero-G bouncy cards, and expanding 4-point star + orbital ring transitions, keeping engineering data razor-sharp underneath. Voltage Terminal: futuristic HUD and tactical terminal — crimson-obsidian / daylight tactical surfaces, 45° chamfered frames, voltage yellow and scanner cyan telemetry, crisp chromatic lock-on feedback, and stepped optical-scanner transitions while keeping engineering data sharp. With another palette, each style takes that palette’s colours. When Windows requests reduced motion, only the look stays.') }),
-        h('p', { class: 'hint', text: L('外觀決定背景（冷色或暖色、淺或深），配色決定重點色，兩者可以自由組合；每種組合都經過文字對比檢查。想調整顏色、字體或圓角，請編輯 app\\ea_web\\static\\theme.css，存檔後按 F5。', 'Appearance sets the background (cool or warm, light or dark), Colours the accent; any combination works and each is checked for text contrast. To change colours, fonts or corners, edit app\\ea_web\\static\\theme.css, save, then press F5.') })),
+        h('p', { class: 'hint', text: L('外觀決定背景（冷色或暖色、淺或深），配色決定重點色，兩者可以自由組合；每種組合都經過文字對比檢查。想調整顏色、字體或圓角，請編輯 app\\ea_web\\static\\theme.css，存檔後按 F5。', 'Appearance sets the background (cool or warm, light or dark), Colours the accent; any combination works and each is checked for text contrast. To change colours, fonts or corners, edit app\\ea_web\\static\\theme.css, save, then press F5.') }));
+}
+function refreshDisplay() {
+  const old = $('display-settings');
+  if (!old) return;
+  const index = Array.from(old.querySelectorAll('button')).indexOf(document.activeElement);
+  const next = displaySettings();
+  old.replaceWith(next);
+  if (index >= 0) next.querySelectorAll('button')[index]?.focus({preventScroll:true});
+}
+function renderSettings() {
+  const o = S.overview, page = $('page');
+  fill(page, 
+    h('header', { class: 'page-head' }, h('div', { class: 'title-block' }, h('div', { class: 'micro eyebrow' }, h('span', { class: 'hatch-mark' }), 'SETTINGS'), h('h1', { text: L('設定', 'Settings') }))),
+    h('div', { class: 'form' },
+      displaySettings(),
+      o.lab_transfers ? h('section',{class:'panel'},h('h2',{text:L('取用原檔','Opening originals')}),AppWindow.control(),
+        o.lab_pages?QuickPages.settings():null) : null,
+      o.lab_history ? SearchTools.settingsPanel() : null,
       h('section', { class: 'panel' }, h('div', { class: 'panel-head' }, h('h2', { text: L('資料庫', 'Archives') }),
           h('div', { class: 'inline' },
             h('button', { class: 'btn', type: 'button', onclick: () => guard(() => api('/api/data/folder', {})) }, L('開啟 Data 資料夾', 'Open Data folder')),
             h('button', { class: 'btn btn-ink', type: 'button', onclick: () => createArchive(false) }, icon('plus', 14), L('建立新資料庫…', 'Create new…')))),
-        h('p', { class: 'hint', text: L('資料庫都放在程式資料夾裡的 Data 資料夾。更新程式時只替換 app 資料夾，Data 不會被動到。切換資料庫不會搬動或修改任何資料，下次啟動會開啟最後使用的那一個（示範資料庫除外）。', 'Archives live in the Data folder inside the program folder. Updates replace only the app folder and leave Data alone. Switching moves or changes nothing; the next start opens the one used last (except the demo).') }),
+        h('p', { class: 'hint', text: o.remembered
+          ? L('預設資料庫放在程式旁的 Data。切換資料庫不會搬動檔案，下次會開啟最後選用的資料庫。更新前請另存完整備份。',
+              'The default archive lives in Data. Switching keeps files in place and remembers the archive for next time. Make a full backup before updating.')
+          : L('這次指定了資料庫位置。切換只影響這次使用。','This launch uses an explicit path. Switching affects this session only.') }),
         archiveList(),
         h('div', { class: 'inline wrap' },
           h('button', { class: 'link', type: 'button', onclick: () => openArchive() }, L('開啟其他位置的資料庫…', 'Open an archive elsewhere…')),
@@ -514,7 +543,9 @@ function renderSettings() {
           h('div', { class: 'inline' },
             h('button', { class: 'btn', type: 'button', onclick: () => guard(() => api('/api/backups/folder', {})) }, L('開啟備份資料夾', 'Open backups folder')),
             h('button', { class: 'btn btn-ink', type: 'button', onclick: () => guard(async () => { await api('/api/backup', {}); toast(L('備份完成。', 'Backup saved.')); await loadBackups(); renderSettings(); }) }, L('立即備份', 'Back up now')))),
-        h('p', { class: 'hint', text: L('每天第一次使用時，程式會自動把卡片資料庫存一份在資料庫資料夾的 backups 裡（保留最近 7 天，再加過去 8 週每週一份，舊的自動刪掉）。「立即備份」可以在大幅整理前隨手存一份，手動的不會被自動刪。這些都在同一台電腦上；要防電腦壞掉，請用下面的「完整備份」存到別的地方。',
+        h('p', { class: 'hint', text: !o.auto_backup
+          ? L('這次啟動未開啟每日自動備份。想保留目前進度時，可按「立即備份」。', 'Daily backups are off for this session. Use Back up now to save a snapshot.')
+          : L('每天第一次使用時，程式會自動把卡片資料庫存一份在資料庫資料夾的 backups 裡（保留最近 7 天，再加過去 8 週每週一份，舊的自動刪掉）。「立即備份」可以在大幅整理前隨手存一份，手動的不會被自動刪。這些都在同一台電腦上；要防電腦壞掉，請用下面的「完整備份」存到別的地方。',
           'Each day the program is first used, it saves a copy of the card database in the archive’s backups folder (the last 7 days plus one a week for 8 weeks; older ones are deleted). “Back up now” adds one by hand before big changes; those are never deleted automatically. All of these stay on this PC: use Full backup below to keep one elsewhere.') }),
         backupList()),
       fullBackupPanel(),
@@ -526,10 +557,11 @@ function renderSettings() {
         h('p', { class: 'hint', text: L('遇到問題時，與其拍螢幕，不如把診斷資訊一起傳給幫你處理的人：裡面有版本、這台電腦的 Python 與 SQLite、監看和規則的設定、數量統計和最近的錯誤紀錄，沒有任何檔案內容。預設會把檔名、資料夾、分類、標籤和規則關鍵字換成代號，可以放心從公司傳出。',
           'When something goes wrong, send this report instead of a photo of the screen: versions, this PC’s Python and SQLite, watch and rule settings, counts and recent errors — never file contents. By default file, folder, category, tag and rule names are replaced by codes, so it is safe to send from work.') })),
       h('section', { class: 'panel' }, h('div', { class: 'panel-head' }, h('h2', { text: L('關於', 'About') })),
-        h('p', { class: 'd-text', text: 'Engineering Archive ' + o.version }),
+        h('p', { class: 'd-text', text: 'Engineering Archive ' + o.version + L(' · 正式版',' · Stable release') }),
         h('p', { class: 'hint', text: L('完全在這台電腦上執行，不連線到網路。原始檔案只會被讀取，不會被修改、移動或刪除。', 'Runs entirely on this computer with no network connection. Original files are only read, never changed, moved or deleted.') }),
         h('div', { class: 'inline support-links' },
-          h('button', { class: 'link', type: 'button', onclick: openSupportDialog }, L('☕ 自願贊助 / 支持作者', '☕ Voluntary support'))))),
+          h('button', { class: 'link', type: 'button', onclick: openSupportDialog },
+            L('☕ 自願贊助 / 支持作者', '☕ Voluntary support'))))),
     h('footer', { class: 'page-foot' }, h('button', { class: 'btn', type: 'button', onclick: () => go('wall') }, icon('back', 14), L('返回工作牆', 'Back to work wall'))));
 }
 function renderSetup() {

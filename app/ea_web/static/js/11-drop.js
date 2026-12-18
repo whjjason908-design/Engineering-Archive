@@ -14,7 +14,7 @@ function setupDrop() {
     h('span', { class: 'hint', text: L('檔案或資料夾都可以。程式會找出它們在這台電腦上的位置並連結原檔，不會複製或搬動。', 'Files or folders. The program finds them on this computer and links the originals; nothing is copied or moved.') })));
   document.body.append(overlay);
   let depth = 0;
-  const files = (e) => !S.dragCards && !dragCategory && e.dataTransfer && [...e.dataTransfer.types].includes('Files');
+  const files = (e) => !S.dragCards && !dragCategory && !TakeFiles.dragging() && e.dataTransfer && [...e.dataTransfer.types].includes('Files');
   const ready = () => S.overview && S.overview.archive && !S.offline;
   window.addEventListener('dragenter', (e) => { if (!files(e)) return; e.preventDefault(); if (!ready()) return; depth += 1; overlay.hidden = false; });
   window.addEventListener('dragover', (e) => { if (!files(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = ready() ? 'copy' : 'none'; });
@@ -91,7 +91,7 @@ async function uploadDropped(files) {
   const saved = [], failed = [];
   for (const f of files) {
     try {
-      const resp = await fetch('/api/drop/upload?name=' + encodeURIComponent(f.name), { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: f });
+      const resp = await fetch('/api/drop/upload?name=' + encodeURIComponent(f.name), { method: 'POST', headers: { ...archiveHeaders(), 'Content-Type': 'application/octet-stream' }, body: f });
       const data = await resp.json().catch(() => ({}));
       if (!resp.ok) throw new Error((data.error && data.error.message) || data.message || resp.status);
       saved.push(data.path);

@@ -43,6 +43,19 @@ def path_key(path):
     return os.path.normcase(os.path.abspath(path))
 
 
+def display_path(path):
+    """Recover on-disk spelling of a Windows path without changing identity."""
+    p = Path(path)
+    if os.name == "nt":
+        try:
+            actual = p.resolve(strict=True)
+            if path_key(actual) == path_key(p):
+                return actual
+        except (OSError, RuntimeError):
+            pass
+    return p
+
+
 def reparse(path):
     s = path.lstat()
     return stat.S_ISLNK(s.st_mode) or bool(getattr(s, "st_file_attributes", 0) & 0x400)
@@ -90,7 +103,7 @@ class Inbox:
             raise ArchiveError("watch_excluded", p)
         if (p / DB_NAME).exists() or self._program_folder(p):
             raise ArchiveError("watch_excluded", p)
-        return p
+        return display_path(p)
 
     @staticmethod
     def exclusion(root, rules):
@@ -281,11 +294,12 @@ class Inbox:
         if parent_id is None:
             raise ArchiveError("invalid_request")
         roots = {r["id"]: r for r in self.roots()}
-        rel = os.path.relpath(path_key(roots[child_id]["path"]), path_key(roots[parent_id]["path"])).replace(os.sep, "/")
+        rel = os.path.relpath(display_path(roots[child_id]["path"]),
+                              display_path(roots[parent_id]["path"])).replace(os.sep, "/")
         child = self.readable(self.defaults(child_id))
         parent = self.readable(self.defaults(parent_id))
         under = lambda d, top: d == top or d.startswith(top + "/")
-        fold = lambda d: os.path.normcase(d)
+        fold = lambda d: os.path.normcase(d).replace(os.sep, "/")
         if any(d != "*" and under(fold(rel), fold(d)) and fold(d) != fold(rel) for d in parent["exclude_dirs"]) or "*" in parent["exclude_dirs"]:
             raise ArchiveError("fold_parent_excludes")
         notes = []

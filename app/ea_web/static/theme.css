@@ -260,6 +260,14 @@
   --rail: #070305; --rail-ink: #F5EFEF; --rail-muted: #B89CA3; --rail-line: #3A1721; --rail-active: #240E15;
 }
 
+/* ---- 7g. 赤陶墨 / Terracotta. The Paperwork layout is in studio.css. ---- */
+:root[data-palette="paper"] {
+  --accent: #AF4229; --on-accent: #FFF9E9; --accent-ink: #93341E; --active: #A23924;
+}
+:root[data-palette="paper"][data-theme="dark"], :root[data-palette="paper"][data-theme="warmdark"] {
+  --accent: #FF9974; --on-accent: #32190F; --accent-ink: #FFAD8C; --active: #FF9974;
+}
+
 /* ---- 8. 暖色背景 / Warm backgrounds ----------------------------------------
    外觀選「暖色淺」或「暖色深」時，只換背景、卡片和文字的底色（米白紙色、深咖啡黑），
    重點色沿用目前的配色。Settings → Appearance "Warm light" / "Warm dark": only the

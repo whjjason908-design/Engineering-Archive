@@ -1,4 +1,10 @@
-﻿Engineering Archive (EA) User Guide
+Engineering Archive 2.0
+
+Download the Windows_Standalone ZIP from Releases and extract the entire folder before running EngineeringArchive.exe. Back up your archive and originals before updating. Right-click a card for commands, or hold the right button to preview a PPTX, PDF or DOCX. In 3D, close the details panel to keep the model in view.
+
+The earlier guide follows. Some controls and shortcuts have changed. See README.md for the current instructions.
+
+Engineering Archive (EA) User Guide
 ===================================
 
 EA is a file organiser that runs on your own computer. It turns files scattered

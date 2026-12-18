@@ -8,7 +8,7 @@ const IMPORT_HOW = { path: ['ok', '找到', 'found'], name_linked: ['ok', '依�
 const IMPORT_PROBLEM = { file_missing: ['找不到這個檔案', 'file not found'], file_ambiguous: ['有好幾個同名檔案，沒有猜', 'several files share this name; not guessed'],
   file_moved: ['資料庫有這個連結，但原檔不在原位', 'linked in the archive, but the original has moved'], file_empty: ['檔名是空的', 'empty file name'] };
 const IMPORT_WARN = { card_code_unknown: ['代號對不到任何卡片，改用檔名對應', 'card code not found; matched by file name instead'], date_dropped: ['日期看不懂，已留空', 'date not understood; left blank'], title_trimmed: ['標題太長，已截斷', 'title trimmed'],
-  summary_trimmed: ['摘要太長，已截斷', 'summary trimmed'], notes_trimmed: ['筆記太長，已截斷', 'notes trimmed'],
+  summary_trimmed: ['摘要太長，已截斷', 'summary trimmed'], notes_ignored: ['已略過 AI 提供的備註，保留你的原文。', 'The AI note was ignored. Your notes stay unchanged.'],
   tags_trimmed: ['標籤超過 100 個，多的略過', 'over 100 tags; extra ignored'], categories_trimmed: ['分類超過 30 個，多的略過', 'over 30 categories; extra ignored'],
   tag_dropped: ['有標籤格式不對，已略過', 'a malformed tag was ignored'], category_dropped: ['有分類格式不對，已略過', 'a malformed category was ignored'],
   files_trimmed: ['檔案超過 50 個，多的略過', 'over 50 files; extra ignored'] };
@@ -25,7 +25,7 @@ function setImport(preview) {
   const choices = {};
   for (const it of preview.items) choices[it.index] = (it.action === 'new' || it.action === 'update') ? it.action : 'skip';
   S.imp = { preview, choices, assign: {}, edits: {}, editing: {}, drafts: {}, review: S.imp ? S.imp.review : false }; S.impResults = null;
-  renderImport();
+  if(S.route==='import'){renderImport();Gestures.preview();}
 }
 const loadImport = (body) => guard(async () => setImport(await api('/api/import/preview', body)));
 const loadPrompt = () => guard(async () => {
@@ -35,10 +35,10 @@ const loadPrompt = () => guard(async () => {
 
 // What an entry will import: the AI's text, with anything the user changed in the preview on top.
 const importValues = (it) => ({ ...it, ...((S.imp && S.imp.edits[it.index]) || {}) });
-const EDIT_KEYS = ['title', 'summary', 'notes', 'content_date', 'categories', 'tags'];
+const EDIT_KEYS = ['title', 'summary', 'content_date', 'categories', 'tags'];
 function importEditor(it, redraw) {
   const imp = S.imp, i = it.index;
-  const e = imp.edits[i] || (imp.edits[i] = { title: it.title || '', summary: it.summary || '', notes: it.notes || '', content_date: it.content_date || '',
+  const e = imp.edits[i] || (imp.edits[i] = { title: it.title || '', summary: it.summary || '', content_date: it.content_date || '',
     categories: [...(it.categories || [])], tags: (it.tags || []).map((t) => ({ name: t.name, group: t.group })) });
   const draft = imp.drafts[i] || (imp.drafts[i] = { pendingTag: '', pendingGroup: '', pendingCategory: '' });
   const text = (key, el) => { el.addEventListener('input', () => { e[key] = el.value; }); return el; };
@@ -52,8 +52,6 @@ function importEditor(it, redraw) {
       text('content_date', h('input', { class: 'input input-narrow', type: 'date', value: e.content_date || '' }))),
     h('label', { class: 'field' }, h('span', { class: 'field-label', text: update ? L('摘要（會取代卡片原本的摘要）', 'Summary (replaces the card’s summary)') : L('摘要', 'Summary') }),
       text('summary', h('textarea', { class: 'input area', rows: '4' }, e.summary))),
-    h('label', { class: 'field' }, h('span', { class: 'field-label', text: update ? L('備註（會加在卡片原本的備註後面）', 'Notes (added after the card’s notes)') : L('備註', 'Notes') }),
-      text('notes', h('textarea', { class: 'input area', rows: '3' }, e.notes))),
     h('div', { class: 'field' }, h('span', { class: 'field-label', text: update ? L('分類（會加到卡片原有的分類）', 'Categories (added to the card’s)') : L('分類', 'Categories') }),
       chips(e.categories, (c) => c), categoryPicker(e.categories, redraw, draft)),
     h('div', { class: 'field' }, h('span', { class: 'field-label', text: update ? L('標籤（會加到卡片原有的標籤）', 'Tags (added to the card’s)') : L('標籤', 'Tags') }),
@@ -128,7 +126,6 @@ function importItemNode(it, redraw) {
       sel),
     editing ? importEditor(raw, redraw) : null,
     !editing && it.summary ? h('p', { class: 'imp-summary' }, mathText(it.summary)) : null,
-    !editing && it.notes ? h('p', { class: 'hint imp-notes', text: L('備註：', 'Notes: ') + it.notes }) : null,
     !editing && (it.content_date || (it.categories || []).length || (it.tags || []).length) ? h('div', { class: 'tag-row' },
       it.content_date ? h('span', { class: 'tag', text: it.content_date }) : null,
       (it.categories || []).map((c) => h('span', { class: 'cat' }, h('span', { class: 'cat-mark' }), c, newCat.has(c) ? h('span', { class: 'imp-new', text: L('新', 'new') }) : null)),
@@ -227,9 +224,13 @@ async function applyImport() {
     const r = await api('/api/import/apply', { id: imp.preview.id, choices, review: imp.review });
     S.impResults = r.results.map((x) => (x.ok ? x : { ...x, message: (ERRS[x.error] ? L(ERRS[x.error][0], ERRS[x.error][1]) : x.error) }));
     S.imp = null; S.impPaste = '';
-    await loadOverview(); renderAll();
+    // Overview advances the revision counter. Explicitly mark the result
+    // list stale so a fast click back cannot outrun the notification stream.
+    if (r.results.some(x=>x.ok)) S.stale = true;
+    await loadOverview();
+    if (S.route === 'import') renderAll();
     const n = r.results.filter((x) => x.ok).length, folded = r.results.reduce((s, x) => s + (x.absorbed || 0), 0);
-    toast(L(`已匯入 ${n} 筆。`, `${n} imported.`) + (folded ? L(`另有 ${folded} 張收件匣的重複卡片已併入。`, ` ${folded} duplicate inbox card(s) folded in.`) : ''));
+    toast(L(`已匯入 ${n} 筆。`, `${n} imported.`) + (folded ? L(`另有 ${folded} 張收件匣的重複卡片已併入。`, ` ${folded} duplicate inbox card(s) folded in.`) : ''), null, null, n && r.results.every(x=>x.ok) ? 'import' : null);
   });
 }
 const ERRS = { conflict: ['預覽之後這張卡片被改過，沒有覆蓋。請重新讀取 JSON。', 'The card changed after the preview; nothing was overwritten. Load the JSON again.'],

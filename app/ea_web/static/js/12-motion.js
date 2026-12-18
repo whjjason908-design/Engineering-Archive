@@ -1,5 +1,5 @@
 /* Engineering Archive — Motion for the 斜鋒 (Slash) style: cards leaving and arriving, the detail panel
-   and pages sliding, toasts. Nothing here runs in the Standard style or when Windows asks for less motion.
+   and pages sliding, toasts. The full planar portals are optional. Small feedback also supports Standard.
    One of the interface scripts in static/js, loaded in order by index.html into one shared scope
    (see CLAUDE.md). Every piece of user or file text is inserted as text, never as HTML. */
 'use strict';
@@ -16,7 +16,9 @@ const isRevival = () => S.style === 'revival';
 const isViridian = () => S.style === 'viridian';
 const isNeko = () => S.style === 'neko';
 const isCyberpunk = () => S.style === 'cyberpunk';
-const motionOn = () => (S.style === 'slash' || S.style === 'phantom' || S.style === 'reload' || S.style === 'revival' || S.style === 'viridian' || S.style === 'neko' || S.style === 'cyberpunk') && motionScale() > 0.01;
+const isPaper = () => S.style === 'paper';
+const isDragon = () => S.style === 'dragon';
+const motionOn = () => S.style !== 'standard' && motionScale() > 0.01;
 const mms = (base) => base * motionScale();
 // Smaller in-wall transitions run at a clearly readable, tactile pace (~420–620ms wall-clock under
 // --motion: 2.25) while still collapsing to 0 under Standard / reduced motion.
@@ -222,24 +224,21 @@ function p3Bubbles(host, x, y, n, rise, dur, opts = {}) {
   }
   return anims;
 }
-function sinkIn(nodes, delay = 0) {
-  nodes.forEach((n, i) => n.animate([
-    { transform: 'translateY(-26px)', filter: 'blur(3px)', opacity: 0 },
-    { opacity: 1, offset: 0.45 },
-    { transform: 'translateY(3px)', filter: 'blur(0px)', offset: 0.8 },
-    { transform: 'none', filter: 'blur(0px)', opacity: 1 },
-  ], { duration: mms(430), delay: delay + mms(Math.min(i, 10) * 26), easing: EASE_FLUID, fill: 'backwards' }));
-}
-// what of the view now on screen sinks in: the wall's header rows and its visible cards, or a page's blocks
-function sinkTargets() {
-  const wall = $('wall'), box = $('wall-scroll'), grid = $('grid');
-  if (wall && !wall.hidden && grid) {
-    return [...[...wall.children].filter((n) => n !== box && !n.hidden && n.offsetHeight),
-      ...[...grid.querySelectorAll(':scope > .card')].filter((n) => onScreen(n, box)).slice(0, 16)];
-  }
-  const page = $('page'); if (!page || page.hidden) return [];
-  const root = page.children.length === 1 ? page.firstElementChild : page;
-  return [...root.children].filter((n) => n.offsetHeight).slice(0, 12);
+// Keep the sticky action bar visible and clickable from the first frame.
+// The two clockwise subpaths form a union, including where the wave crosses
+// the bar. Other controls remain hit-testable only as the ripple reveals them.
+function rippleBounds(target, rect, x, y) {
+  const footer = target.querySelector('#page:not([hidden]) .page-foot');
+  const bar = footer?.getBoundingClientRect();
+  if (!bar?.height) return r => 'circle(' + r + 'px at ' + x + 'px ' + y + 'px)';
+  const cut = Math.max(0, Math.floor(bar.top - rect.top));
+  const strip = 'M0 ' + cut + 'H' + Math.ceil(rect.width) + 'V' + Math.ceil(rect.height) + 'H0Z ';
+  const reveal = r => {
+    r = Math.max(0.01, r);
+    const arc = 'A' + r + ' ' + r + ' 0 0 1 ';
+    return 'path("' + strip + 'M' + (x-r) + ' ' + y + arc + (x+r) + ' ' + y + arc + (x-r) + ' ' + y + 'Z")';
+  };
+  return CSS.supports('clip-path',reveal(1)) ? reveal : () => 'none';
 }
 
 // Abyssal Glass: true circular water-ripple portal reveal. The incoming view expands from a randomized point
@@ -291,10 +290,9 @@ function AbyssalipplePortal(target, clipRect, dur, onDone, under) {
     const tr = t.getBoundingClientRect();
     const tox = Math.round(r.left - tr.left + ox);
     const toy = Math.round(r.top - tr.top + oy);
-    return t.animate([
-      { clipPath: `circle(0px at ${tox}px ${toy}px)` },
-      { clipPath: `circle(${maxR}px at ${tox}px ${toy}px)` },
-    ], { duration: dur, easing: ease, fill: 'both' });
+    const bounds = rippleBounds(t, tr, tox, toy);
+    return t.animate([{ clipPath: bounds(0) }, { clipPath: bounds(maxR) }],
+      { duration: dur, easing: ease, fill: 'both' });
   });
   const reveal = reveals[0];
 
@@ -1058,6 +1056,8 @@ const swapping = () => performance.now() < swapUntil;
 
 function ghostOf(node, rect, host) {
   const g = node.cloneNode(true);
+  g.inert=true;
+  g.querySelectorAll('.ea-imprint,.ea-glimpse,.ea-read-mark,source').forEach(el=>el.remove());
   eagerImgs(g);
   g.removeAttribute('id'); g.querySelectorAll('[id]').forEach((x) => x.removeAttribute('id'));
   g.removeAttribute('data-id'); g.setAttribute('aria-hidden', 'true'); g.classList.add('m-ghost');
@@ -1086,14 +1086,14 @@ function ghostOf(node, rect, host) {
 // holographic 3D gacha-card pop, drafting louver) instead of a dull slide or cropped full-screen portal.
 function captureCards() {
   const grid = $('grid'), box = $('wall-scroll');
-  if (!grid || !box || !motionOn()) return null;
+  if (!grid || !box || !Studio.enabled()) return null;
   const nodes = [...grid.querySelectorAll(':scope > .card')];
   const bar = $('batch');
   const batch = bar && !bar.hidden && bar.offsetHeight ? { node: bar, rect: bar.getBoundingClientRect() } : null;
   const emptyEl = grid.querySelector(':scope > .empty');
   const empty = emptyEl && onScreen(emptyEl, box) ? { node: emptyEl, rect: emptyEl.getBoundingClientRect() } : null;
   return {
-    cls: grid.className,
+    cls: grid.className, query: S.query,
     all: nodes.map((n) => n.dataset.id),
     boxRect: box.getBoundingClientRect(),
     batch,
@@ -1335,6 +1335,16 @@ function playTarotFlip(wall, box, shot, visible, emptyEl, head, leaveBatch) {
 }
 
 function smallLeaveFrames() {
+  if (isDragon()) return {
+    frames: [{transform:'none', opacity:1}, {transform:'translate(-1px,2px) rotate(-.7deg)',opacity:1,offset:.32},
+      {transform:'translate(10px,-22px) rotate(2deg)',opacity:0}],
+    dur:112,easing:EASE_IN,step:6,maxStagger:26
+  };
+  if (isPaper()) return {
+    frames: [{transform:'none', opacity:1}, {transform:'translate(3px,-6px) rotate(1.2deg)', opacity:1,offset:.33},
+      {transform:'translate(32px,10px) rotate(4deg)', opacity:0}],
+    dur:130, easing:EASE_IN, step:8, maxStagger:28
+  };
   if (isPhantom()) return {
     // Crimson Comic: crisp fast diagonal calling-card whip-out so old cards clear completely before new ones arrive
     frames: [
@@ -1396,6 +1406,17 @@ function smallLeaveFrames() {
 }
 
 function smallEnterSpec() {
+  if (isDragon()) return {
+    frames: [{transform:'translate(-9px,21px) rotate(-1.8deg)',opacity:0},
+      {transform:'translate(1px,-2px) rotate(.37deg)',opacity:1,offset:.65},{transform:'none',opacity:1}],
+    dur:186,wait:66,easing:EASE_OUT,mode:'diag',step:15,maxStagger:73,hideWhileWaiting:true
+  };
+  if (isPaper()) return {
+    frames: [{transform:'perspective(860px) translate(-15px,-15px) rotateX(12deg) rotate(-3deg)',opacity:0},
+      {transform:'perspective(860px) translate(1px,2px) rotateX(-1deg) rotate(.32deg)',opacity:1,offset:.72},
+      {transform:'none',opacity:1}],
+    dur:225, wait:95, easing:EASE_OUT, mode:'diag', step:21, maxStagger:105, hideWhileWaiting:true
+  };
   if (isPhantom()) return {
     // Crimson Comic: calling-card SLAM/DROP onto the table from above (big tilted drop + crisp bounce settle, full opacity!)
     frames: [
@@ -1545,24 +1566,32 @@ function playSmallFx(box) {
 }
 
 let cardRun = 0;
-let pendingDrops = [];
+const pendingDrops = new Set();
 function clearPendingDrops() {
-  pendingDrops.forEach(({ timer, node }) => { clearTimeout(timer); if (node) node.style.visibility = ''; });
-  pendingDrops = [];
+  for (const a of pendingDrops) a.cancel();
+  pendingDrops.clear();
 }
 function runEnter(node, enter, delay, runId) {
-  if (!enter.hideWhileWaiting || delay <= 0) {
-    node.animate(enter.frames, { duration: sms(enter.dur), delay, easing: enter.easing, fill: 'backwards' });
-    return;
+  if (runId !== cardRun || !node.isConnected) return;
+  // Only the paint may wait for its cue. The live card and its controls
+  // must be available immediately, even in slow motion or on a busy frame.
+  const frames = enter.frames.map(f => ({...f,filter:'none'}));
+  if (enter.hideWhileWaiting && (frames[0].opacity ?? 1)===1) {
+    frames[0].opacity=0;
+    frames.splice(1,0,{offset:.11,opacity:1});
   }
-  node.style.visibility = 'hidden';
-  const entry = { node, timer: null };
-  entry.timer = setTimeout(() => {
-    node.style.visibility = '';
-    if (runId !== cardRun || !node.isConnected) return;
-    node.animate(enter.frames, { duration: sms(enter.dur), easing: enter.easing });
-  }, delay);
-  pendingDrops.push(entry);
+  const a=node.animate(frames,{duration:sms(enter.dur),delay,easing:enter.easing,fill:'backwards'});
+  pendingDrops.add(a);
+  a.onfinish=a.oncancel=()=>pendingDrops.delete(a);
+}
+function endWallMotion() {
+  WallFlow.finish();++cardRun;
+  tarotStop(); cpSmallStop(); clearPendingDrops(); clearBarDrop(); clearPendingTitle();
+  Gestures.clean();
+  document.querySelectorAll('.m-ghost-layer, .m-wall-exit-clip, .m-tarot-layer, .m-under-clip, .m-small-fx, .m-chip-ghost').forEach(el=>el.remove());
+  for (const el of document.querySelectorAll('#grid > .card, #grid > .empty, #grid > .row-head')) {
+    for (const a of el.getAnimations()) if (a.constructor === Animation) a.cancel();
+  }
 }
 function playCards(shot, user) {
   const bar = $('batch');
@@ -1570,7 +1599,7 @@ function playCards(shot, user) {
   tarotStop();
   cpSmallStop();
   clearPendingDrops();
-  if (!shot || !motionOn()) return;
+  if (!shot || !Studio.enabled() || Space.active()) return;
   // If a full-screen pageSlide portal/slide is already revealing the wall, let that single transition own it.
   if (pageSliding || p4PageActive) return;
   const main = $('main');
@@ -1583,6 +1612,14 @@ function playCards(shot, user) {
   const nodes = [...grid.querySelectorAll(':scope > .card')], ids = nodes.map((n) => n.dataset.id);
   const batchLeaving = !!(shot.batch && (!bar || bar.hidden));
   if (ids.length === shot.all.length && ids.every((id, i) => id === shot.all[i]) && shot.cls === grid.className && !batchLeaving) return;   // same list: nothing moves
+  const drawn = nodes.filter(n=>onScreen(n,box));
+  const typing = document.activeElement === $('search') || S.query !== shot.query;
+  const shared = new Set(shot.seen.map(c=>c.id));
+  if (S.style === 'standard' || (user && shot.cls === grid.className &&
+      (typing || !!shot.empty || !drawn.length || drawn.some(c=>shared.has(c.dataset.id))))) {
+    if (user || S.style === 'standard') Gestures.reflow(shot, drawn, grid.querySelector(':scope > .empty'));
+    return;
+  }
   // Mount departing card ghosts in a clip box on #wall pinned to the OLD #wall-scroll rect (shot.boxRect),
   // never inside the new #wall-scroll: when #batch appears/disappears (Work wall ↔ Inbox), #wall-scroll
   // shifts vertically by ~52px, which used to slice the top 52px straight off departing ghost cards.
@@ -1590,28 +1627,27 @@ function playCards(shot, user) {
   const leaveSpec = smallLeaveFrames();
   const leave = (items, stagger) => {
     if (!items.length) return;
-    const ys = stagger ? [...new Set(items.map((x) => Math.round(x.rect.top)))].sort((a, b) => a - b) : [];
-    const maxDelay = stagger ? leaveSpec.maxStagger : 0;
-    if (!layer) {
-      const wr = wall.getBoundingClientRect();
-      const br = shot.boxRect || box.getBoundingClientRect();
-      exitClip = h('div', { class: 'm-wall-exit-clip', 'aria-hidden': 'true' });
-      Object.assign(exitClip.style, {
-        left: Math.round(br.left - wr.left) + 'px',
-        top: Math.round(br.top - wr.top) + 'px',
-        width: Math.ceil(br.width) + 'px',
-        height: Math.ceil(br.height) + 'px',
-      });
-      layer = h('div', { class: shot.cls + ' m-ghost-layer', 'aria-hidden': 'true' });
-      exitClip.append(layer);
-      wall.append(exitClip);
-      setTimeout(() => exitClip && exitClip.remove(), sms(leaveSpec.dur + maxDelay) + 80);
-    }
-    items.forEach(({ node, rect }) => {
-      const g = ghostOf(node, rect, layer);
-      const delay = stagger && leaveSpec.step ? sms(Math.min(ys.indexOf(Math.round(rect.top)) * leaveSpec.step, leaveSpec.maxStagger)) : 0;
-      g.animate(leaveSpec.frames, { duration: sms(leaveSpec.dur), delay, easing: leaveSpec.easing, fill: 'forwards' }).onfinish = () => g.remove();
-    });
+    const wr = wall.getBoundingClientRect(), br = box.getBoundingClientRect(), old=shot.boxRect||br;
+    const left=Math.max(old.left,br.left), top=Math.max(old.top,br.top);
+    const width=Math.min(old.right,br.right)-left, height=Math.min(old.bottom,br.bottom)-top;
+    if (width<1||height<1) return;
+    // Clip to the intersection. Newly added filter chips and the batch
+    // toolbar must never have an outgoing card drawn on top of them.
+    exitClip=h('div',{class:'m-wall-exit-clip','aria-hidden':'true'});
+    exitClip.inert=true;
+    Object.assign(exitClip.style,{left:(left-wr.left)+'px',top:(top-wr.top)+'px',width:width+'px',height:height+'px'});
+    layer=h('div',{class:shot.cls+' m-ghost-layer ea-index-leaf','aria-hidden':'true'});
+    exitClip.append(layer);
+    wall.append(exitClip);
+    for(const {node,rect} of items)ghostOf(node,rect,layer);
+    // An opaque leaf moves across the incoming cards. An opacity dissolve
+    // here previously overprinted the two versions of each label.
+    const ms=sms(leaveSpec.dur+(stagger?leaveSpec.maxStagger:0)+18);
+    const frames=Array.from({length:9},(_,i)=>({clipPath:Gestures.panelMask(i/8)}));
+    const a=layer.animate(frames,{duration:ms,easing:'cubic-bezier(.35,.03,.41,.98)',fill:'forwards'});
+    const remove=()=>exitClip.remove();
+    a.oncancel=a.onfinish=remove;
+    setTimeout(remove,ms+180);
   };
   const leaveBatch = () => {
     if (!batchLeaving || !shot.batch) return;
@@ -1621,7 +1657,10 @@ function playCards(shot, user) {
     g.animate(leaveSpec.frames, { duration: sms(leaveSpec.dur), easing: leaveSpec.easing, fill: 'forwards' }).onfinish = () => wLayer.remove();
   };
   const enter = smallEnterSpec();
-  const visible = nodes.filter((n) => onScreen(n, box));
+  // Let the new sheet settle just behind the advancing cut.
+  enter.wait=Math.min(enter.wait,23);
+  enter.maxStagger=Math.min(enter.maxStagger,66);
+  const visible = drawn;
   if (shot.cls !== grid.className) {
     if (isCyberpunk()) {
       const emptyEl = visible.length ? null : grid.querySelector(':scope > .empty');
@@ -1678,46 +1717,66 @@ function playCards(shot, user) {
   const now = new Set(ids);
   const gone = shot.seen.filter((s) => !now.has(s.id));
   if (!gone.length || gone.length > 12) return;
-  leave(gone, false);
-  const before = new Map(shot.seen.map((s) => [s.id, s.rect]));
-  visible.forEach((n) => {
-    const a = before.get(n.dataset.id); if (!a || run !== cardRun) return;
-    const b = n.getBoundingClientRect();
-    if (Math.abs(a.left - b.left) < 1 && Math.abs(a.top - b.top) < 1) return;
-    n.animate([{ transform: `translate(${a.left - b.left}px, ${a.top - b.top}px)` }, { transform: 'none' }],
-      { duration: sms(220), delay: sms(60), easing: GLIDE, fill: 'backwards' });
-  });
+  // Single-record changes keep their neighbours legible while closing a gap.
+  Gestures.reflow(shot,visible,grid.querySelector(':scope > .empty'));
 }
-// Cards keep their places on screen while the layout changes under them (the detail panel opening or closing).
-function glideCards(change, base = 240, ease = GLIDE) {
-  const grid = $('grid'), box = $('wall-scroll');
-  if (!motionOn() || !grid || !box) { change(); return; }
-  // the list's header row changes width together with the rows, not ahead of them
-  const before = new Map([...grid.querySelectorAll(':scope > .card, :scope > .row-head')].filter((n) => onScreen(n, box)).slice(0, 80).map((n) => [n, n.getBoundingClientRect()]));
-  // the title row, search box, toolbar, filter row and selection bar narrow or widen at the same pace as the
-  // cards (by width, so their text is not stretched), instead of jumping to the new width first
-  const wall = $('wall');
-  const frame = wall ? [...wall.children].filter((n) => n !== box && !n.hidden && !n.classList.contains('m-under-clip') && !n.classList.contains('m-wall-exit-clip') && !n.classList.contains('m-tarot-layer') && !n.classList.contains('m-ghost-layer') && n.offsetWidth).map((n) => [n, n.getBoundingClientRect().width]) : [];
-  const cancelGlide = (n) => n.getAnimations().forEach((a) => { if (a.id === 'ea-glide') a.cancel(); });
-  frame.forEach(([n]) => cancelGlide(n));
-  before.forEach((_, n) => cancelGlide(n));
-  change();
-  frame.forEach(([n, w]) => {
-    const now = n.offsetWidth;
-    if (!n.isConnected || !now || Math.abs(now - w) < 1) return;
-    const anim = n.animate([{ width: w + 'px', boxSizing: 'border-box' }, { width: now + 'px', boxSizing: 'border-box' }], { duration: mms(base), easing: ease });
-    anim.id = 'ea-glide';
-  });
-  before.forEach((a, n) => {
-    if (!n.isConnected) return;
-    const b = n.getBoundingClientRect(); if (!b.width) return;
-    if (Math.abs(a.left - b.left) < 1 && Math.abs(a.top - b.top) < 1 && Math.abs(a.width - b.width) < 1) return;
-    const anim = n.animate([{ transform: `translate(${a.left - b.left}px, ${a.top - b.top}px) scale(${a.width / b.width}, ${a.height / b.height})`, transformOrigin: 'top left' },
-      { transform: 'none', transformOrigin: 'top left' }], { duration: mms(base), easing: ease });
-    anim.id = 'ea-glide';
-  });
+// Anchor the header buttons and query field to the reader's edge.
+function followPanel(base,lead=0){
+  const nodes=[...document.querySelectorAll('#wall>.lab-search-row,#wall>.wall-head .head-actions,#wall>.toolbar>.toolbar-group:last-child')];
+  const before=nodes.map(el=>el.getBoundingClientRect());
+  // The parent container crosses several compact breakpoints during a
+  // turn. Interpolate the true widths of icons, labels and gaps instead
+  // of toggling all four button labels in the first paint.
+  const measure=el=>{
+    const r=el.getBoundingClientRect(),cs=getComputedStyle(el);
+    return {width:r.width+'px',paddingLeft:cs.paddingLeft,paddingRight:cs.paddingRight,
+      columnGap:cs.columnGap,opacity:r.width?1:0};
+  };
+  const tools=[...document.querySelectorAll('#wall>.lab-search-row>.lab-button,#wall>.lab-search-row>.lab-button>span,#wall>.lab-search-row .kbd')];
+  const styleA=tools.map(measure);
+  for(const el of nodes)for(const ani of el.getAnimations())if(ani.id==='ea-dock')ani.cancel();
+  return ()=>{
+    const after=nodes.map(el=>el.getBoundingClientRect()),tracks=[];
+    const styleB=tools.map(measure);
+    tools.forEach((el,i)=>{
+      const a=styleA[i],b=styleB[i],label=!el.classList.contains('lab-button');
+      if(a.width===b.width&&a.paddingLeft===b.paddingLeft||!el.isConnected)return;
+      if(label){
+        for(const p of [a,b]){
+          p.display='block';p.overflow='hidden';p.flexShrink='0';p.whiteSpace='nowrap';
+          if(!p.opacity){p.paddingLeft='0px';p.paddingRight='0px'}
+        }
+      }else{
+        const text=tools.findIndex(n=>n.parentElement===el);
+        for(const [p,all] of [[a,styleA],[b,styleB]]){
+          p.minWidth='0px';p.flexShrink='0';
+          if(text>=0&&!all[text].opacity)p.columnGap='0px';
+        }
+      }
+      tracks.push(el.animate([a,b],{id:'ea-dock',duration:Studio.delay(base),delay:Studio.delay(lead),
+        fill:'both',easing:'cubic-bezier(.32,.06,.27,1)'}));
+    });
+    nodes.forEach((el,i)=>{
+      const a=before[i],b=after[i],w=b.width-a.width;
+      if(!el.isConnected||!b.width||!a.width)return;
+      const dx=a.left-b.left,dy=a.top-b.top,search=el.classList.contains('lab-search-row');
+      if(Math.abs(dx)+Math.abs(dy)+Math.abs(w)<1)return;
+      // Clear the first line vertically before travelling across it. The
+      // live controls remain legible, addressable, and on top of the lip.
+      const wrapped=!search&&Math.abs(dy)>12;
+      const ease=(t,a,b)=>{const u=Math.max(0,Math.min(1,(t-a)/(b-a)));return u*u*(3-2*u)};
+      const frames=search?[{width:a.width+'px'},{width:b.width+'px'}]:wrapped?
+        Array.from({length:21},(_,j)=>{
+          const s=dy<0?j/20:1-j/20;
+          const x=ease(s,.215,.89),y=ease(s,.009,.527);
+          return {translate:dx*(dy<0?1-x:x)+'px '+dy*(dy<0?1-y:y)+'px'};
+        }):[{translate:dx+'px '+dy+'px'},{translate:'0 0'}];
+      tracks.push(el.animate(frames,{id:'ea-dock',duration:Studio.delay(base),delay:Studio.delay(lead),fill:'backwards',
+        easing:wrapped?'linear':'cubic-bezier(.32,.06,.27,1)'}));
+    });
+    return tracks;
+  };
 }
-
 // ---------------------------------------------------------------- page title
 // Transitions the entire .title-block (eyebrow + h1 + count together) so the new eyebrow/count never
 // appear beside the departing title. In Crimson Comic Phantom, the new calling-card title slams down right on
@@ -1844,83 +1903,60 @@ function captureTitle() {
 }
 
 // ---------------------------------------------------------------- detail panel
-// Opening: the panel (background and text together) slides in from the right over the wall, which keeps its
-// width under it; once the panel is in place the cards glide into the narrower room. (1.8.6: before, the wall
-// was cut to its new width at once while the panel was still on its way, which left an empty strip between
-// them for a moment.) Switching cards while it is open: no animation, the content just changes. Closing: it
-// slides out first, then the cards take the room back.
-let detailRun = 0;
-function detailIn(render) {
-  const el = $('detail'), app = $('app'), wall = $('wall'), wasOpen = !el.hidden;
-  if (wasOpen && el.classList.contains('detail-arriving')) { render(); return; }   // still sliding in: it settles by itself
-  const run = ++detailRun;
-  el.getAnimations().forEach((a) => a.cancel());
-  if (wasOpen || !motionOn()) {
+// A record can be opened, replaced while the inspector remains open, or
+// closed while another response is pending. Only the current action settles.
+function detailIn(render,source=null,lead=0) {
+  const el=$('detail'),app=$('app'),wall=$('wall');
+  const exiting=Folio.phase==='close';
+  const opened=()=>{
+    wall?.classList.remove('wall-narrowing');
     el.classList.remove('detail-arriving');
-    if (wall) wall.classList.remove('wall-narrowing');
-    render();
-    return;
-  }
-  render();
-  if (el.hidden) return;
-  if (getComputedStyle(el).position === 'fixed') {   // narrow window: the panel always lies over the cards
-    el.animate(isReload() ? [{ transform: 'translateX(48px)', opacity: 0 }, { transform: 'none', opacity: 1 }]
-      : isNeko() ? [{ transform: 'translateX(56px) scale(0.98)', opacity: 0 }, { transform: 'none', opacity: 1 }]
-      : isCyberpunk() ? [{ transform: 'translateX(72px)', opacity: 0 }, { transform: 'translateX(-3px)', opacity: 1, offset: 0.78 }, { transform: 'none', opacity: 1 }]
-      : [{ transform: 'translateX(100%)' }, { transform: 'none' }],
-      { duration: mms(isCyberpunk() ? 200 : isNeko() ? 240 : 260), easing: isReload() ? EASE_FLUID : isNeko() ? EASE_BOUNCE : isCyberpunk() ? EASE_CYBER : EASE_OUT });
-    return;
-  }
-  // Keep #main at full width so its themed backdrop stays intact behind the incoming panel, while
-  // immediately narrowing .wall's content (search bar, toolbar, cards) in lockstep with the panel.
-  const dur = isReload() ? 230 : isNeko() ? 220 : isCyberpunk() ? 185 : 200;
-  const ease = isReload() ? EASE_FLUID : isNeko() ? EASE_BOUNCE : isCyberpunk() ? EASE_CYBER : EASE_OUT;
-  el.classList.add('detail-arriving');
-  app.classList.remove('has-detail');
-  if (wall) glideCards(() => wall.classList.add('wall-narrowing'), dur, isNeko() ? GLIDE : ease);
-  el.animate(isReload() ? [{ transform: 'translateX(56px)', opacity: 0 }, { transform: 'none', opacity: 1 }]
-    : isNeko() ? [{ transform: 'translateX(64px) scale(0.985)', opacity: 0 }, { transform: 'none', opacity: 1 }]
-    : isCyberpunk() ? [{ transform: 'translateX(84px)', opacity: 0 }, { transform: 'none', opacity: 1 }]
-    : [{ transform: 'translateX(100%)' }, { transform: 'none' }],
-    { duration: mms(dur), easing: ease }).onfinish = () => {
-    if (run !== detailRun || el.hidden) { if (wall) wall.classList.remove('wall-narrowing'); return; }
-    if (wall) wall.classList.remove('wall-narrowing');
-    el.classList.remove('detail-arriving');
-    app.classList.add('has-detail');
+    app.classList.toggle('has-detail',!el.hidden&&S.route==='wall');
   };
+  if(!lead&&!el.hidden&&Folio.redirect('open',opened)){
+    Folio.retarget(el,render);return;
+  }
+  Folio.settle();
+  const wasOpen=!el.hidden&&!exiting,swapping=wasOpen&&el.dataset.card!==S.detailId;
+  if(!Studio.enabled()||!swapping&&wasOpen){
+    el.classList.remove('detail-arriving');wall?.classList.remove('wall-narrowing');
+    render();return;
+  }
+  endWallMotion();
+  const old=swapping?Folio.prior(el):null;
+  el.classList.remove('detail-arriving');
+  const floating=getComputedStyle(el).position==='fixed';
+  // Mount as an overlay before drawing. A one-layout excursion through a
+  // narrower grid would otherwise clamp the previous virtual scroll offset.
+  if(!floating&&!swapping)el.classList.add('detail-arriving');
+  render();
+  if(el.hidden)return;
+  if(swapping){
+    Folio.play(el,'switch',source,old,()=>{},lead);return;
+  }
+  if(!floating&&wall)WallFlow.change(()=>wall.classList.add('wall-narrowing'),true,S.detailId,lead);
+  Folio.play(el,'open',source,null,opened,lead);
 }
 function detailOut(render) {
-  const el = $('detail'), wall = $('wall');
-  if (el.hidden || !motionOn()) {
-    el.classList.remove('detail-arriving');
-    if (wall) wall.classList.remove('wall-narrowing');
+  const el=$('detail'),wall=$('wall');
+  const closed=()=>{
+    el.classList.remove('detail-arriving');wall?.classList.remove('wall-narrowing');
     render();
-    return;
+  };
+  if(!el.hidden&&Folio.redirect('close',closed))return;
+  Folio.settle();
+  if(el.hidden||!Studio.enabled()){
+    el.classList.remove('detail-arriving');wall?.classList.remove('wall-narrowing');
+    render();return;
   }
-  const run = ++detailRun;
-  el.getAnimations().forEach((a) => a.cancel());
-  // 1.9.4: the panel leaves over the wall, which widens under it at the same time; before, it slid away first
-  // and uncovered an empty strip (no backdrop) until the cards widened.
-  if (getComputedStyle(el).position !== 'fixed') {
-    const dur = isReload() ? 220 : 180;
-    const ease = isReload() ? EASE_FLUID : GLIDE;
-    glideCards(() => {
-      if (wall) wall.classList.remove('wall-narrowing');
+  if(wall?.classList.contains('wall-narrowing')||getComputedStyle(el).position!=='fixed'){
+    WallFlow.change(()=>{
+      wall?.classList.remove('wall-narrowing');
       el.classList.add('detail-arriving');
       $('app').classList.remove('has-detail');
-    }, dur, ease);
+    },false,el.dataset.card);
   }
-  el.animate(isReload() ? [{ transform: 'none', opacity: 1 }, { transform: 'translateX(42px) translateY(18px)', opacity: 0 }]
-    : isNeko() ? [{ transform: 'none', opacity: 1 }, { transform: 'translateX(54px) translateY(-10px) scale(0.97)', opacity: 0 }]
-    : isCyberpunk() ? [{ transform: 'none', opacity: 1 }, { transform: 'translateX(76px)', opacity: 0 }]
-    : [{ transform: 'none' }, { transform: 'translateX(100%)' }],
-    { duration: mms(isReload() ? 200 : isNeko() ? 180 : isCyberpunk() ? 140 : 150), easing: (isReload() || isNeko()) ? EASE_FLUID : EASE_IN, fill: 'forwards' }).onfinish = (e) => {
-    if (run !== detailRun) return;
-    el.classList.remove('detail-arriving');
-    if (wall) wall.classList.remove('wall-narrowing');
-    render();
-    e.target.cancel();
-  };
+  Folio.play(el,'close',null,null,closed);
 }
 
 // ---------------------------------------------------------------- side rail selection (1.9.4)
@@ -1941,6 +1977,16 @@ function railSelect() {
   fresh.forEach(railArrive);
 }
 function railArrive(el) {
+  if (isDragon()) {
+    el.animate([{transform:'translate(-4px,4px)'},{transform:'translate(1px,-1px)',offset:.67},{transform:'none'}],
+      {duration:sms(136),easing:EASE_FLUID});
+    return;
+  }
+  if (isPaper()) {
+    el.animate([{transform:'translateX(-7px)'},{transform:'translateX(2px)',offset:.72},{transform:'none'}],
+      {duration:sms(175),easing:EASE_OUT});
+    return;
+  }
   // Always keep opacity: 1 from frame 0 so the clicked sidebar item never flashes blank in WebKitGTK or Chromium.
   if (isPhantom()) {
     // True Crimson Comic calling-card DROP / SLAM onto the side rail (full opacity from frame 0, never flashes blank!)
@@ -2068,6 +2114,9 @@ function pageRevealArea() {
 let pageRun = 0;
 let pageSliding = false;
 async function pageSlide(from, to, draw) {
+  Folio.settle();
+  const bridge=Space.leave(from===to?'category':'page');
+  Studio.cancelTurn();
   p3Stop(); p4Stop(); p5Stop(); p6Stop(); nekoStop(); cpStop(); cpSmallStop(); tarotStop(); clearPendingDrops(); clearPendingTitle(); clearBarDrop();
   document.querySelectorAll('.m-shot, .m-under-clip, .m-wall-exit-clip, .m-tarot-layer, .m-small-fx, .m-ghost-layer, .m-p3-portal, .m-p4-portal, .m-p5-portal, .m-p6-portal, .m-neko-portal, .m-cp-portal, .m-cp-scan-host').forEach((x) => x.remove());
   [$('main'), $('detail'), $('batch')].forEach((n) => {
@@ -2075,6 +2124,21 @@ async function pageSlide(from, to, draw) {
     n.classList.remove('m-p3-revealing', 'm-p4-revealing', 'm-p5-revealing', 'm-p6-revealing', 'm-neko-revealing', 'm-cp-revealing');
     n.getAnimations().forEach((a) => a.cancel());
   });
+  // The departing object already covers the outgoing wall. Taking the
+  // conventional *post*-teardown page shot would show the wrong source.
+  if(bridge){
+    const run=++pageRun;
+    pageSliding=true;
+    try{await draw()}
+    finally{
+      if(run===pageRun){
+        pageSliding=false;
+        if(Bridge.live(bridge)&&from!==to&&to!=='wall')Gestures.play($('page'),'in',16,1.31);
+        Bridge.show(bridge);
+      }else Bridge.cancel(bridge);
+    }
+    return;
+  }
   if (!motionOn() || from === to || !S.overview || !S.overview.archive) { await draw(); return; }
   const run = ++pageRun;
   pageSliding = true;
@@ -2100,6 +2164,28 @@ async function pageSlide(from, to, draw) {
     freeze(from === 'wall' ? $('wall') : $('page')); freeze($('detail'));
     if (shot.children.length < 2) { await draw(); return; }
     document.body.append(shot);
+    if (isDragon()) {
+      shot.querySelectorAll('[data-m-scroll]').forEach(x=>{x.scrollTop=Number(x.dataset.mScroll)});
+      shot.classList.add('m-shot-over');
+      try { await runDraw(); }
+      catch (error) { shot.remove();throw error; }
+      if (run!==pageRun||!shot.isConnected) {shot.remove();return}
+      const back=to==='wall';
+      const leave=shot.animate([{transform:'none',opacity:1},
+        {transform:'translate(0,2px) rotate(-.12deg)',opacity:.96,offset:.15},
+        {transform:'translate('+(back?'-3%,-13%':'3%,13%')+') rotate('+(back?-1.8:1.8)+'deg)',opacity:0}],
+        {duration:sms(172),easing:EASE_FLUID,fill:'forwards'});
+      leave.onfinish=leave.oncancel=()=>shot.remove();
+      return;
+    }
+    if (isPaper()) {
+      shot.querySelectorAll('[data-m-scroll]').forEach((x) => { x.scrollTop = Number(x.dataset.mScroll); });
+      try { await runDraw(); }
+      catch (error) { shot.remove(); throw error; }
+      if (run !== pageRun || !shot.isConnected) { shot.remove(); return; }
+      Studio.turn(shot, to === 'wall', mms(305));
+      return;
+    }
     if (isCyberpunk()) {
       // Voltage Terminal: departing view briefly de-syncs underneath while the new view sweeps open
       // behind a lockstep stepped Optical optical laser seam (Cyan + Voltage Yellow + Crimson wake).
@@ -2172,7 +2258,8 @@ async function pageSlide(from, to, draw) {
       AbyssalipplePortal(targets, rect, dur, () => {
         if (run === pageRun) shot.remove();
       });
-      sinkIn(sinkTargets(), mms(30));
+      // The portal is the only reveal. Never reset cards or buttons to
+      // transparent, or move the action bar as the pointer approaches.
       return;
     }
     if (isRevival()) {
@@ -2260,10 +2347,7 @@ async function pageSlide(from, to, draw) {
 // A menu unfolds from the button that opened it (downwards, or upwards when it opens above) and folds back
 // when it closes. pop is already in place when popIn runs.
 function popIn(pop, up) {
-  if (!motionOn()) return;
-  const shut = up ? 'polygon(0 100%, 100% 100%, 100% 100%, 0 100%)' : 'polygon(0 0, 100% 0, 100% 0, 0 0)';
-  pop.animate([{ clipPath: shut, transform: `translateY(${up ? 10 : -10}px)`, opacity: 0.4 }, { clipPath: 'polygon(0 0, 100% 0, 100% 100%, 0 100%)', transform: 'none', opacity: 1 }],
-    { duration: mms(150), easing: EASE_OUT });
+  Gestures.play(pop,'in',up ? -12 : 12,.86);
 }
 function popOut(pop) {
   if (!motionOn() || !pop.isConnected) return;
@@ -2279,12 +2363,12 @@ function popOut(pop) {
 // The chips under the toolbar: a new one slides in from the left, a removed one slides out to the right.
 function captureChips() {
   const box = $('active');
-  if (!box || !motionOn()) return null;
+  if (!box || !Studio.enabled()) return null;
   return [...box.children].filter((n) => !n.classList.contains('m-ghost')).map((n) => ({ key: n.className + '|' + n.textContent, node: n, rect: n.getBoundingClientRect() }));
 }
 function playChips(shot, oldHeight) {
   const box = $('active');
-  if (!shot || !box || !motionOn()) return;
+  if (!shot || !box || !Studio.enabled()) return;
   document.querySelectorAll('.m-chip-ghost').forEach((g) => g.remove());
   // The row itself opens and closes (with the gap under it), so the cards below move down or up smoothly
   // instead of jumping.
@@ -2293,31 +2377,74 @@ function playChips(shot, oldHeight) {
   const opening = !swap && !shot.length && box.children.length, closing = !swap && shot.length && !box.children.length;
   if (opening) {
     const h1 = box.offsetHeight;
-    box.animate([{ height: '0px', marginBottom: -gap + 'px', overflow: 'hidden' }, { height: h1 + 'px', marginBottom: '0px', overflow: 'hidden' }], { duration: mms(160), easing: EASE_OUT });
+    box.animate([{ height: '0px', marginBottom: -gap + 'px', overflow: 'hidden' }, { height: h1 + 'px', marginBottom: '0px', overflow: 'hidden' }], { duration: Studio.delay(160), easing: EASE_OUT });
   }
   const was = new Set(shot.map((x) => x.key)), now = new Set();
   [...box.children].forEach((n, i) => {
     const key = n.className + '|' + n.textContent; now.add(key);
     if (was.has(key)) return;
-    n.animate([{ opacity: 0, transform: 'translateX(-24px) skewX(-10deg)' }, { opacity: 1, transform: 'none' }],
-      { duration: mms(160), delay: mms(Math.min(i, 6) * 18), easing: EASE_OUT, fill: 'backwards' });
+    Gestures.play(n,'in',13,.93,Math.min(i,5)*12);
   });
   if (closing && oldHeight) {
     box.animate([{ height: oldHeight + 'px', marginBottom: '0px', overflow: 'hidden' }, { height: '0px', marginBottom: -gap + 'px', overflow: 'hidden' }],
-      { duration: mms(120), easing: EASE_IN, fill: 'forwards' }).onfinish = (e) => { document.querySelectorAll('.m-chip-ghost').forEach((g) => g.remove()); e.target.cancel(); };
+      { duration: Studio.delay(120), easing: EASE_IN, fill: 'forwards' }).onfinish = (e) => { document.querySelectorAll('.m-chip-ghost').forEach((g) => g.remove()); e.target.cancel(); };
   }
   // 1.9.7: leaving chips fade out on the wall, not inside the row: a row holding them is not :empty, so it kept
   // its height through the whole change and the new cards jumped up when they were gone
   shot.filter((x) => !now.has(x.key)).forEach(({ node, rect }) => {
     const g = ghostOf(node, rect, $('wall') || box);
     g.classList.add('m-chip-ghost');
-    g.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateX(24px) skewX(-10deg)' }], { duration: mms(120), easing: EASE_IN, fill: 'forwards' }).onfinish = () => g.remove();
+    const a=Gestures.play(g,'out',12,.75); if(a)a.finished.then(()=>g.remove(),()=>g.remove()); else g.remove();
   });
 }
 
 // ---------------------------------------------------------------- selection bar
 // The bar for ticked cards opens downwards, pushing the cards along, and closes the same way.
-const barRect = (bar) => { const cs = getComputedStyle(bar); return { h: bar.offsetHeight + 'px', pt: cs.paddingTop, pb: cs.paddingBottom }; };
+// Capture before replacing the contents or cancelling a running height.
+// The same selection can reverse more than once in a frame. The endpoints
+// include the flex gap and borders that still occupy space at zero height.
+const batchSlides = new WeakMap();
+function barPose(bar) {
+  const s=getComputedStyle(bar);
+  return {height:s.height,paddingTop:s.paddingTop,paddingBottom:s.paddingBottom,
+    marginTop:s.marginTop,opacity:s.opacity,transform:s.transform,overflow:'hidden'};
+}
+function pauseBar(bar) {
+  const a=batchSlides.get(bar);
+  if (!a) return null;
+  const pose=barPose(bar);
+  batchSlides.delete(bar);
+  a.onfinish=a.oncancel=null;
+  a.cancel();
+  return pose;
+}
+function barSlide(bar,closing,from) {
+  const cs=getComputedStyle(bar);
+  const inset=(parseFloat(getComputedStyle(bar.parentElement).rowGap)||0)+
+    parseFloat(cs.borderTopWidth)+parseFloat(cs.borderBottomWidth);
+  const shown=barPose(bar);
+  const folded={height:'0px',paddingTop:'0px',paddingBottom:'0px',marginTop:-inset+'px',
+    opacity:'0',transform:'translateY(-3px)',overflow:'hidden'};
+  const to=closing?folded:shown;
+  const left=from?Math.abs(Number(to.opacity)-Number(from.opacity)):1;
+  const ms=(closing?125:155)*(from ? .22+.78*left : 1);
+  const slide=bar.animate([from||(closing?shown:folded),to],{
+    duration:Studio.delay(ms),easing:closing?'cubic-bezier(.33,.02,.62,.95)':'cubic-bezier(.29,.15,.49,1)',
+    fill:closing?'forwards':'none'
+  });
+  batchSlides.set(bar,slide);
+  const done=()=>{
+    if(batchSlides.get(bar)!==slide)return;
+    batchSlides.delete(bar);
+    slide.oncancel=slide.onfinish=null;
+    if(closing){
+      bar.classList.remove('m-leaving');
+      bar.hidden=true;
+      slide.cancel();
+    }
+  };
+  slide.onfinish=slide.oncancel=done;
+}
 // A list in the rail folding open or shut (Recently opened). Without motion it simply shows or hides.
 function foldOpen(el) {
   if (!motionOn()) return;
@@ -2342,10 +2469,10 @@ function clearBarDrop(bar) {
   const b = bar || $('batch');
   if (b) b.style.visibility = '';
 }
-function barIn(bar) {
+function barIn(bar, interrupted) {
   clearBarDrop(bar);
-  if (!motionOn() || pageSliding) return;
-  if (swapping()) {
+  if (!Studio.enabled() || pageSliding) return;
+  if (swapping() && motionOn()) {
     if (isCyberpunk()) {
       // Wipe #batch open left-to-right in exact sync with playCyberScan's laser sweep,
       // keeping negative inset padding so the crimson shadow redline reveals immediately with no pop-in delay.
@@ -2371,27 +2498,24 @@ function barIn(bar) {
     bar.animate(enter.frames, { duration: sms(Math.min(enter.dur, 210)), delay, easing: enter.easing, fill: 'backwards' });
     return;
   }
-  const r = barRect(bar);
-  bar.animate([{ height: '0px', paddingTop: '0px', paddingBottom: '0px', opacity: 0, transform: 'translateX(-30px) skewX(-8deg)', overflow: 'hidden' },
-    { height: r.h, paddingTop: r.pt, paddingBottom: r.pb, opacity: 1, transform: 'none', overflow: 'hidden' }], { duration: mms(170), easing: EASE_OUT });
+  barSlide(bar,false,interrupted);
+  Gestures.play(bar.firstElementChild,'in',12,1.08,14);
 }
 function barOut(bar) {
   clearBarDrop(bar);
-  if (!motionOn()) { bar.hidden = true; return; }
   if (bar.classList.contains('m-leaving')) return;
-  if (swapping()) { bar.hidden = true; return; }
-  const r = barRect(bar);
+  const interrupted=pauseBar(bar);
+  bar.inert=true;
+  if (!Studio.enabled() || swapping()) { bar.hidden=true; return; }
   bar.classList.add('m-leaving');
-  bar.animate([{ height: r.h, paddingTop: r.pt, paddingBottom: r.pb, opacity: 1, transform: 'none', overflow: 'hidden' },
-    { height: '0px', paddingTop: '0px', paddingBottom: '0px', opacity: 0, transform: 'translateX(30px) skewX(-8deg)', overflow: 'hidden' }],
-  { duration: mms(130), easing: EASE_IN, fill: 'forwards' }).onfinish = (e) => {
-    if (!bar.classList.contains('m-leaving')) return;      // ticked again meanwhile: it stays
-    bar.classList.remove('m-leaving'); bar.hidden = true; e.target.cancel();
-  };
+  barSlide(bar,true,interrupted);
 }
 function barStay(bar) {
-  if (bar.classList.contains('m-leaving')) { bar.classList.remove('m-leaving'); bar.getAnimations().forEach((a) => a.cancel()); }
-  bar.hidden = false;
+  const interrupted=pauseBar(bar);
+  bar.classList.remove('m-leaving');
+  bar.inert=false;
+  bar.hidden=false;
+  return interrupted;
 }
 
 // ---------------------------------------------------------------- toasts

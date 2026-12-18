@@ -1,25 +1,42 @@
-Third-Party Software Licenses & Notices
-=======================================
+Third-party software included in Engineering Archive 2.0
+=============================================================
 
-Engineering Archive bundles or may bundle the following third-party open-source
-components. Each component remains subject to its respective license:
+Each component retains its own license. Redistribute its notices with the files.
 
-1. pypdf (v6.17.0)
-   - Purpose: Read-only PDF text extraction for local full-text search
-   - License: BSD-3-Clause
-   - Full license text: app/vendor/pypdf-LICENSE.txt
+1. CPython 3.14.11, Windows embeddable package, x86-64
+   Bundled runtime for Launch_Windows.cmd and the optional desktop shortcut.
+   Source and checksums
+   https://www.python.org/downloads/release/python-31411/
+   Upstream Windows archive SHA-256
+   52b9775fe08eb7344068fb2ea161482cd78fdccbbe921603271cd60aaaec5964
+   Only runtime/python314._pth was adjusted. It adds ..\app to the isolated
+   import path. The binaries and the bundled license file are unchanged.
+   PSF License and bundled notices in runtime/LICENSE.txt
+   https://docs.python.org/3.14/license.html
 
-2. KaTeX (v0.16)
-   - Purpose: Offline mathematical formula rendering
-   - License: MIT License
-   - Full license text: app/ea_web/static/katex/LICENSE.txt
+2. pypdf 6.17.0
+   Read-only PDF text extraction for local search.
+   BSD-3-Clause in app/vendor/pypdf-LICENSE.txt
 
-3. Python Embeddable Package for Windows (bundled in Windows Standalone releases)
-   - Purpose: Self-contained Python runtime so end users do not need to install Python
-   - License: Python Software Foundation License Version 2 (PSF-2.0)
-   - URL: https://docs.python.org/3/license.html
+3. KaTeX 0.16.47
+   Offline formula rendering with the bundled WOFF2 fonts.
+   MIT license in app/ea_web/static/katex/LICENSE.txt
+   Packaging note in app/ea_web/static/katex/README.md
 
-4. Optional Native WebView Launcher (native-window, if compiled and bundled)
-   - tao (v0.32): Apache-2.0 / MIT
-   - wry (v0.50): Apache-2.0 / MIT
-   - png (v0.17): Apache-2.0 / MIT
+4. Three.js r160
+   Local 3D views, interactive scenes and theme effects.
+   MIT license in app/ea_web/static/space/THREE-LICENSE.txt
+
+5. PDF.js 5.6.205
+   Local PDF page previews, worker, character maps, fonts and JPEG 2000 support.
+   Apache License 2.0 in app/ea_web/static/pdfjs/LICENSE
+   https://github.com/mozilla/pdf.js
+   Additional notices included under app/ea_web/static/pdfjs/
+     cmaps/LICENSE
+     standard_fonts/LICENSE_FOXIT
+     standard_fonts/LICENSE_LIBERATION
+     wasm/LICENSE_OPENJPEG
+     wasm/LICENSE_PDFJS_OPENJPEG
+
+Windows, installed browsers and applications associated with users' original
+files are external to this distribution.

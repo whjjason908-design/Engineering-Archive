@@ -3,12 +3,34 @@
    (see CLAUDE.md). Every piece of user or file text is inserted as text, never as HTML. */
 'use strict';
 // ---------------------------------------------------------------- detail
+// Navigation supersedes a detail read still in flight. An already open
+// detail stays available for side-by-side reference as before.
+function stopPendingDetail(){
+  clearTimeout(followTimer);
+  if(!S.detailPending)return;
+  S.detailSeq++;
+  S.detailPending=false;
+  Bridge.cancel();
+}
 async function showCard(id) {
+  const seq = ++S.detailSeq;
+  const trip=Space.leave('record',id);
+  S.detailPending = true;
   await guard(async () => {
-    S.detail = (await api('/api/card?id=' + encodeURIComponent(id))).card; S.detailId = id;
+    // A later click, Escape or navigation wins even if reads finish out of order.
+    let card;
+    try { ({ card } = await api('/api/card?id=' + encodeURIComponent(id))); }
+    catch (e) { Bridge.cancel(trip); if (seq === S.detailSeq) throw e; return; }
+    finally { if (seq === S.detailSeq) S.detailPending = false; }
+    if (seq !== S.detailSeq || S.route !== 'wall') { Bridge.cancel(trip);return; }
+    S.detail = card; S.detailId = id;
+    SearchHistory.remember();
+    if(typeof ReadingPlace!=='undefined')ReadingPlace.note(id);
     document.querySelectorAll('.card-active').forEach((n) => n.classList.remove('card-active'));
     const node = document.querySelector(`.card[data-id="${CSS.escape(id)}"]`); if (node) node.classList.add('card-active');
-    detailIn(renderDetail);
+    const flight=Bridge.live(trip);
+    detailIn(renderDetail,flight&&trip.source||node?.getBoundingClientRect(),flight?76:0);
+    if(flight)Bridge.show(trip,$('detail'));
     markRecent();
   });
 }
@@ -25,9 +47,22 @@ function markRecent() {
   document.querySelectorAll('.nav-recent').forEach((b) => b.classList.toggle('nav-active', b.dataset.card === S.detailId));
 }
 function closeDetail() {
-  S.detailId = null; S.detail = null; markRecent();
+  Bridge.cancel();
+  S.detailSeq++; S.detailPending = false;
+  clearTimeout(followTimer);
+  const closedId=S.detailId;
+  S.detailId = null; S.detail = null; if (typeof Inspector !== 'undefined') Inspector.reset(); markRecent();
+  SearchHistory.remember();
   document.querySelectorAll('.card-active').forEach((n) => n.classList.remove('card-active'));
-  detailOut(() => { if (!S.detailId) renderDetail(); });
+  // The stage owns the visible cards. Expanding its bounds must not play a
+  // second card-wall transition, or route focus back to a hidden result.
+  if (Space.active()) {
+    Folio.settle();
+    renderDetail();
+    Space.detailClosed();
+    return;
+  }
+  detailOut(() => { if (!S.detailId){renderDetail();if(typeof Ink!=='undefined')Ink.back(closedId)} });
 }
 function menuButton(label, items) {
   const btn = h('button', { class: 'btn', type: 'button', 'data-pop': 'menu', onclick: () => popover(btn, h('div', { class: 'menu' }, items.filter(Boolean).map((it) => h('button', {
@@ -40,23 +75,35 @@ async function setState(state, text) {
 }
 // Programs the user chose to always run without asking (1.9.3): kept per path, in this browser profile only.
 const TRUST_KEY = 'ea.trustedPrograms';
-const PROGRAM = /\.(exe|com|bat|cmd|ps1|vbs|vbe|js|jse|wsf|wsh|scr|msi|msp|hta|lnk|url|desktop|sh|py|pyw|jar|reg)$/i;
+const PROGRAM = /\.(exe|com|bat|cmd|ps1|vbs|vbe|js|jse|wsf|wsh|scr|msi|msp|hta|lnk|url|desktop|sh|py|pyw|jar|reg|pif|cpl|msc|appref-ms|appx|msix|scf|website|psm1|wsc|msixbundle|appxbundle|application|gadget|inf|sct)$/i;
 function trustedPrograms() { try { return JSON.parse(localStorage.getItem(TRUST_KEY) || '[]'); } catch (_) { return []; } }
 function trustProgram(path) {
   try { const all = trustedPrograms().filter((p) => p !== path); all.push(path); localStorage.setItem(TRUST_KEY, JSON.stringify(all.slice(-200))); } catch (_) { /* only a convenience */ }
 }
-async function openAttachment(att, folder, confirmedHash, copySha, run) {
-  const c = S.detail;
-  if (!folder && !copySha && !run && trustedPrograms().includes(att.path)) run = true;
+// A menu can refer to a different card from the open inspector. Carry its
+// identity through every dialog, including a second request after consent.
+async function openAttachment(att, folder, {card = S.detail, confirmedHash, copySha, run, batch, ask=false} = {}) {
+  if (!att || !card) return;
+  const program = !att.folder && PROGRAM.test(att.name);
+  if (batch && (att.folder || program || folder || copySha || run)) return {ok:false, message:L('請個別開啟。','Open separately.')};
+  if (!folder && !copySha && !ask && !run && program && trustedPrograms().includes(att.path)) run = true;
   try {
-    const result = await api('/api/attachment/open', { card: c.id, att: att.id, folder, confirmed_hash: confirmedHash, copy_sha: copySha, run: !!run });
+    const eligible = !folder && !att.folder && !copySha && !program && !run && (!batch || batch.last());
+    const windowKey = eligible && typeof AppWindow !== 'undefined' ? AppWindow.key() : undefined;
+    const result = await api('/api/attachment/open', { card: card.id, revision: card.revision, att: att.id, folder,
+      confirmed_hash: confirmedHash, copy_sha: copySha, run: !!run, batch:batch ? true : undefined, window_key:windowKey });
     if (!folder) applyRecent(result.recent);
-    toast(folder ? L('已開啟所在資料夾並選取這個檔案。', 'Opened the folder with the file selected.')
+    if (windowKey && result.minimize_requested === false) AppWindow.failed();
+    if (!batch) toast(folder ? (result.path === att.path
+      ? L('已開啟所在資料夾並選取項目。', 'Opened the folder with the item selected.')
+      : L('已開啟所在資料夾。', 'Opened the containing folder.'))
+      : att.folder ? L('已開啟資料夾。', 'Opened the folder.')
       : result.copy_sha ? L('已要求系統開啟唯讀副本。', 'Asked the system to open the read-only copy.')
         : run ? L('已啟動程式。', 'Started the program.')
           : L('已要求系統開啟原檔。', 'Asked the system to open the original file.'));
+    return {ok:true, original:!folder && !att.folder && !program && !run && !result.copy_sha, card};
   } catch (e) {
-    if (e.code === 'executable_confirm') {
+    if (!batch && e.code === 'executable_confirm') {
       const pick = await dialog(L('要執行這個程式嗎？', 'Run this program?'),
         h('div', {}, [
           h('p', { text: L('這個連結指向程式、腳本或捷徑，開啟就會直接執行它（會在它自己的資料夾裡啟動，跟在檔案總管雙擊一樣）。只執行你信任的檔案。',
@@ -66,19 +113,29 @@ async function openAttachment(att, folder, confirmedHash, copySha, run) {
           { label: L('執行這一次', 'Run once'), value: 'once' },
           { label: L('執行，以後不再問', 'Run, don’t ask again'), value: 'always', primary: true }]);
       if (pick === 'always') trustProgram(att.path);
-      if (pick === 'always' || pick === 'once') return openAttachment(att, false, undefined, undefined, true);
-      if (pick === 'folder') return openAttachment(att, true);
+      if (pick === 'always' || pick === 'once') return openAttachment(att, false, {card, run:true});
+      if (pick === 'folder') return openAttachment(att, true, {card});
     } else if (e.code === 'source_changed' && e.info.sha256) {
-      const pick = await dialog(L('原檔已變更', 'Source changed'),
+      const pick = await dialog(L('原檔已變更', 'Source changed') + (batch ? ' · ' + att.name : ''),
         h('p', { text: L('這份檔案在收錄後被修改過（例如存了新版本）。如果是你自己更新的，選「採用新版本」，之後就不會再問。',
           'This file was modified after it was linked (a new version was saved, say). If you updated it yourself, choose “Use new version” and you will not be asked again.') }),
         [{ label: L('取消', 'Cancel'), value: null }, { label: L('只開這一次', 'Open once'), value: 'once' },
           { label: L('採用新版本並開啟', 'Use new version and open'), value: 'accept', primary: true }]);
-      if (pick === 'accept' && await acceptVersion(att)) return openAttachment(att, folder);
-      if (pick === 'once') return openAttachment(att, folder, e.info.sha256);
-    } else toast(e.message, 'error');
+      if (pick === 'accept') {
+        const updated = await acceptVersion(att, card);
+        if (updated) {
+          if (batch) batch.update(updated);
+          return openAttachment(att, folder, {card:updated, batch, ask});
+        }
+        return {ok:false,message:L('未採用新版本。','New version not accepted.')};
+      }
+      if (pick === 'once') return openAttachment(att, folder, {card, confirmedHash:e.info.sha256,batch,ask});
+    } else {
+      if (!batch) toast(e.message, 'error');
+      return {ok:false,message:e.message,code:e.code};
+    }
   }
-  return undefined;
+  return {ok:false,cancelled:true,message:L('已取消。','Cancelled.')};
 }
 
 function attachmentAction(att, { primary = false, copySha = '', compact = false } = {}) {
@@ -89,7 +146,7 @@ function attachmentAction(att, { primary = false, copySha = '', compact = false 
       : att.folder ? L('開啟資料夾', 'Open folder')
         : PROGRAM.test(att.name || '') ? L('啟動程式', 'Run program') : L('開啟原檔', 'Open original');
   return h('button', { class: 'btn' + (primary ? ' btn-primary' : '') + (compact ? ' btn-small' : ''),
-    type: 'button', title: att.name, onclick: () => needsPath ? relocate(att) : openAttachment(att, false, undefined, saved || undefined) },
+    type: 'button', title: att.name, onclick: () => needsPath ? relocate(att) : openAttachment(att, false, {copySha:saved || undefined,ask:true}) },
   primary ? icon('folder', 15) : null, label);
 }
 
@@ -132,12 +189,12 @@ async function editTableIndex(card, att) {
     if (S.detailId === card.id) await showCard(card.id);
   });
 }
-async function acceptVersion(att) {
+async function acceptVersion(att, card = S.detail) {
   return guard(async () => {
-    await api('/api/attachment/accept', { card: S.detail.id, att: att.id });
+    const result = await api('/api/attachment/accept', { card: card.id, revision: card.revision, att: att.id });
     toast(L('已採用新版本。', 'Now using the new version.'));
     await refresh();
-    return true;
+    return result.card;
   });
 }
 async function checkAttachment(att) {
@@ -154,8 +211,7 @@ async function checkAttachment(att) {
     toast(att.name + '：' + text, r.state === 'ok' ? '' : 'error');
   });
 }
-async function relocate(att, extra) {
-  const c = S.detail;
+async function relocate(att, extra, c = S.detail) {
   try {
     const r = await api('/api/attachment/relocate', { card: c.id, att: att.id, revision: c.revision, folder: !!att.folder,
       title: att.folder ? L('選擇這個資料夾的新位置', 'Choose the new location of this folder') : L('選擇這份附件的新位置', 'Choose the new location of this file'), ...(extra || {}) });
@@ -163,10 +219,10 @@ async function relocate(att, extra) {
     toast(L('已更新連結位置。', 'Link updated.')); await refresh();
   } catch (e) {
     if (e.code === 'different_content' && e.info.sha256) {
-      if (await confirmBox(L('內容不同', 'Different content'), e.message, L('仍要連結', 'Link anyway'))) await relocate(att, { path: e.info.path, confirmed_hash: e.info.sha256 });
+      if (await confirmBox(L('內容不同', 'Different content'), e.message, L('仍要連結', 'Link anyway'))) await relocate(att, { path: e.info.path, confirmed_hash: e.info.sha256 }, c);
     } else if (e.code === 'picker_unavailable') {
       const path = await promptBox(L('重新定位', 'Relocate'), att.folder ? L('貼上資料夾的完整路徑', 'Paste the full path of the folder') : L('貼上檔案的完整路徑', 'Paste the full path of the file'), '', L('連結', 'Link'));
-      if (path) await relocate(att, { path: cleanPath(path) });
+      if (path) await relocate(att, { path: cleanPath(path) }, c);
     } else toast(e.message, 'error');
   }
 }
@@ -249,7 +305,7 @@ async function deleteCard() {
   const ok = await dialog(L('刪除卡片', 'Delete card'), body, [{ label: L('取消', 'Cancel'), value: false }, { label: L('刪除卡片', 'Delete card'), value: true, primary: true, danger: true }]);
   if (!ok) return;
   await guard(async () => { await api('/api/card/delete', { id: c.id, revision: c.revision, forget: !c.watched || skip.checked }); S.detailId = null; S.detail = null;
-    toast(L('卡片已移到「最近刪除」，原始檔案未變更。', 'Card moved to Recently deleted. Original files untouched.'), null, { label: L('復原', 'Undo'), run: () => undoDelete([c.id]) }); await refresh(); });
+    toast(L('卡片已移到「最近刪除」，原始檔案未變更。', 'Card moved to Recently deleted. Original files untouched.'), null, { label: L('復原', 'Undo'), run: () => undoDelete([c.id]) }, 'remove'); await refresh(); });
 }
 function renderDetail() {
   const el = $('detail'), c = S.detail;
@@ -258,23 +314,15 @@ function renderDetail() {
   // while it slides in over the wall (12-motion.js detailIn) the wall keeps its width; the room is made via .wall-narrowing
   if (!open) { el.classList.remove('detail-arriving'); const w = $('wall'); if (w) w.classList.remove('wall-narrowing'); }
   $('app').classList.toggle('has-detail', open && !el.classList.contains('detail-arriving'));
-  if (!open) { delete el.dataset.sig; fill(el); return; }
-  const result = S.query && S.cards.find((card) => card.id === c.id);
-  const match = result ? result.matches.find((m) => m.field === 'content') : null;
-  const sig = JSON.stringify([c.id, c.revision, c.organize_state, c.cover, c.attachments.length, S.lang, S.theme, S.palette, S.style, S.query || '', match ? match.att : '']);
+  if (!open) { Inspector.reset(); delete el.dataset.sig; fill(el); return; }
+  const result = S.query && S.wallQuery===S.query.trim() && S.cards.find(card=>card.id===c.id&&card.revision===c.revision);
+  const sig = JSON.stringify([c.id,c.revision,c.organize_state,c.cover,c.attachments.map(f=>[f.id,f.present,f.saved_copy?.sha256]),
+    S.lang,S.theme,S.palette,S.style,S.query,S.filters.kinds,result?.proof]);
   if (el.dataset.sig === sig && el.children.length) return;
   const previous = el.dataset.card === c.id ? el.querySelector('.d-body')?.scrollTop : 0;
   el.dataset.card = c.id;
   el.dataset.sig = sig;
   const stateText = { classified: L('已整理', 'Organized'), unclassified: L('未整理（在收件匣）', 'Not organized (inbox)'), ignored: L('已忽略', 'Ignored') }[c.organize_state];
-  // A type-only cover repeats the label above, so the detail shows a cover only when it has real content.
-  const showCover = ['image', 'pptx', 'manual', 'excerpt'].includes(c.cover.mode);
-  const cover = coverNode(c, true);
-  cover.classList.add('kind-' + (c.kind || 'file'));
-  if (cover.dataset.src) { cover.classList.add('cover-zoom'); cover.title = L('點擊放大', 'Click to enlarge'); cover.addEventListener('click', () => {
-    const first = c.attachments.find((a) => VIEWABLE.test(a.name) && !/\.pdf$/i.test(a.name));
-    if (first && c.cover.mode === 'image') viewer(c, first); else if (cover.dataset.src) lightbox(cover.dataset.src, c.title);
-  }); }
   const section = (label, node, extra) => h('section', { class: 'd-section' }, h('h3', { class: 'd-label' }, h('span', { text: label }), extra ? h('span', { class: 'd-count', text: extra }) : null), node);
   const grouped = c.tags.some((t) => !plainGroup(t.group));
   const groups = [...new Set(c.tags.map((t) => (plainGroup(t.group) ? '' : t.group)))].sort((a, b) => (a === '') - (b === ''));
@@ -282,31 +330,6 @@ function renderDetail() {
     ? h('div', { class: 'tag-groups' }, groups.map((g) => h('div', { class: 'tag-row' }, h('span', { class: 'tag-group', text: g || L('其他', 'Other') }),
       c.tags.filter((t) => (plainGroup(t.group) ? '' : t.group) === g).map((t) => h('span', { class: 'tag', text: '#' + t.name })))))
     : h('div', { class: 'tag-row' }, c.tags.map((t) => h('span', { class: 'tag', text: '#' + t.name })));
-  const folderOf = (att) => att.path.slice(0, Math.max(0, att.path.length - att.name.length)).replace(/[\\/]$/, '') || att.path;
-  const attachments = [...c.attachments];
-  if (match) attachments.sort((a, b) => Number(b.id === match.att) - Number(a.id === match.att));
-  const files = attachments.map((att) => h('div', { class: 'file' },
-    h('div', { class: 'file-head' }, h('span', { class: 'file-ext', text: att.ext || 'FILE' }),
-      h('div', { class: 'file-name', title: att.name }, breakable(att.name)), h('span', { class: 'file-status', text: fileStatus(att) })),
-    h('div', { class: 'file-folder', title: att.path }, h('bdi', { dir: 'ltr', text: folderOf(att) })),
-    att.present === false ? h('div', { class: 'file-kept-note warn', text: att.saved_copy
-      ? L('原檔找不到，可從副本開啟。', 'Original missing. A copy is available.')
-      : att.folder ? L('資料夾找不到了（被移動、改名或刪除），可以重新定位。', 'The folder is gone (moved, renamed or deleted); relocate it.')
-        : L('原檔待重新定位。', 'The original needs a new location.') }) : null,
-    att.table_profile ? h('div', { class: 'file-kept-note hint', text: L('完整索引 · ', 'Full indexing · ') +
-      [att.table_profile.sheet || L('全部', 'All'), att.table_profile.columns.join(', ')].filter(Boolean).join(' · ') }) : null,
-    h('div', { class: 'file-actions' },
-      attachmentAction(att),
-      !att.folder && VIEWABLE.test(att.name) && (att.present || att.saved_copy) ? h('button', { class: 'btn', type: 'button', title: L('在程式裡直接看，不用開其他軟體', 'Look at it here, without another program'), onclick: () => viewer(c, att) }, L('預覽', 'Preview')) : null,
-      h('button', { class: 'btn', type: 'button', onclick: () => openAttachment(att, true) }, L('所在資料夾', 'Show folder')),
-      !att.folder && SEARCHABLE.test(att.name) ? h('button', { class: 'btn', type: 'button', title: L('直接在這個檔案裡找字，不受索引設定和數據上限影響', 'Search this file directly, whatever the index keeps'), onclick: () => findInFile(c, att) }, L('在檔案裡找…', 'Find in file…')) : null,
-      menuButton(L('更多', 'More'), [{ label: L('檢查來源', 'Check source'), run: () => checkAttachment(att) }, { label: L('重新定位…', 'Relocate…'), run: () => relocate(att) },
-        !att.folder && INDEXABLE_TABLE.test(att.name) ? { label: L('表格索引範圍…', 'Table indexing…'), run: () => editTableIndex(c, att) } : null,
-        { label: L('複製完整路徑', 'Copy full path'), run: () => navigator.clipboard.writeText(att.path).then(() => toast(L('已複製路徑。', 'Path copied.')), () => toast(att.path)) }])),
-    (att.versions || []).length ? h('div', { class: 'file-versions' },
-      h('button', { class: 'link', type: 'button', onclick: () => versionsDialog(att) }, L(`保存的版本 ${att.versions.length}…`, `${att.versions.length} saved version${att.versions.length > 1 ? 's' : ''}…`))) : null,
-    (att.elsewhere || []).length ? h('div', { class: 'file-dup' }, h('span', { class: 'hint', text: L('同一份內容也在：', 'Same content also in: ') }),
-      att.elsewhere.map((e) => h('button', { class: 'link', type: 'button', title: e.path, onclick: () => showCard(e.card) }, e.title))) : null));
   const stateActions = [];
   if (c.organize_state === 'unclassified') stateActions.push(h('button', { class: 'btn btn-ink', type: 'button', onclick: () => setState('classified', L('已完成整理。', 'Marked classified.')) }, icon('check', 14), L('完成整理', 'Mark classified')));
   const more = [
@@ -323,21 +346,18 @@ function renderDetail() {
   fill(el, 
     h('div', { class: 'd-head' },
       h('div', { class: 'micro d-code' }, h('span', { class: 'tag-type tag-static', text: typeCode(c) }), 'CARD'),
-      h('button', { class: 'btn btn-icon', type: 'button', 'aria-label': L('關閉詳情', 'Close details'), onclick: closeDetail }, icon('close', 14))),
+      typeof Pins==='undefined'?null:Pins.detail(c),
+      Desk.launcher('detail',()=>[c.id]),
+      h('button', { class: 'btn btn-icon detail-close', type: 'button', 'aria-label': L('關閉詳情', 'Close details'), onclick: closeDetail }, icon('close', 14))),
     h('div', { class: 'd-body' },
-      h('div', { class: 'd-title' }, h('h2', {}, breakable(c.title)),
-        h('div', { class: 'topic' }, h('span', { class: 'state-pill' + (c.organize_state === 'classified' ? '' : ' state-pill-open'), text: stateText }),
-          c.categories.map((name) => h('span', { class: 'cat' }, h('span', { class: 'cat-mark' }), name)))),
-      S.query ? h('section', { class: 'd-section', id: 'd-hits' }) : null,
-      showCover ? cover : null,
-      c.summary ? section(L('簡要概括', 'Overview'), h('div', { class: 'stack' }, h('p', { class: 'd-text' }, mathText(c.summary)),
-        c.summary_stale ? h('p', { class: 'warn', text: L('附件有更新，請核對摘要。', 'Attachments were updated. Review the summary.') }) : null)) : null,
-      files.length ? section(L('原始附件', 'Original files'), h('div', { class: 'files', id: 'd-files' },
-        c.keep ? h('div', { class: 'kept-badge' }, h('span', { class: 'dot dot-on' }), L('保存副本中：檔案改過時會自動多存一個版本', 'Keeping copies: a new version is saved whenever a file changes')) : null, files,
-        c.attachments.length >= 2 ? h('div', { class: 'd-split' }, h('button', { class: 'link', type: 'button', onclick: () => splitDialog(c) }, L('拆開成幾張卡片…', 'Split into cards…'))) : null), pad2(files.length)) : null,
-      c.notes ? section(c.attachments.length ? L('個人備註', 'My notes') : L('筆記', 'Note'), h('div', { class: 'stack' },
-        h('div', { class: 'd-notes d-notes-md' }, renderMarkdown(c.notes, { card: c })),
-        h('div', { class: 'd-notes-actions' }, h('button', { class: 'link', type: 'button', onclick: () => notesReader(c) }, L('全螢幕閱讀', 'Read full screen'))))) : null,
+      h('div',{class:'i-heading'},Inspector.thumb(c),
+        h('div', { class: 'd-title' }, h('h2', {title:c.title}, breakable(c.title)),
+          h('div', { class: 'topic' }, h('span', { class: 'state-pill' + (c.organize_state === 'classified' ? '' : ' state-pill-open'), text: stateText }),
+            c.categories.map((name) => h('span', { class: 'cat' }, h('span', { class: 'cat-mark' }), name))))),
+      Inspector.personal(c),
+      Inspector.files(c,result),
+      Inspector.evidence(c,result),
+      Inspector.summary(c),
       c.tags.length ? section(L('標籤', 'Tags'), tags) : null,
       h('div', { class: 'd-dates micro' }, h('span', { text: c.content_date ? L('內容日期 ', 'Content date ') + c.content_date
         : c.date ? (c.date_source === 'file' ? L('檔案日期 ', 'File date ') : L('建立 ', 'Made ')) + c.date : L('內容日期 —', 'Content date —') }), h('span', { text: L('更新 ', 'Updated ') + day(c.updated_at) }))),
@@ -345,16 +365,15 @@ function renderDetail() {
       h('button', { class: 'btn btn-primary btn-cut', type: 'button', onclick: () => openEditor(c) }, L('編輯卡片', 'Edit card')), stateActions, menuButton(L('更多操作', 'More'), more)));
   if (previous) el.querySelector('.d-body').scrollTop = previous;
   observeCovers(el);
-  if (S.query) loadHits(c.id);
 }
 async function loadHits(cardId) {
   const query = S.query, box = $('d-hits');
   let data;
-  try { data = await api('/api/hits?' + new URLSearchParams({ id: cardId, q: query })); } catch (_) { return; }
+  try { data = await api('/api/hits?' + new URLSearchParams({ id: cardId, q: query })); } catch (error) { if (box?.isConnected) fill(box,h('p',{class:'warn',text:error.message})); return; }
   if (!box || $('d-hits') !== box || S.detailId !== cardId || S.query !== query) return;
   const head = h('h3', { class: 'd-label' }, h('span', { text: L('搜尋命中', 'Search hits') }), h('span', { class: 'd-count', text: '“' + query + '”' }));
   if (!data.files.length) {
-    fill(box, head, h('p', { class: 'hint', text: L('附件內文沒有符合的地方；符合的是卡片本身的標題、概括、筆記、標籤或檔名。', 'Nothing inside the files matches; the match is in the card\'s own title, overview, notes, tags or filenames.') }));
+    fill(box, head, h('p', { class: 'hint', text: L('附件內文尚無索引命中。工作牆的搜尋來源可查看格式、檔名與卡片資訊。', 'No indexed text hits. Check the wall for file format, name and card field matches.') }));
     return;
   }
   const hitList = (hits) => h('ol', { class: 'hits' }, hits.map((hit) => h('li', {},
@@ -385,8 +404,24 @@ function viewer(card, start) {
   const stage = h('div', { class: 'viewer-stage', tabindex: '-1' });
   const title = h('span', { class: 'viewer-name' });
   const count = h('span', { class: 'viewer-count micro' });
-  const close = () => { document.removeEventListener('keydown', keys, true); closeLayer(); };
+  const anchor = document.activeElement;
+  const exit = h('button', { class: 'btn btn-small viewer-close', type: 'button', onclick: () => close() }, icon('close', 12));
+  const zoomLabel = (large) => {
+    const label = large ? L('返回圖片預覽','Back to image preview') : L('關閉','Close');
+    exit.setAttribute('aria-label', label); exit.title = label + ' (Esc)';
+  };
+  const close = () => {
+    const full = stage.querySelector('.viewer-full');
+    if (full) {
+      full.classList.remove('viewer-full'); zoomLabel(false);
+      stage.scrollTop = stage.scrollLeft = 0; stage.focus({preventScroll:true});
+      return;
+    }
+    document.removeEventListener('keydown', keys, true); closeLayer();
+    if (anchor?.isConnected) anchor.focus({preventScroll:true});
+  };
   const show = () => {
+    zoomLabel(false);
     const a = list[at], src = '/api/view?' + new URLSearchParams({ card: card.id, att: a.id });
     title.textContent = a.name; title.title = a.path;
     count.textContent = list.length > 1 ? `${at + 1} / ${list.length}` : '';
@@ -406,14 +441,14 @@ function viewer(card, start) {
       fill(stage, h('iframe', { class: 'viewer-pdf', src, title: a.name }));
     } else {
       const img = h('img', { class: 'viewer-img', src, alt: a.name });
-      img.addEventListener('click', () => img.classList.toggle('viewer-full'));
+      img.addEventListener('click', () => zoomLabel(img.classList.toggle('viewer-full')));
       img.addEventListener('error', () => fill(stage, h('p', { class: 'viewer-msg', text: L('這個檔案沒辦法在這裡顯示（可能不見了或太大），請用「開啟檔案」。', 'This file cannot be shown here (missing or too large); use Open file.') })));
       fill(stage, img);
     }
   };
   const step = (d) => { if (list.length > 1) { at = (at + d + list.length) % list.length; show(); } };
   const keys = (e) => {
-    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (!e.repeat) close(); }
     else if (e.key === 'ArrowRight' && !/\.pdf$/i.test(list[at].name) && !MARKDOWN_FILE.test(list[at].name)) { e.preventDefault(); step(1); }
     else if (e.key === 'ArrowLeft' && !/\.pdf$/i.test(list[at].name) && !MARKDOWN_FILE.test(list[at].name)) { e.preventDefault(); step(-1); }
   };
@@ -423,10 +458,11 @@ function viewer(card, start) {
     count, title,
     h('span', { class: 'viewer-gap' }),
     h('button', { class: 'btn btn-small', type: 'button', onclick: () => openAttachment(list[at], false) }, L('用其他軟體開啟', 'Open in its program')),
-    h('button', { class: 'btn btn-small', type: 'button', 'aria-label': L('關閉', 'Close'), title: L('關閉（Esc）', 'Close (Esc)'), onclick: close }, icon('close', 12)));
+    exit);
   fill($('layer'), h('div', { class: 'viewer', role: 'dialog', 'aria-modal': 'true', 'aria-label': L('預覽', 'Preview') }, bar, stage));
   document.addEventListener('keydown', keys, true);
   show();
+  stage.focus({preventScroll:true});
 }
 
 // ---------------------------------------------------------------- one file, searched directly
@@ -477,25 +513,28 @@ function notesReader(c) {
 // ---------------------------------------------------------------- editor
 function openNote() { openEditor(null, { note: true }); }
 function openEditor(card, opts) {
-  S.editorAiPaste = '';
   const run = async () => {
     if (S.route === 'editor' && !(await leaveEditor())) return;
+    S.editorAiPaste = '';
     S.draft = card ? { id: card.id, revision: card.revision, organize_state: card.organize_state, title: card.title, summary: card.summary, notes: card.notes,
       content_date: card.content_date, tags: card.tags.map((t) => ({ ...t })), categories: [...card.categories], attachments: card.attachments.map((a) => ({ id: a.id, name: a.name, path: a.path })) }
       : { id: null, revision: null, organize_state: 'classified', title: '', summary: '', notes: '', content_date: '', tags: [], categories: [], attachments: [] };
     S.draft.pendingCategory = ''; S.draft.pendingTag = ''; S.draft.pendingGroup = '';
     S.draft.note = !!(opts && opts.note) || !!(card && !card.attachments.length);   // a card without files is edited as a note
+    if (card && opts?.fromWallMenu) S.draft.fromWallMenu = true;
     const from = S.route;
-    S.draftInitial = draftKey(); S.route = 'editor'; closeLayer(); await pageSlide(from, 'editor', async () => renderAll());
+    S.draftInitial = draftKey(); S.route = 'editor';
+    if (opts?.recovery) Recovery.restore(opts.recovery);
+    closeLayer(); await pageSlide(from, 'editor', async () => renderAll());
     const first = document.querySelector(S.draft && S.draft.note && !card ? '#page .note-area' : '#page input[type="text"]'); if (first) first.focus();
   };
-  run();
+  return run();
 }
 const draftKey = () => JSON.stringify(S.draft);
 async function leaveEditor() {
-  if (!S.draft || draftKey() === S.draftInitial) { S.draft = null; return true; }
+  if (!S.draft || (draftKey() === S.draftInitial && !S.editorAiPaste)) { Recovery.end(); S.draft = null; return true; }
   const ok = await confirmBox(L('放棄修改', 'Discard changes'), L('這張卡片有尚未儲存的修改，確定要離開嗎？', 'This card has unsaved changes. Leave anyway?'), L('放棄修改', 'Discard'), true);
-  if (ok) S.draft = null;
+  if (ok) { Recovery.end(); S.draft = null; S.editorAiPaste = ''; }
   return ok;
 }
 function addPaths(paths) {
@@ -518,19 +557,43 @@ function commitPending() {
   }
   d.pendingCategory = ''; d.pendingTag = ''; d.pendingGroup = '';
 }
+const draftSaves = new WeakSet();
 async function saveDraft(complete) {
+  const current=S.draft;
+  if(!current || draftSaves.has(current)) return;
+  draftSaves.add(current);
+  try { await submitDraft(complete); }
+  finally { draftSaves.delete(current); }
+}
+async function submitDraft(complete) {
   commitPending();
   const d = S.draft;
   if (!d.title.trim() && d.notes.trim()) d.title = mdPlain(d.notes).split('\n').find((l) => l.trim()) ?.trim().slice(0, 80) || '';
   if (d.note && !d.title.trim() && !d.summary.trim() && !d.notes.trim() && !d.attachments.length && !d.tags.length && !d.categories.length) {
     d.title = L('未命名筆記 ', 'Untitled note ') + ymd(new Date());     // a blank note is allowed: it gets a dated name
   }
+  const sent=draftKey();
   await guard(async () => {
     const result = await api('/api/card/save', { id: d.id, revision: d.revision, complete: !!complete,
       data: { title: d.title, summary: d.summary, notes: d.notes, content_date: d.content_date, tags: d.tags, categories: d.categories,
         attachments: d.attachments.map((a) => (a.id ? { id: a.id } : { path: a.path })) } });
-    S.draft = null; S.detailId = result.card.id;
-    toast(L('卡片已儲存。', 'Card saved.') + (result.absorbed ? L(`收件匣裡只放著同樣檔案的 ${result.absorbed} 張卡片已併進來。`, ` ${result.absorbed} inbox card(s) holding only the same files were folded in.`) : ''));
+    if (S.draft !== d) return;
+    if (draftKey()!==sent) {
+      // A slow save must not drop edits typed after the user pressed Save.
+      d.id=result.card.id; d.revision=result.card.revision;
+      for(const a of d.attachments) {
+        const saved=result.card.attachments.find(x=>x.path===a.path);
+        if(saved)a.id=saved.id;
+      }
+      Recovery.changed();
+      toast(L('已存下前一版。你剛才還有修改，請再按一次儲存。','Earlier version saved. Save again to include your latest edits.'));
+      return;
+    }
+    Recovery.end(); S.draft = null; S.editorAiPaste = '';
+    // A direct edit started on the wall returns to that same view. Keep
+    // any side-by-side reference card, or leave the inspector closed.
+    if (!d.fromWallMenu) S.detailId = result.card.id;
+    toast(L('卡片已儲存。', 'Card saved.') + (result.absorbed ? L(`收件匣裡只放著同樣檔案的 ${result.absorbed} 張卡片已併進來。`, ` ${result.absorbed} inbox card(s) holding only the same files were folded in.`) : ''), null, null, d.id ? 'edit' : d.note ? 'note' : 'create');
     await pageSlide('editor', 'wall', async () => { S.route = 'wall'; await refresh(); });
   });
   if (S.draft) renderEditor();

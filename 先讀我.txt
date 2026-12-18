@@ -1,0 +1,26 @@
+﻿Engineering Archive 2.0　｜　Windows x64
+
+第一次使用
+先把整個 ZIP 解壓縮到新的可寫入資料夾，再雙擊 EngineeringArchive.exe。
+程式已附 Python，建議使用已安裝的 Edge 或 Chrome。
+第一次會建立空白庫。需要捷徑時再執行 Create_Shortcut.cmd。
+
+使用「從 ZIP 更新」
+請選下載的完整 ZIP。更新會保留原本的 EXE 和執行環境。
+若先前只有 Launch_Windows.cmd，可繼續用它，或從 ZIP 取出 EngineeringArchive.exe，
+放到原程式資料夾裡，與 app 和 runtime 並列。
+
+在新位置開啟舊庫
+保留原程式與原庫。先備份並關閉舊版，再複製整個資料庫資料夾。
+在「設定 → 開啟其他位置的資料庫…」選副本中含 workwall.sqlite3 的資料夾。
+只用連結的原檔請另行備份。副本仍可能連到原來的檔案及監看資料夾。
+
+常用操作
+・在 3D 空間收起卡片詳情後，模型會留在畫面上。按 Esc 可逐層關閉。
+・選中 EXE 原檔按 Ctrl+C 或右鍵複製，貼上時只帶這份檔案。
+・短按右鍵開選單。長按右鍵或按 P 可預覽 PPTX、PDF、DOCX。放大後按 × 或 Esc 返回縮圖。
+・「存成筆記卡」的內容在左側「我的對照筆記」。對照台 Ctrl+S 會留書籤。
+・斷線時先保留畫面。重開同一庫後，左側可取回已暫存的草稿。
+
+完整操作、備份範圍與限制請看 README.md。
+分享程式請用原始發行 ZIP，避免帶出你自己的 Data、logs 或 update。

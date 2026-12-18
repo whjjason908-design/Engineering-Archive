@@ -27,7 +27,8 @@ MAX_WALK = 20000
 KEYS = {
     "title": ("title", "標題", "名稱", "name"),
     "summary": ("summary", "摘要", "description", "說明"),
-    "notes": ("notes", "note", "備註", "筆記"),
+    # Recognize legacy answers for a warning only. No note value enters an import item.
+    "notes": ("notes", "note", "備註", "筆記", "個人備註", "备注", "个人备注"),
     "content_date": ("content_date", "date", "日期", "內容日期"),
     "categories": ("categories", "category", "分類"),
     "tags": ("tags", "tag", "標籤"),
@@ -50,7 +51,7 @@ def find_by_code(cards, code):
         return None
     found = [c for c in cards if c["id"].startswith(hexpart)]
     return found[0] if len(found) == 1 else None
-LIMITS = {"title": 300, "summary": 10000, "notes": 100000}
+LIMITS = {"title": 300, "summary": 10000}
 
 
 def _strip_wrapping(raw):
@@ -256,7 +257,9 @@ def plan(archive, raw, base=None):
             item.update(action="invalid", error="entry_not_object", title="")
             continue
         w = item["warnings"]
-        for key in ("title", "summary", "notes"):
+        if any(alias in entry for alias in KEYS["notes"]):
+            w.append("notes_ignored")
+        for key in ("title", "summary"):
             value = _field(entry, key)
             value = "" if value is None else (value if isinstance(value, str) else
                                               "\n".join(map(str, value)) if isinstance(value, list) else str(value))
@@ -293,7 +296,8 @@ def plan(archive, raw, base=None):
         coded = find_by_code(every, code) if code else None
         if code and not coded:
             w.append("card_code_unknown")
-        if not (item["title"] or item["summary"] or item["notes"] or item["files"]):
+        if not (item["title"] or item["summary"] or item["files"] or item["tags"] or item["categories"]
+                or (coded and item["content_date"])):
             item.update(action="invalid", error="entry_empty")
             continue
         linked_cards = dict(targets)
@@ -363,7 +367,8 @@ def absorb_duplicates(archive, card):
 def edited(item, fields):
     """The entry as the user changed it in the preview. The same checks as for the assistant's JSON apply."""
     item, w = dict(item), []
-    for key in ("title", "summary", "notes"):
+    item.pop("notes", None)
+    for key in ("title", "summary"):
         if key in fields:
             value = fields[key] if isinstance(fields[key], str) else ""
             item[key] = value[:LIMITS[key]].strip()
@@ -378,7 +383,7 @@ def edited(item, fields):
 
 def apply(archive, preview, choices, *, review=False):
     """choices: {index: {"action": "new"|"update"|"skip", "revision": int?, "fields": {...}?}}.
-    "fields" holds what the user changed in the preview (title, summary, notes, content_date, categories, tags).
+    "fields" holds what the user changed in the preview (title, summary, content_date, categories, tags).
 
     Each card is saved separately so one failure does not lose the others; the
     result lists what happened to every chosen entry."""
@@ -417,8 +422,6 @@ def apply(archive, preview, choices, *, review=False):
                 data = {
                     "title": item["title"] or old["title"],
                     "summary": item["summary"] or old["summary"],
-                    "notes": (old["notes"] + ("\n\n" if old["notes"] and item["notes"] else "") + item["notes"]
-                              if item["notes"] not in old["notes"] else old["notes"])[:100000],
                     "content_date": item["content_date"] or old["content_date"] or "",
                     "tags": tags[:100], "categories": cats[:30],
                     "attachments": [{"id": a["id"]} for a in old["attachments"]]
@@ -427,9 +430,9 @@ def apply(archive, preview, choices, *, review=False):
                     "organize_state": old["organize_state"] if old["organize_state"] == "ignored" or
                                       (review and old["organize_state"] == "classified") else state,
                 }
-                card = archive.save(data, target["id"], target["revision"])
+                card = archive.save(data, target["id"], target["revision"], preserve_notes=True)
             else:
-                data = {k: item[k] for k in ("title", "summary", "notes", "tags", "categories")}
+                data = {k: item[k] for k in ("title", "summary", "tags", "categories")}
                 data["content_date"] = item["content_date"] or ""
                 data["attachments"] = [{"path": p} for p in paths]
                 data["organize_state"] = state
@@ -455,7 +458,6 @@ PROMPT = """請幫我整理下面這些檔案，為每一份（或每一組相�
     {{
       "title": "簡短標題，30 字以內",
       "summary": "3～5 句摘要：這份資料是什麼、重點內容、重要的數字和結論",
-      "notes": "（可省略）其他值得記下的細節，可以多行",
       "content_date": "資料本身的日期，格式 YYYY-MM-DD；不確定就留空字串",
       "categories": ["從下面的現有分類中挑 1～2 個"],
       "tags": ["群組:標籤", "例如 地點:京都", "例如 年份:2026"],
@@ -466,6 +468,7 @@ PROMPT = """請幫我整理下面這些檔案，為每一份（或每一組相�
 }}
 
 規則：
+- 僅使用以上欄位，個人備註由我本人撰寫，請勿提供或改動。
 - 如果最後有「要整理的卡片」清單：每張卡片寫一筆，card 填清單上的代號（一字不差），files 填那一列的檔名。
 - files 請寫完整的檔名（含副檔名），和我給你的檔名一模一樣。
 - 同一主題的多個檔案可以放在同一張卡裡。
@@ -530,6 +533,6 @@ def first_entry(archive, raw, card_id=None):
     if not items:
         raise ArchiveError("import_empty")
     mine = next((i for i in items if card_id and i.get("target") and i["target"]["id"] == card_id), items[0])
-    return {k: mine[k] for k in ("title", "summary", "notes", "content_date", "categories", "tags", "warnings")} | {
+    return {k: mine[k] for k in ("title", "summary", "content_date", "categories", "tags", "warnings")} | {
         "count": len(items)}
 

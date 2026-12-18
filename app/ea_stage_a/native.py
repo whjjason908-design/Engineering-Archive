@@ -8,7 +8,9 @@ from .store import ArchiveError, is_folder_attachment
 
 EXECUTABLE_SUFFIXES = {".exe", ".com", ".bat", ".cmd", ".ps1", ".vbs", ".vbe", ".js", ".jse",
                        ".wsf", ".wsh", ".scr", ".msi", ".msp", ".hta", ".lnk", ".url",
-                       ".desktop", ".sh", ".py", ".pyw", ".jar", ".reg"}
+                       ".desktop", ".sh", ".py", ".pyw", ".jar", ".reg", ".pif", ".cpl", ".msc",
+                       ".appref-ms", ".appx", ".msix", ".scf", ".website", ".psm1", ".wsc",
+                       ".msixbundle", ".appxbundle", ".application", ".gadget", ".inf", ".sct"}
 
 
 def platform_open(path):

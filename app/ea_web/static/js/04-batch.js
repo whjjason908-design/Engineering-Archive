@@ -9,8 +9,8 @@ async function runBatch(body, doneText) {
     const items = selectedItems();
     const result = await api('/api/cards/batch', { items, ...body });
     if (result.failed.length) toast(L(`完成 ${result.done} 張，${result.failed.length} 張未變更（可能已在別處修改）。`, `${result.done} done, ${result.failed.length} unchanged (possibly edited elsewhere).`), 'error');
-    else if (body.delete) toast(doneText(result.done), null, { label: L('復原', 'Undo'), run: () => undoDelete(items.map((x) => x.id)) });
-    else toast(doneText(result.done));
+    else if (body.delete) toast(doneText(result.done), null, { label: L('復原', 'Undo'), run: () => undoDelete(items.map((x) => x.id)) }, result.done ? 'remove' : null);
+    else toast(doneText(result.done), null, null, result.done ? 'batch' : null);
     S.selected.clear(); S.anchor = null; S.stale = false;
     if (body.delete && S.detailId && !S.cards.some((c) => c.id === S.detailId && !S.selected.has(c.id))) { S.detailId = null; S.detail = null; }
     await refresh();
@@ -18,7 +18,7 @@ async function runBatch(body, doneText) {
 }
 // One name to add to every selected card, optionally finishing their organisation in the same step.
 async function batchAdd(kind) {
-  const picked = S.cards.filter((c) => S.selected.has(c.id));
+  const picked = Windowed.picked();
   const open = picked.some((c) => c.organize_state === 'unclassified');
   const isCat = kind === 'category';
   const chosen = [], draft = { pendingTag: '', pendingGroup: '', pendingCategory: '' };
@@ -44,7 +44,7 @@ async function batchAdd(kind) {
 }
 // Remove categories or tags from every selected card (1.9.10): tick the ones to remove from what these cards have.
 async function batchRemove(kind) {
-  const picked = S.cards.filter((c) => S.selected.has(c.id));
+  const picked = Windowed.picked();
   const isCat = kind === 'category';
   const keyOf = (x) => (isCat ? x.toLowerCase() : (x.group || '').toLowerCase() + '\u0000' + x.name.toLowerCase());
   const found = new Map();                       // key -> { value, count }
@@ -84,19 +84,21 @@ function renderBatch() {
   const inbox = S.stateFilter === 'unclassified';
   if (!n && !inbox) { if (!bar.hidden) barOut(bar); return; }
   const shown = !bar.hidden && !bar.classList.contains('m-leaving');
-  barStay(bar);
-  const all = S.cards.length && S.cards.every((c) => S.selected.has(c.id));
+  const interrupted = barStay(bar);
+  const all = S.cards.length && n >= S.cards.length && S.cards.every((c) => S.selected.has(c.id));
   const selectAll = h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: all, disabled: !S.cards.length,
     onchange: (e) => { if (e.target.checked) { S.cards.forEach((c) => S.selected.set(c.id, c.revision)); renderResults(); } else clearSelection(); } }),
   n ? L(`已選 ${n} 張`, `${n} selected`) : L('全選', 'Select all'));
-  const picked = S.cards.filter((c) => S.selected.has(c.id));
+  const picked = Windowed.picked();
   const canMerge = picked.length >= 2 && picked.length <= 100;
   const buttons = !n ? [h('span', { class: 'hint', text: L('勾選卡片後可一次整理多張。按住 Shift 再勾選，可以選取一整段。', 'Tick cards to organise several at once. Shift-click ticks a whole range.') })] : [
+    TakeFiles.batchButton(),
     picked.some((c) => c.organize_state !== 'classified') ? h('button', { class: 'btn btn-ink', type: 'button', onclick: () => runBatch({ state: 'classified' }, (d) => L(`${d} 張已完成整理。`, `${d} classified.`)) }, L('完成整理', 'Mark classified')) : null,
     h('button', { class: 'btn', type: 'button', onclick: () => batchAdd('category') }, L('加分類…', 'Add category…')),
     h('button', { class: 'btn', type: 'button', onclick: () => batchAdd('tag') }, L('加標籤…', 'Add tag…')),
     picked.some((c) => (c.categories || []).length) ? h('button', { class: 'btn', type: 'button', onclick: () => batchRemove('category') }, L('移除分類…', 'Remove category…')) : null,
     picked.some((c) => (c.tags || []).length) ? h('button', { class: 'btn', type: 'button', onclick: () => batchRemove('tag') }, L('移除標籤…', 'Remove tag…')) : null,
+    n===2?Desk.launcher('batch',()=>Array.from(S.selected.keys())):null,
     canMerge ? h('button', { class: 'btn', type: 'button', onclick: () => mergeSelected(picked) }, L('合併成一張…', 'Merge into one…')) : null,
     picked.some((c) => c.organize_state !== 'ignored') ? h('button', { class: 'btn', type: 'button', onclick: () => runBatch({ state: 'ignored' }, (d) => L(`${d} 張已忽略。`, `${d} ignored.`)) }, L('忽略', 'Ignore')) : null,
     picked.some((c) => c.organize_state === 'ignored') ? h('button', { class: 'btn', type: 'button', onclick: () => runBatch({ state: 'unclassified' }, (d) => L(`${d} 張已移回收件匣。`, `${d} moved to the inbox.`)) }, L('移回收件匣', 'Back to inbox')) : null,
@@ -105,11 +107,15 @@ function renderBatch() {
     h('button', { class: 'btn btn-danger-quiet', type: 'button', onclick: batchDelete }, L('刪除…', 'Delete…')),
     h('button', { class: 'link', type: 'button', onclick: clearSelection }, L('取消選取', 'Clear selection')),
   ];
-  fill(bar, selectAll, h('div', { class: 'batch-actions' }, buttons));
-  if (!shown) barIn(bar);
+  Desk.sync();
+  bar.classList.toggle('lab-batch-picked', Boolean(n));
+  fill(bar, selectAll, h('div', { class: 'batch-actions' }, buttons), n ? Studio.batchMenu(buttons) : null);
+  if (!shown || interrupted) barIn(bar, interrupted);
 }
 // Merge cards in any state into one of them; the others' text is kept in its notes.
 async function mergeSelected(picked) {
+  picked = await guard(() => WallPages.forMerge(picked));
+  if (!picked) return;
   let main = picked[0].id;
   const stateName = (s) => ({ classified: L('已整理', 'organized'), unclassified: L('未整理', 'not organized'), ignored: L('已忽略', 'ignored') })[s];
   const body = h('div', { class: 'stack' },
@@ -200,8 +206,18 @@ function popover(anchor, content) {
   const first = pop.querySelector('input'); if (first) first.focus();
 }
 function openFilter(key, anchor) {
-  const f = S.filters, o = S.overview.options;
-  const apply = async () => { closeLayer(); await guard(async () => { await loadCards(true); renderAll(); }); };
+  // All popover checkboxes replace their array. Keep their draft local until
+  // Apply so that Escape or a click elsewhere cannot leak an invisible filter.
+  const f = { ...S.filters }, o = S.overview.options;
+  const apply = async () => {
+    if (f.date_from && f.date_to && f.date_from > f.date_to) {
+      toast(L('起始日期不能晚於結束日期。', 'The start date cannot follow the end date.'), 'error');
+      return;
+    }
+    closeLayer();
+    Object.assign(S.filters, f);
+    await guard(async () => { if (await loadCards(true)) renderAll(); });
+  };
   const footer = (clear) => h('div', { class: 'pop-foot' }, h('button', { class: 'link', type: 'button', onclick: () => { clear(); apply(); } }, L('清除', 'Clear')),
     h('button', { class: 'btn btn-ink', type: 'button', onclick: apply }, L('套用', 'Apply')));
   const checklist = (items, isOn, toggle, labelOf, groupOf) => {

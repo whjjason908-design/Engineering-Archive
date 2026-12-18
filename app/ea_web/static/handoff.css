@@ -1,0 +1,242 @@
+/* Motion Lab 08 · transitions and pinned cards. */
+
+/* The same compact pin is available in the toolbar, the short-screen
+   stage and on an open record. No layout reserve depends on pin count. */
+#lab-jump,#lab-quick,#lab-stage-pins,:is(#lab-pin,.ea-previous .lab-pin){
+  color:var(--ink);background:var(--card);border:1px solid color-mix(in srgb,var(--ink) 39%,var(--card));
+  appearance:none;cursor:pointer;white-space:nowrap;position:relative
+}
+#lab-jump:not(:disabled):is(:hover,:focus-visible),#lab-quick:is(:hover,:focus-visible,.drop-hot),
+#lab-stage-pins:is(:hover,:focus-visible),:is(#lab-pin,.ea-previous .lab-pin):is(:hover,:focus-visible,[aria-pressed=true]){
+  background:var(--ink);color:var(--on-ink);border-color:var(--ink)
+}
+:root[data-style=phantom] :is(#lab-jump,#lab-quick){
+  color:#fff;background:#16151c;border:2px solid #fcfaff;box-shadow:2px 2px 0 #09080d;font-weight:800
+}
+:root[data-style=phantom] :is(#lab-jump,#lab-quick):not(:disabled):is(:hover,:focus-visible,.drop-hot){
+  background:#fff;color:#110d15;border-color:#09090c
+}
+.lab-quick{gap:5px;padding:0 11px;pointer-events:auto}
+.lab-quick b{position:absolute;top:2px;right:1px;background:var(--accent);color:var(--on-accent);border-radius:10px;font:700 10px/15px var(--font-mono);min-width:15px}
+.lab-quick b:empty{display:none}
+#lab-stage-pins{min-height:29px;font-size:12px;padding:0 9px}
+:is(#lab-pin,.ea-previous .lab-pin){border-radius:var(--radius);margin-left:auto;display:flex;align-items:center;justify-content:center;gap:5px;min-height:31px;font:700 12px var(--font-body);padding:2px 10px}
+:is(#lab-pin,.ea-previous .lab-pin):focus-visible,#lab-pin-board :focus-visible{outline:2px solid var(--accent-ink);outline-offset:2px}
+.lab-search-row{container:labtools / inline-size}
+@container labtools (max-width:900px){
+  #lab-quick span,#lab-jump span,.lab-search-row .kbd{display:none}
+  #lab-quick,#lab-jump{padding:0;min-width:39px}
+}
+@container labtools (max-width:560px){
+  .lab-search-row :is(#lab-open,#lab-space) span{display:none}
+  .lab-search-row :is(#lab-open,#lab-space,#lab-jump,#lab-quick){padding:0;min-width:34px}
+}
+@container labtools (max-width:303px){
+  .lab-search-row :is(#lab-open,#lab-space,#lab-jump,#lab-quick){min-width:30px}
+}
+@container labstage (max-width:490px){
+  #lab-stage-pins span{display:none}
+  #lab-stage-pins{width:27px;padding:0}
+}
+@media(max-width:445px){:is(#lab-pin,.ea-previous .lab-pin) span{display:none}:is(#lab-pin,.ea-previous .lab-pin){padding:0 8px}}
+#lab-pin-board{
+  color:var(--ink);background:var(--panel);width:788px;max-width:calc(100% - 22px);max-height:calc(100dvh - 26px);overflow:hidden;
+  border:1px solid var(--line);padding:0;border-radius:clamp(3px,var(--radius),18px);box-shadow:0 21px 89px #0007;
+  font:14px/1.45 var(--font-body)
+}
+#lab-pin-board[open]{display:flex;flex-direction:column}
+#lab-pin-board::backdrop{background:#06091778}
+#lab-pin-board :is(button,input){font:inherit;color:inherit}
+#lab-pin-board button{appearance:none;cursor:pointer;border-radius:var(--radius)}
+#lab-pin-board button:disabled{opacity:.45;cursor:default}
+#lab-pin-board button:not(.btn){display:inline-flex;align-items:center;justify-content:center;border:1px solid transparent;background:none;padding:0;min-width:29px;min-height:30px}
+#lab-pin-board button:not(.btn):enabled:is(:hover,:focus-visible){border-color:var(--accent-ink);color:var(--accent-ink);background:color-mix(in srgb,var(--card),var(--accent-ink) 7%)}
+#lab-pin-board :is(h2,h3,p,ol){padding:0;margin:0}
+#lab-pin-board h2{font:800 23px/1.3 var(--font-display)}
+#lab-pin-board h3{font:750 14px/1.4 var(--font-body)}
+#lab-pin-board .pin-head,.pin-foot{display:flex;align-items:center;gap:11px;padding:15px 22px;flex:none}
+.pin-head small,.pin-head output{font:700 11px var(--font-mono);color:var(--accent-ink);letter-spacing:.09em}
+.pin-head output{margin-left:auto;font-size:14px}
+#lab-pin-board .pin-info{padding:0 22px 15px;color:var(--muted);font-size:13px}
+.pin-scroll{border-block:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1.03fr) minmax(0,1fr);overflow:auto;min-height:0;overscroll-behavior:contain}
+.pin-scroll section{min-width:0;padding:16px 20px;display:flex;flex-direction:column;gap:10px}
+.pin-order{background:var(--card);border-right:1px solid var(--line)}
+.pin-order>div,.pin-only,.pin-find{display:flex;align-items:center;gap:8px}
+#lab-pin-board .pin-order>div button{margin-left:auto;padding:0 6px;font-size:12px;color:var(--accent-ink)}
+.pin-only{cursor:pointer;font-size:13px;font-weight:700}
+.pin-only input{margin:0;width:16px;height:16px;accent-color:var(--accent-ink)}
+.pin-find{background:var(--card);border-radius:var(--radius);padding:0 9px;min-height:36px;border:1px solid var(--line)}
+.pin-find:focus-within{border-color:var(--accent-ink)}
+#lab-pin-board .pin-find input{background:none;border:none;outline:none;width:0;min-width:0;flex:1;min-height:30px;font-size:13px}
+.pin-results{height:300px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.pin-results p,.pin-blank,.pin-policy,.pin-status{font-size:12px;color:var(--muted)}
+.pin-chosen{list-style:none;min-height:288px}
+.pin-chosen li,#lab-pin-board .pin-results button[data-key]{display:flex;align-items:center;justify-content:flex-start;gap:5px;width:100%;height:48px;min-width:0;text-align:left;border-bottom:1px solid var(--line)}
+.pin-chosen li[draggable]{cursor:grab}
+.pin-chosen li.pin-drop{box-shadow:inset 0 2px var(--accent-ink)}
+.pin-chosen li:active{cursor:grabbing}
+.pin-chosen li.pin-blank{height:280px;flex-direction:column;justify-content:center;text-align:center;gap:9px;border:1px dashed var(--line);padding:14px;background:repeating-linear-gradient(135deg,transparent,transparent 8px,var(--hatch) 8px,var(--hatch) 9px)}
+.pin-blank>svg,.pin-blank>strong{color:var(--accent-ink)}
+.pin-up svg{transform:rotate(180deg)}
+.pin-results button i,.pin-chosen i{font:700 12px var(--font-mono);margin:0 5px 0 2px;color:var(--accent-ink);flex:none}
+.pin-results button i{font-size:10px;min-width:40px;color:var(--muted)}
+.pin-copy{display:grid;flex:1;min-width:0;gap:2px}
+.pin-copy strong,.pin-copy small{text-overflow:ellipsis;white-space:nowrap;overflow:hidden;font-size:13px}
+.pin-copy small{font-size:11px;color:var(--muted)}
+.pin-results button svg{margin-right:9px}
+.pin-results button[aria-pressed=true] :is(strong,svg){color:var(--accent-ink)}
+#lab-pin-board .pin-results button.pin-more{width:100%;font-size:12px;color:var(--accent-ink)}
+.pin-foot .pin-status{flex:1;min-width:0;overflow-wrap:anywhere}
+#lab-pin-board .pin-foot .btn{padding:0 17px;font-weight:700;background:var(--card);border:1px solid var(--line)}
+#lab-pin-board .pin-foot .btn-primary{background:var(--ink);color:var(--on-ink)}
+#lab-pin-board .pin-foot .btn:hover{color:var(--on-accent);background:var(--accent)}
+@media(max-width:658px){
+  .pin-scroll{display:block}
+  .pin-order{border-right:none;border-bottom:1px solid var(--line)}
+  .pin-chosen{min-height:0}
+  .pin-chosen li.pin-blank{height:57px;gap:3px;padding:4px}
+  .pin-blank>svg{display:none}
+  .pin-scroll section{padding:11px 14px;gap:6px}
+  .pin-results{height:220px}
+  #lab-pin-board .pin-head,.pin-foot{padding:12px 14px}
+  #lab-pin-board .pin-info{padding:0 14px 10px}
+  #lab-pin-board .pin-chosen li button{min-width:32px;min-height:35px}
+}
+@media(max-height:490px){
+  #lab-pin-board .pin-head,.pin-foot{padding:6px 14px}
+  #lab-pin-board .pin-info,.pin-head small{display:none}
+  #lab-pin-board h2{font-size:18px}
+  .pin-scroll section{padding:9px 12px}
+}
+
+@media(min-width:659px) and (max-height:594px){
+  #lab-pin-board[open]{height:calc(100dvh - 26px)}
+  #lab-pin-board .pin-head,.pin-foot{padding:6px 14px}
+  #lab-pin-board .pin-info,.pin-head small{display:none}
+  .pin-scroll{flex:auto;grid-template-rows:minmax(184px,1fr)}
+  .pin-scroll section{gap:5px;padding:6px 12px;min-height:0}
+  .pin-only,.pin-order>div,.pin-find,.pin-policy{flex:none}
+  .pin-chosen,.pin-results{flex:auto;min-height:0;height:0;overflow:auto;scrollbar-width:thin;overscroll-behavior:contain}
+  .pin-chosen li.pin-blank{height:100%;min-height:60px;padding:5px;gap:2px}
+  .pin-blank>svg{display:none}
+  .pin-chosen li,#lab-pin-board .pin-results button[data-key]{height:43px}
+}
+/* A fixed die, with its own seat beside the topics. This avoids distortion
+   from scaling an outline from the aspect of a print to a ledger strip. */
+.ea-imprint>.ea-die{
+  position:absolute;display:grid;place-items:center;right:9px;bottom:9px;
+  width:26px;aspect-ratio:1;color:var(--accent-ink);border:1.5px solid currentColor;
+  border-radius:5px;pointer-events:none
+}
+.ea-die svg{width:19px;height:19px}
+.rows .ea-imprint>.ea-die{right:54px;bottom:50%;translate:0 50%;width:30px}
+.rows .row-topic{padding-inline-end:34px}
+@container workwall (max-width:570px){.rows .row-main{margin-inline-end:33px}}
+.grid-dense .card .topic,:root[data-style=paper] .grid .card .topic{margin-inline-end:34px}
+[data-style=paper] .ea-imprint>.ea-die{
+  rotate:-18deg;color:var(--accent-ink);border-radius:50%;outline:1px solid currentColor;
+  outline-offset:2px;right:10px;bottom:10px
+}
+[data-style=paper] .rows .ea-imprint>.ea-die{right:56px;bottom:50%;width:27px}
+[data-style=paper] .ea-die::before,[data-style=paper] .ea-die::after{
+  content:"";position:absolute;inset:45% auto auto 2px;width:2.5px;aspect-ratio:1;background:currentColor;
+  rotate:45deg
+}
+[data-style=paper] .ea-die::after{left:auto;right:2px}
+[data-style=slash] .ea-imprint>.ea-die{border-radius:0;transform:skewX(-10deg)}
+[data-style=phantom] .ea-imprint>.ea-die{color:white;background:#d40025;rotate:-8deg;border-radius:1px;box-shadow:2px 2px #000}
+[data-style=viridian] .ea-imprint>.ea-die{color:var(--p6-thread);border-radius:0;border-inline:0}
+[data-style=cyberpunk] .ea-imprint>.ea-die{color:var(--cp-cyan);border:none}
+[data-style=revival] .ea-imprint>.ea-die{border-radius:22%;color:var(--ink);background:var(--card);box-shadow:2px 2px var(--accent)}
+:is([data-style=neko],[data-style=dragon],[data-style=reload]) .ea-imprint>.ea-die{border-radius:50%}
+[data-style=dragon] .ea-imprint>.ea-die{background:#e7ddff;color:#362f59}
+[data-style=dragon] .ea-die svg{width:23px;height:23px}
+.ea-imprint[data-cue=release] .ea-die{color:var(--muted);background:var(--card)}
+/* Keep the metadata frame through dense view, the inert outgoing face
+   and the first frame of a new filter. No borders on floating date text. */
+.card .row-type .file-kind,.grid-dense .card .file-kind{
+  display:inline-block;vertical-align:baseline;line-height:1.3;padding:0 4px;
+  border:1px solid color-mix(in srgb,currentColor 68%,transparent);border-radius:min(4px,var(--radius,3px));
+  background:color-mix(in srgb,currentColor 6%,transparent);letter-spacing:0
+}
+:root:not([data-style=phantom]) .card .topic .cat{
+  border:1px solid color-mix(in srgb,currentColor 42%,transparent);
+  background-color:color-mix(in srgb,currentColor 6%,transparent);padding-inline:5px;border-radius:var(--radius,3px)
+}
+:root[data-style=dragon] .card .file-kind{border-radius:4px}
+:root[data-style=dragon] .card .topic .cat{border-radius:100px;background:color-mix(in srgb,var(--post-seal) 10%,var(--card))}
+
+.m-wall-exit-clip>.ea-index-leaf{overflow:hidden;background:var(--bg);isolation:isolate;contain:strict}
+.ea-index-leaf *{pointer-events:none!important;animation:none!important;transition:none!important}
+.ea-wall-fold .ea-wall-face.grid{display:block;margin:0;padding:0;background:transparent}
+
+
+
+/* The live inspector owns focus and the working controls. A seam is
+   measured once in CSS pixels, including for the narrow floating pane. */
+body>.detail.ea-previous,.ea-seam{
+  position:fixed;z-index:23;overflow:hidden;margin:0;pointer-events:none!important;
+  user-select:none;contain:strict;box-shadow:none
+}
+.ea-seam{z-index:24;fill:none;stroke-linejoin:round;stroke-linecap:round}
+.ea-previous *,.ea-seam *{pointer-events:none!important;animation:none!important;transition:none!important}
+body>.detail.ea-previous{display:flex;flex-direction:column;background-color:var(--panel)}
+@media(min-width:1181px){#app.has-detail>#detail:has(>.ea-inset){position:relative}}
+#detail>.detail.ea-inset{
+  position:absolute;inset:0;z-index:2;overflow:hidden;height:100%;width:100%;
+  pointer-events:none!important;user-select:none;contain:strict;box-shadow:none;border:0
+}
+
+/* The retired stage is held only until the new page or record is ready.
+   The travelling print has no hit area and never gets a second identity. */
+.ea-custody,.ea-flight{
+  position:fixed;z-index:10;pointer-events:none!important;isolation:isolate;overflow:hidden;
+  user-select:none;contain:strict
+}
+.ea-custody{container:labstage / inline-size;background-color:var(--bg)}
+.ea-custody *,.ea-flight *{pointer-events:none!important}
+.ea-custody>canvas,.ea-flight>*{position:absolute;inset:0;width:100%;height:100%;display:block}
+.ea-custody>canvas{transform-origin:center}
+.ea-flight{z-index:26;transform-origin:50% 50%;background:var(--card);box-shadow:0 9px 31px #06071450;border-radius:var(--radius,2px)}
+.ea-flight>img{object-fit:cover;background:var(--cover)}
+[data-style=paper] .ea-flight{border-radius:1px;box-shadow:3px 6px 7px #281c1540,0 16px 25px #3d2a1123}
+[data-style=phantom] .ea-flight{outline:3px solid #0e060c;box-shadow:6px 9px #100808bb}
+[data-style=reload] .ea-flight{box-shadow:0 4px 24px #35d5fe57}
+.cover .cover-img.ea-wait-photo{visibility:hidden}
+.ea-flight>img{bottom:auto;right:auto}
+
+.ea-flight>.lab-proof{display:flex;z-index:2;backface-visibility:visible;box-shadow:none}
+.ea-flight[data-reverse]{outline:none;box-shadow:0 3px 0 #dad2bd,0 18px 50px #06091969,0 4px 9px #0b081c52}
+.ea-proof-shade{position:absolute;inset:0}
+.ea-flight .lab-proof .lab-imprint canvas{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover}
+
+/* The real dialog has closed. Its inert artwork sits below the aperture. */
+.ea-dialog-hold{position:fixed;z-index:115;inset:0;overflow:hidden;pointer-events:none}
+.ea-dialog-hold *{pointer-events:none!important}
+@keyframes ea-backdrop-in{from{opacity:0}to{opacity:1}}
+:root[data-lab-ui=on] #lab-dialog[open]::backdrop{animation:ea-backdrop-in calc(180 * var(--lab-beat)) ease-out both}
+
+/* The room for the reader is real. The temporary scrollport extends
+   under its moving edge but the grid already owns its final width. */
+@media(min-width:1181px) {
+  #wall>.toolbar>.toolbar-group:last-child{margin-inline-start:auto}
+  #wall.wall-narrowing>#wall-scroll {
+    margin-right:calc(-1 * (var(--s6) + var(--detail-w)));
+    padding-right:calc(var(--s6) + var(--detail-w));
+  }
+}
+#grid[data-flowing]>.card{transform:none;transition:none!important;overflow-anchor:none}
+.ea-flow-cut.ea-wall-face{
+  position:absolute;inset:auto 0;display:block;overflow:hidden;contain:strict;
+  pointer-events:none!important;z-index:0;margin:0;padding:0;background:none
+}
+.ea-flow-cut>.card{
+  position:absolute;transform:none;transition:none!important;
+  pointer-events:none!important;margin:0;animation:none!important
+}
+#grid[data-flowing]>[data-flow]{transition:none!important;overflow-anchor:none}
+#grid[data-flowing]>[data-flow="2"]{z-index:2}
+#grid[data-flowing]>[data-flow="4"]{z-index:4}
+#grid[data-flowing]>[data-flow="5"]{z-index:5}
+#grid[data-flowing]>[data-flow="9"]{z-index:9}
+#grid[data-flowing]>[data-flow="10"]{z-index:10}

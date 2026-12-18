@@ -33,7 +33,11 @@ def installed():
 
 
 def _version_tuple(v):
-    return tuple(int(x) for x in re.findall(r"\d+", v)[:4])
+    # A release candidate comes before the corresponding stable build.
+    base, _, rc = v.lower().partition("rc")
+    numbers = [int(x) for x in re.findall(r"\d+", base)[:4]]
+    return (*numbers, *([0] * (4 - len(numbers))), 0 if rc else 1,
+            int(re.search(r"\d+", rc)[0]) if re.search(r"\d+", rc) else 0)
 
 
 def check(zip_path):

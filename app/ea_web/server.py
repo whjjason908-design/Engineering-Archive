@@ -7,13 +7,16 @@ translates between HTTP/JSON and those calls.
 from __future__ import annotations
 
 import base64
+import hashlib
 from datetime import date, datetime
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from itertools import zip_longest
+import gzip
 import json
 import os
 import zipfile
+import zlib
 from pathlib import Path, PureWindowsPath
 import re
 import secrets
@@ -39,18 +42,46 @@ from ea_stage_a.excerpts import read_excerpt
 from ea_stage_a.inbox import GROUP_MODES, Inbox, SCAN_INTERVAL_MS, path_key
 from ea_stage_a.native import EXECUTABLE_SUFFIXES, open_attachment, platform_open, platform_reveal, platform_run, recycle
 from ea_stage_a.search import query_terms
+from ea_stage_a.evidence import Query
 from ea_stage_a.store import Archive, ArchiveError, DB_NAME, folder_tree, is_folder_attachment, norm, normalize_categories, normalize_tags
 
-from . import __version__, diagnostics, dialogs, updater
+from . import __version__, diagnostics, dialogs, updater, search_history, outgoing, lab_window, tool_layout, recovery
+from . import quick_pages, pdf_assets
 from .config import DATA_DIR, demo_directory, find_archives, is_demo_archive, remember_directory
 from .messages import ERRORS, describe
 
 STATIC = Path(__file__).resolve().parent / "static"
 STATIC_FILES = {
+    "/support.json": ("support.json", "application/json; charset=utf-8"),
+    "/support_qr.png": ("support_qr.png", "image/png"),
     "/": ("index.html", "text/html; charset=utf-8"),
     "/index.html": ("index.html", "text/html; charset=utf-8"),
     "/theme.css": ("theme.css", "text/css; charset=utf-8"),
     "/app.css": ("app.css", "text/css; charset=utf-8"),
+    "/studio.css": ("studio.css", "text/css; charset=utf-8"),
+    "/space/three.min.js": ("space/three.min.js", "text/javascript; charset=utf-8"),
+    "/desk.css": ("desk.css", "text/css; charset=utf-8"),
+    "/search-tools.css": ("search-tools.css", "text/css; charset=utf-8"),
+    "/card-menu.css": ("card-menu.css", "text/css; charset=utf-8"),
+    "/attachments.css": ("attachments.css", "text/css; charset=utf-8"),
+    "/sources.css": ("sources.css", "text/css; charset=utf-8"),
+    "/inspector.css": ("inspector.css", "text/css; charset=utf-8"),
+    "/toolbox.css": ("toolbox.css", "text/css; charset=utf-8"),
+    "/continuity.css": ("continuity.css", "text/css; charset=utf-8"),
+    "/quick-pages.css": ("quick-pages.css", "text/css; charset=utf-8"),
+    "/handoff.css": ("handoff.css", "text/css; charset=utf-8"),
+    "/living.css": ("living.css", "text/css; charset=utf-8"),
+    "/dragon.css": ("dragon.css", "text/css; charset=utf-8"),
+    "/space/dragon.js": ("space/dragon.js", "text/javascript; charset=utf-8"),
+    "/score.css": ("score.css", "text/css; charset=utf-8"),
+    "/space/choreography.js": ("space/choreography.js", "text/javascript; charset=utf-8"),
+    "/space/living.js": ("space/living.js", "text/javascript; charset=utf-8"),
+    "/space/places.js": ("space/places.js", "text/javascript; charset=utf-8"),
+    "/space/carriers.js": ("space/carriers.js", "text/javascript; charset=utf-8"),
+    "/space/abyss.js": ("space/abyss.js", "text/javascript; charset=utf-8"),
+    "/space/bindery.js": ("space/bindery.js", "text/javascript; charset=utf-8"),
+    "/space/ledger.js": ("space/ledger.js", "text/javascript; charset=utf-8"),
+    "/space/objects.js": ("space/objects.js", "text/javascript; charset=utf-8"),
     "/favicon.ico": ("icons/app.ico", "image/x-icon"),
     "/icons/app.svg": ("icons/app.svg", "image/svg+xml"),
     "/icons/app-16.png": ("icons/app-16.png", "image/png"),
@@ -59,8 +90,6 @@ STATIC_FILES = {
     "/icons/app-64.png": ("icons/app-64.png", "image/png"),
     "/icons/app-128.png": ("icons/app-128.png", "image/png"),
     "/icons/app-256.png": ("icons/app-256.png", "image/png"),
-    "/support.json": ("support.json", "application/json; charset=utf-8"),
-    "/support_qr.png": ("support_qr.png", "image/png"),
 }
 MAX_BODY = 2 * 1024 * 1024
 BROWSER_IMAGES = {".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp"}
@@ -69,6 +98,8 @@ STATES = ("unclassified", "classified", "ignored")
 IDLE_SECONDS = 300        # no window ever connected: give up after this long
 CLOSE_GRACE_SECONDS = 8   # last window gone: wait this long (covers a reload) before exiting
 PING_SECONDS = 10
+CLIENT_LEASE = 300        # fallback if a tab crashes without sending pagehide
+CLIENT_ID = re.compile(r"[a-f0-9]{32}")
 
 
 def suffix(name):
@@ -122,13 +153,109 @@ def sniff_image(data):
 
 
 # Colour sets in theme.css (data-palette on <html>); each has a light and a dark version.
-PALETTES = ("blackred", "reload", "revival", "viridian", "neko", "cyberpunk", "orange", "yellow", "cobalt", "teal")
+PALETTES = ("blackred", "reload", "revival", "viridian", "neko", "cyberpunk", "orange", "yellow", "cobalt", "teal", "paper")
 # 1.8.7: 高對比 (contrast) and 腥紅 (phantom) looked the same and became one, 黑紅 (blackred).
 OLD_PALETTES = {"contrast": "blackred", "phantom": "blackred"}
 # Backgrounds (data-theme): cool light and dark, and the warm versions of both.
 THEMES = ("light", "warm", "dark", "warmdark")
 # Shape and motion (data-style): the plain interface, 斜鋒 (Slash), or 腥紅漫畫 (Crimson Comic inspired).
-STYLES = ("standard", "slash", "phantom", "reload", "revival", "viridian", "neko", "cyberpunk")   # reload = 蔚藍深潛 (Abyssal Glass) 1.9.0, revival = 復古訊號 (Retro Broadcast) 1.9.1, viridian = 翠蝕幽影 (Viridian concept) 1.9.2, neko = 星浮貓娘 (Starlight Neko), cyberpunk = 夜城協議 (Voltage Terminal)
+STYLES = ("standard", "slash", "phantom", "reload", "revival", "viridian", "neko", "cyberpunk", "paper", "dragon")
+
+LAB_CHOICE = {
+    "quality": ("auto", "high", "mid", "low", "flat"),
+    "speed": ("0.75", "1", "1.5", "2"),
+    "recall": ("recent", "pins", "desk", "first"),
+    "idle": ("off", "30", "60", "180", "300", "600", "900"),
+}
+LAB_SWITCHES = ("ui", "depth", "ambient", "intro", "reduce", "stats")
+
+
+def lab_options(options):
+    if not isinstance(options, dict):
+        raise ArchiveError("invalid_setting")
+    for name, value in options.items():
+        if name in LAB_SWITCHES and type(value) is bool:
+            continue
+        if name in LAB_CHOICE and isinstance(value, str) and value in LAB_CHOICE[name]:
+            continue
+        raise ArchiveError("invalid_setting")
+    return options
+
+
+def read_lab_options(archive):
+    try:
+        return lab_options(json.loads(archive.setting("ui:motion-lab", "{}")))
+    except (TypeError, ValueError, ArchiveError):
+        return {}
+
+
+class WallBlocks:
+    """One immutable query result, encoded in bounded groups of row values.
+
+    Only the lab wall opts into this format. Ordered fields and every value
+    are identical to card_view. Drop references to encoded rows promptly.
+    """
+    def __init__(self, owner, archive, found, manual, revision):
+        self.owner, self.archive = owner, archive
+        self.found, self.manual, self.revision = found, manual, revision
+        self.first = owner.card_view(found[0], manual)
+        self.compress = False
+
+    def parts(self):
+        def encode(value):
+            return (json.dumps(value, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8")
+
+        fields, total = list(self.first), len(self.found)
+        yield encode({"card_fields": fields, "count": total, "data_rev": self.revision})
+        for start in range(0, total, 256):
+            if self.owner.archive is not self.archive:
+                raise ConnectionAbortedError("Archive changed during a wall read")
+            rows = []
+            for index in range(start, min(start + 256, total)):
+                card = self.found[index]
+                view = self.owner.card_view(card, self.manual) if index else self.first
+                rows.append(list(view.values()))
+                self.found[index] = None
+            yield encode(rows)
+
+    def write(self, stream):
+        # HTTP chunks and JSON lines are independent. The browser's streaming
+        # UTF-8 decoder can receive any fraction of a line, including one byte.
+        packing = zlib.compressobj(1, wbits=31) if self.compress else None
+
+        def send(data):
+            if data:
+                stream.write(f"{len(data):x}\r\n".encode("ascii") + data + b"\r\n")
+
+        for part in self.parts():
+            send(packing.compress(part) if packing else part)
+        if packing:
+            send(packing.flush())
+        stream.write(b"0\r\n\r\n")
+
+
+class WallIndex(WallBlocks):
+    """Ordered inventory, plus both edges ready to paint. No full-card list."""
+    def __init__(self, owner, archive, snapshot, revision):
+        self.owner, self.archive, self.revision = owner, archive, revision
+        self.found, self.categories, self.tags, pages, manual = snapshot
+        self.seed = [owner.card_view(card, manual) for card in pages]
+        self.compress = False
+
+    def parts(self):
+        def encode(value):
+            return (json.dumps(value, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8")
+
+        total = len(self.found)
+        yield encode({"count": total, "data_rev": self.revision, "window": 1, "seed": self.seed,
+                      "card_fields": ["id", "revision", "title", "organize_state", "categories", "tags"]})
+        for start in range(0, total, 768):
+            if self.owner.archive is not self.archive:
+                raise ConnectionAbortedError("Archive changed during a wall read")
+            items = self.found[start:start+768]
+            self.found[start:start+768] = [None] * len(items)
+            yield encode([row + (self.categories.pop(row[0], None), self.tags.pop(row[0], None)) for row in items])
+
 
 class Session:
     """One open archive plus its background scan. Thread-safe for request threads."""
@@ -136,6 +263,7 @@ class Session:
     def __init__(self, archive=None, *, startup_error=None, persist_location=True,
                  opener=platform_open, picker=dialogs.pick, auto_scan=True, renderer="auto", auto_backup=None, revealer=None):
         self.lock = threading.RLock()
+        self.wall_reads = threading.Lock()  # bound simultaneous large snapshot allocations
         self.auto_backup = persist_location if auto_backup is None else auto_backup
         self.exit_request = threading.Event()             # set when the program should close (e.g. to update)
         self._backup_day, self.backup_error = None, None
@@ -156,6 +284,14 @@ class Session:
         self.keep_wake = threading.Event()
         self.startup_error = startup_error
         self.persist_location = persist_location
+        # A fresh generation on every activation, even for the same path.
+        # A queued request from another tab must not operate on a different library.
+        self.generation = secrets.token_hex(16)
+        self.request_context = threading.local()
+        self.recovery = recovery.LocalDrafts(DATA_DIR / "Recovery")
+        self.transfers = outgoing.Transfers()
+        self.documents = quick_pages.Documents()
+        self.lab_window = None
         self.opener, self._pick = opener, picker
         # "Show folder" selects the file; a test that brings its own opener gets plain folder opening.
         self.revealer = revealer if revealer is not None else (platform_reveal if opener is platform_open else None)
@@ -552,9 +688,12 @@ class Session:
 
     # ---- helpers ----------------------------------------------------------
     def need(self):
-        if self.archive is None:
-            raise ArchiveError("no_archive")
-        return self.archive
+        with self.lock:
+            if self.archive is None:
+                raise ArchiveError("no_archive")
+            if getattr(self.request_context, "generation", self.generation) != self.generation:
+                raise ArchiveError("archive_changed")
+            return self.archive
 
     def touch(self):
         with self.lock:
@@ -568,6 +707,7 @@ class Session:
 
     def card_view(self, card, manual, *, full=False):
         attachments = [{"id": a["id"], "name": a["name"], "path": a["path"], "size": a["size"],
+                        **({"sha256": a["sha256"]} if not is_folder_attachment(a) else {}),
                         "kind": attachment_kind(a), "ext": "DIR" if is_folder_attachment(a) else suffix(a["name"])[1:].upper(),
                         # a linked folder: "size" is the number of files inside, not bytes
                         **({"folder": True, "files": a["size"]} if is_folder_attachment(a) else {})}
@@ -602,6 +742,17 @@ class Session:
             elif len(attachments) == 1 and suffix(first["name"]) in EXCERPT_TYPES:
                 cover = {"mode": "excerpt", "att": first["id"]}
         notes = card["notes"]
+        if cover["mode"] == "note" and notes.startswith("```ea-compare\n"):
+            try:
+                raw = json.loads(notes.split("\n", 2)[1])
+                if isinstance(raw, dict):
+                    labels = raw.pop("labels", [])
+                    if (self._desk_page({**raw, "text": ""}) and isinstance(labels, list)
+                            and len(labels) == 2 and all(isinstance(v, str) and len(v) <= 300 for v in labels)):
+                        cover["pair"] = labels
+                        cover["ink"] = raw["ink"] if sum(map(len, raw["ink"])) <= 512 else []
+            except (TypeError, ValueError, RecursionError):
+                pass
         return {"id": card["id"], "title": card["title"], "summary": card["summary"],
                 "notes": notes if full else notes[:400], "content_date": card["content_date"] or "",
                 "date": card.get("date") or "", "date_source": card.get("date_source") or "",
@@ -610,6 +761,7 @@ class Session:
                 "organize_state": card["organize_state"], "revision": card["revision"],
                 "created_at": card["created_at"], "updated_at": card["updated_at"],
                 "matches": card.get("matches", [])[:3], "cover": cover, "keep": bool(card.get("keep_copies")),
+                **({"proof":card["proof"]} if "proof" in card else {}),
                 **({"watched": self._from_watch(card["id"]),
                     "summary_stale": self.need().summary_stale(card["id"])} if full else {})}
 
@@ -628,7 +780,7 @@ class Session:
 
     # ---- read endpoints ---------------------------------------------------
     def overview(self, _=None):
-        base = {"version": __version__, "data_rev": self.data_rev,
+        base = {"version": __version__, "data_rev": self.data_rev, "generation": self.generation,
                 "kinds": [{"key": k, "code": v[0], "zh": v[1], "en": v[2]} for k, v in TYPES.items()]}
         if self.archive is None:
             error = {k: v for k, v in (self.startup_error or {}).items() if v is not None}
@@ -651,14 +803,23 @@ class Session:
                 "view": view_mode(a), "theme": theme if theme in THEMES else "light",
                 "palette": palette if palette in PALETTES else "orange",
                 "style": style if style in STYLES else "standard",
+                "motion_lab": read_lab_options(a),
+                "auto_backup": self.auto_backup, "remembered": self.persist_location,
+                "lab_history": True, "lab_card_menu": True,
+                "lab_transfers": sys.platform == "win32",
+                "lab_minimize": a.setting(lab_window.SETTING, "off") == "on",
+                "lab_desk": self._desk_hint(a),
+                "lab_shortcuts": self._shortcut_list(a),
+                "lab_tools": tool_layout.read(a),
+                "lab_pages": quick_pages.preference(a),
                 "counts": counts, "categories": categories, "options": options, "scan": self.scan_view(), "views": a.saved_views(),
                 "recent": a.recent_cards()[:a.RECENT], "recent_open": a.setting("ui:recent", "open") != "closed",
                 "wall_only": a.setting("ui:wall", "all") == "classified"}
 
     def pulse(self, _=None):
         if self.archive is None:
-            return {"data_rev": self.data_rev, "archive": False, "intake": len(self.intakes)}
-        return {"data_rev": self.data_rev, "archive": True, "counts": {**self.archive.counts(), "trash": self.archive.trash_count()},
+            return {"generation": self.generation, "data_rev": self.data_rev, "archive": False, "intake": len(self.intakes)}
+        return {"generation": self.generation, "data_rev": self.data_rev, "archive": True, "counts": {**self.archive.counts(), "trash": self.archive.trash_count()},
                 "indexing": dict(self.indexing),
                 "scan": self.scan_view(), "intake": len(self.intakes)}
 
@@ -780,6 +941,271 @@ class Session:
             raise ArchiveError("invalid_filter")
         return {"tree": folder_tree(a.list_cards(state=None if state == "all" else state))}
 
+    # Preferences follow the current archive. A random local port on
+    # each launch rules out origin-scoped localStorage. No card data, query,
+    # attachment paths or new schema are needed to remember an ordering.
+    @staticmethod
+    def _valid_shortcuts(ids):
+        return (isinstance(ids, list) and len(ids) <= 6
+                and all(isinstance(key, str) and 0 < len(key) <= 128 and key.isprintable() for key in ids)
+                and len(set(ids)) == len(ids))
+
+    def _shortcut_list(self, archive):
+        empty = {"ids": [], "only": False}
+        if self.archive is not archive:
+            return empty
+        try:
+            saved = json.loads(archive.setting("ui:lab-shortcuts", "{}"))
+        except (TypeError, ValueError):
+            return empty
+        if not isinstance(saved, dict) or not self._valid_shortcuts(saved.get("ids")) or not saved["ids"]:
+            return empty
+        with archive._db() as con:
+            # Skip deleted cards. Restoring one before the next edit of this
+            # list will restore its slot as well.
+            live = [key for key in saved["ids"] if con.execute("SELECT 1 FROM cards WHERE id=?", (key,)).fetchone()]
+        return {"ids": live, "only": bool(live and saved.get("only") is True)}
+
+    def _search_archive(self):
+        return self.need()
+
+    def read_search_history(self, _):
+        return search_history.read(self._search_archive())
+
+    def outgoing_files(self, body):
+        return self.transfers.handle(self._search_archive, body)
+
+    def preview_mode(self, body):
+        return quick_pages.set_mode(self._search_archive(), body)
+
+    def window_settings(self, body):
+        a = self._search_archive()
+        if body.get("archive") != str(a.directory):
+            raise ArchiveError("invalid_setting")
+        if set(body) == {"archive", "claim"}:
+            try:
+                return {"bound": bool(self.lab_window and self.lab_window.claim(body["claim"]))}
+            except (OSError, AttributeError, ValueError):
+                return {"bound": False}
+        if set(body) != {"archive", "enabled"} or type(body["enabled"]) is not bool:
+            raise ArchiveError("invalid_setting")
+        with a._db() as con:
+            con.execute("INSERT OR REPLACE INTO settings VALUES (?,?)",
+                        (lab_window.SETTING, "on" if body["enabled"] else "off"))
+        return {"enabled": body["enabled"]}
+
+    def write_search_history(self, body):
+        return search_history.save(self._search_archive(), body)
+
+    def set_tools(self, body):
+        archive = self._search_archive()
+        if (set(body) != {"archive", "layout"} or body["archive"] != str(archive.directory)
+                or not tool_layout.valid(body["layout"])):
+            raise ArchiveError("invalid_setting")
+        with archive._db() as con:
+            con.execute("INSERT OR REPLACE INTO settings VALUES (?,?)",
+                        (tool_layout.SETTING, json.dumps(body["layout"])))
+        return body["layout"]
+
+    def lab_shortcuts(self, b):
+        a = self._search_archive()
+        if b.get("archive") != str(a.directory):
+            raise ArchiveError("invalid_setting")
+        update = "ids" in b
+        if update:
+            ids = b["ids"]
+            if not self._valid_shortcuts(ids) or type(b.get("only")) is not bool:
+                raise ArchiveError("invalid_setting")
+            pref = {"ids": ids, "only": bool(ids and b["only"])}
+        else:
+            pref = self._shortcut_list(a)
+            ids = pref["ids"]
+        with a._db() as con:
+            con.execute("BEGIN IMMEDIATE" if update else "BEGIN")
+            cards, manual = a._wall_page(con, ids) if ids else ([], set())
+            lookup = {c["id"]: c for c in cards}
+            if self.archive is not a or any(key not in lookup for key in ids):
+                raise ArchiveError("not_found")
+            if update:
+                con.execute("INSERT OR REPLACE INTO settings VALUES (?,?)", ("ui:lab-shortcuts", json.dumps(pref)))
+        return {**pref, "cards": [self.card_view(lookup[key], manual) for key in ids]}
+
+    # One comparison bookmark, scoped to the synthetic lab archive. A read
+    # never changes recent files. Writes use an optimistic sequence so two
+    # windows cannot silently replace each other's measurements.
+    @staticmethod
+    def _desk_page(page):
+        if not isinstance(page, dict):
+            return False
+        allowed = {"ids", "revisions", "lens", "position", "channel", "text", "ink"}
+        if not allowed <= page.keys() <= allowed | {"vertical", "difference"}:
+            return False
+        if type(page.get("difference", False)) is not bool:
+            return False
+        height = page.get("vertical", 477)
+        if type(height) is not int or not 0 <= height <= 1000:
+            return False
+        ids, revs = page["ids"], page["revisions"]
+        if not (isinstance(ids, list) and len(ids) == 2
+                and all(isinstance(k, str) and re.fullmatch(r"[a-zA-Z0-9_-]{1,128}", k) for k in ids)
+                and ids[0] != ids[1] and isinstance(revs, list) and len(revs) == 2
+                and all(type(v) is int and 1 <= v <= 2**53-1 for v in revs)
+                and isinstance(page["lens"], str) and page["lens"] in STYLES
+                and type(page["position"]) is int and 0 <= page["position"] <= 1000
+                and isinstance(page["channel"], str) and page["channel"] in ("A", "B")
+                and isinstance(page["text"], str) and len(page["text"]) <= 4000
+                and isinstance(page["ink"], list) and len(page["ink"]) <= 80):
+            return False
+        if any(not isinstance(s, list) or len(s) < 4 or len(s) % 2 for s in page["ink"]):
+            return False
+        return (sum(len(s) for s in page["ink"]) <= 4096
+                and all(type(v) is int and 0 <= v <= 1000 for s in page["ink"] for v in s))
+
+    @classmethod
+    def _desk_place(cls, con):
+        item = con.execute("SELECT value FROM settings WHERE key='ui:desk-bookmark'").fetchone()
+        if item:
+            try:
+                mark = json.loads(item[0])
+                if (isinstance(mark, dict) and type(mark.get("sequence")) is int
+                        and 0 <= mark["sequence"] < 2**53
+                        and (mark.get("page") is None or cls._desk_page(mark["page"]))):
+                    return {"sequence": mark["sequence"], "page": mark.get("page")}
+            except (TypeError, ValueError, RecursionError):
+                pass
+        return {"sequence": 0, "page": None}
+
+    def _desk_hint(self, archive):
+        if self.archive is not archive:
+            return None
+        with archive._db() as con:
+            mark = self._desk_place(con)
+            page = mark["page"]
+            return {"sequence": mark["sequence"], "ids": page["ids"] if page else []}
+
+    @staticmethod
+    def _sample_sheet(record):
+        # Synthetic demonstration measurements have no meaning in a real
+        # library. Never guess a waveform or read an arbitrary linked CSV.
+        return None
+
+    def drafts(self, body):
+        try:
+            return self.recovery.handle(self.need(), body, self._desk_page)
+        except (OSError, ValueError, sqlite3.Error) as exc:
+            raise ArchiveError("draft_unavailable") from exc
+
+    def comparison_notes(self, q):
+        """List saved comparisons independently of the current wall filters."""
+        a = self.need()
+        term = str(q.get("q") or "").strip()[:150]
+        offset = str(q.get("offset", "0"))
+        if not re.fullmatch(r"[0-9]{1,8}", offset):
+            raise ArchiveError("invalid_request")
+        # Ignore internal IDs, drawing coordinates and lens names in the fenced header.
+        fence = "\n```\n"
+        marker = "```ea-compare\n"
+        with a._db() as con:
+            rows = con.execute(
+                "SELECT id,title,substr(summary,1,190),updated_at FROM cards "
+                "WHERE substr(notes,1,?)=? AND (?='' OR instr(lower(title || char(10) || summary || char(10) || "
+                "CASE WHEN instr(notes,?) > 0 THEN substr(notes, instr(notes,?) + 5) ELSE '' END),lower(?))>0) "
+                "ORDER BY updated_at DESC,rowid DESC LIMIT 51 OFFSET ?",
+                (len(marker), marker, term, fence, fence, term, int(offset))).fetchall()
+        return {"more": len(rows) > 50, "items": [
+            {"id": row[0], "title": row[1], "summary": row[2], "updated": row[3]} for row in rows[:50]]}
+
+    def lab_desk(self, b):
+        a = self._search_archive()
+        if b.get("archive") != str(a.directory):
+            raise ArchiveError("invalid_setting")
+        action, page = b.get("action"), b.get("page")
+        if action not in ("read", "mark", "clear", "note"):
+            raise ArchiveError("invalid_request")
+        if action in ("mark", "note") and not self._desk_page(page):
+            raise ArchiveError("invalid_request")
+        update = action in ("mark", "clear")
+        with a._db() as con:
+            con.execute("BEGIN IMMEDIATE" if update else "BEGIN")
+            mark = self._desk_place(con)
+            if update and (type(b.get("sequence")) is not int or b["sequence"] != mark["sequence"]):
+                return {"conflict": True, "mark": mark}
+            if action == "clear":
+                ids = []
+            elif action == "read":
+                ids = b.get("ids", [])
+                if not self._valid_shortcuts(ids) or len(ids) > 2:
+                    raise ArchiveError("invalid_request")
+                if not ids and mark["page"]:
+                    ids = mark["page"]["ids"]
+            else:
+                ids = page["ids"]
+            cards, manual = a._wall_page(con, ids) if ids else ([], set())
+            found = {c["id"]: c for c in cards}
+            if self.archive is not a:
+                raise ArchiveError("not_found")
+            if action in ("mark", "note") and any(
+                    k not in found or found[k]["revision"] != v for k, v in zip(ids, page["revisions"])):
+                return {"stale": True}
+            if update:
+                mark = {"sequence": mark["sequence"] + 1, "page": page if action == "mark" else None}
+                con.execute("INSERT OR REPLACE INTO settings VALUES (?,?)",
+                            ("ui:desk-bookmark", json.dumps(mark, ensure_ascii=False)))
+                return {"mark": mark}
+        if action == "read":
+            def view(key):
+                if key not in found:
+                    return None
+                card = found[key]
+                return {**self.card_view(card, manual), "notes": card["notes"], "samples": self._sample_sheet(card)}
+            return {"cards": [view(k) for k in ids], "mark": mark}
+        # A note is a new, ordinary EA card. It can be found, edited or
+        # exported by the existing tools. The original cards stay untouched.
+        x, y = [found[k] for k in ids]
+        english = b.get("english") is True
+        heading = "Comparison" if english else "對照筆記"
+        title = f"{heading} · {x['title'][:120]} × {y['title'][:120]}"
+        labels = [c["title"][:150] for c in (x, y)]
+        report = {k: v for k, v in page.items() if k != "text"}
+        report["labels"] = labels
+        summary = page["text"].strip()[:190] or "  ·  ".join(labels)
+        lines = ["```ea-compare", json.dumps(report, ensure_ascii=False, separators=(",", ":")), "```", ""]
+        for side, record in zip("AB", (x, y)):
+            name = " ".join(record["title"].split()).replace('`', 'ˋ')
+            lines.extend([f"**{side}**　`{name}`　{record['date'] or '—'}　·　v{record['revision']}", ""])
+        if page["lens"] == "cyberpunk":
+            sheets = [self._sample_sheet(c) for c in (x, y)]
+            if all(sheets):
+                end = min(len(sheet["rows"]) for sheet in sheets)-1
+                index = (end * page["position"] + 500) // 1000
+                channel = page["channel"]
+                left, right = [s["rows"][index][1 if channel == "A" else 2] for s in sheets]
+                lines.extend([f"sample {index}  ·  signal_{channel}  ·  A {left}  /  B {right}  ·  Δ B−A {right-left:+.2f}", ""])
+        if page["text"].strip():
+            lines.extend(["---", "", page["text"].strip()])
+        note = a.save({"title": title, "summary": summary, "notes": "\n".join(lines),
+                       "tags": [{"name": heading}], "organize_state": "classified"})
+        self.touch()
+        return {"id": note["id"]}
+
+    def wall_views(self, b):
+        """Stateless read only. Reject obsolete members as a unit. The client
+        can keep editing, selecting or navigating the previous snapshot."""
+        items = b.get("items")
+        if (not isinstance(items, list) or not 1 <= len(items) <= 192
+                or any(not isinstance(x, list) or len(x) != 2 or not isinstance(x[0], str)
+                       or not 1 <= len(x[0]) <= 128 or type(x[1]) is not int for x in items)):
+            raise ArchiveError("invalid_request")
+        ids = [item[0] for item in items]
+        if len(set(ids)) != len(ids):
+            raise ArchiveError("invalid_request")
+        a = self.need()
+        cards, manual = a.wall_page(ids)
+        found = {c["id"]: c for c in cards}
+        if self.archive is not a or any(k not in found or found[k]["revision"] != rev for k, rev in items):
+            return {"stale": True}
+        return {"cards": [self.card_view(found[key], manual) for key in ids]}
+
     def cards(self, q):
         a = self.need()
         state = q.get("state", "all")
@@ -791,15 +1217,37 @@ class Session:
             raise ArchiveError("invalid_filter") from e
         if not isinstance(filters, dict):
             raise ArchiveError("invalid_filter")
+        revision = self.data_rev
+        if q.get("layout") == "blocks" and q.get("window") == "1" and not q.get("q"):
+            snapshot = a.wall_catalog(None if state == "all" else state, filters)
+            if snapshot is not None:
+                return WallIndex(self, a, snapshot, revision)
         found = a.list_cards(q.get("q", ""), None if state == "all" else state, filters=filters,
-                             content=self.content_hits, same_locations=self.content.together if self.content else None)
+                             content=self.content_hits, same_locations=self.content.together if self.content else None,
+                             wall_read=q.get("layout") == "blocks")
         manual = self._manual_covers()
+        # Only this wall opts in. The default endpoint and single-card format stay
+        # unchanged. Every non-full card_view has the same ordered field names.
+        if q.get("layout") == "blocks" and len(found) > 4096:
+            return WallBlocks(self, a, found, manual, revision)
+        if q.get("layout") in ("rows", "blocks") and len(found) > 1000:
+            views = (self.card_view(c, manual) for c in found)
+            first = next(views)
+            rows = [list(first.values())]
+            rows.extend(list(view.values()) for view in views)
+            return {"cards": rows, "card_fields": list(first), "data_rev": self.data_rev}
         return {"cards": [self.card_view(c, manual) for c in found], "data_rev": self.data_rev}
 
     def card(self, q):
         a = self.need()
         card = a.get(q.get("id", ""))
+        if q.get("usage") == "note":
+            return {"card": {"revision": card["revision"], "notes": card["notes"]}}
         view = self.card_view(card, self._manual_covers(), full=True)
+        if q.get("usage") == "actions":
+            # Right-click needs the current file links and availability, but
+            # never displays the inspector's list of duplicate cards.
+            return {"card": view}
         # The same content linked from other cards (copies in other folders, or the same file twice).
         elsewhere = {}
         for att in card["attachments"]:
@@ -1084,18 +1532,49 @@ class Session:
         return {}
 
     # ---- attachments ------------------------------------------------------
+    def _check_action_revision(self, body):
+        # An attachment can have been relinked while its menu or a
+        # confirmation dialog was open. Avoid applying stale consent.
+        if "revision" in body and self.need().get(body.get("card", ""))["revision"] != body["revision"]:
+            raise ArchiveError("conflict")
+
     def attachment_open(self, b):
+        self._check_action_revision(b)
         archive, card_id, att_id = self.need(), b.get("card", ""), b.get("att", "")
         folder = bool(b.get("folder"))
         requested = b.get("copy_sha")
+        group = b.get("batch") is True
+        window_key = b.get("window_key")
+        if group or window_key:
+            original = archive.attachment(card_id, att_id)
+            if group and (requested or folder or b.get("run") or is_folder_attachment(original)
+                          or file_suffix(original["name"]) in outgoing.EXCLUDED
+                          or suffix(original["path"]) in outgoing.EXCLUDED):
+                raise ArchiveError("executable_attachment")
+            if group and original.get("path") and Path(original["path"]).is_file() and outgoing._reason(original):
+                raise ArchiveError("unreadable")
         if folder or not requested:
             try:
                 path = open_attachment(archive, card_id, att_id, folder=folder,
                                        confirmed_hash=b.get("confirmed_hash"), opener=self.opener, revealer=self.revealer,
                                        run=bool(b.get("run")), runner=self.runner)
-                return {"path": path} if folder else self._opened(archive, card_id, {"path": path})
+                if folder:
+                    return {"path": path}
+                result = self._opened(archive, card_id, {"path": path})
+                # Never expose a general minimize endpoint or a caller-chosen HWND.
+                # A successful original-file request is the sole possible trigger.
+                if window_key and not b.get("run") and not is_folder_attachment(original):
+                    result["minimize_requested"] = False
+                    try:
+                        if (self.lab_window and self._search_archive() is archive and original["path"] == path
+                                and suffix(path) not in outgoing.EXCLUDED
+                                and archive.setting(lab_window.SETTING, "off") == "on"):
+                            result["minimize_requested"] = self.lab_window.minimize_after_open(window_key)
+                    except Exception:
+                        pass  # The OS already accepted this open. Never encourage a duplicate retry.
+                return result
             except ArchiveError as e:
-                if folder or e.code not in ("missing", "unreadable", "not_file"):
+                if group or folder or e.code not in ("missing", "unreadable", "not_file"):
                     raise
                 att = archive.attachment(card_id, att_id)
                 version = self.vault.saved_version(att)
@@ -1126,6 +1605,7 @@ class Session:
         return {"state": result["state"]}
 
     def attachment_accept(self, b):
+        self._check_action_revision(b)
         card = self.need().accept_version(b.get("card", ""), b.get("att", ""))
         self.touch()
         return {"card": self.card_view(card, self._manual_covers(), full=True)}
@@ -1306,32 +1786,33 @@ class Session:
     # ---- settings and archive --------------------------------------------
     def settings(self, b):
         a = self.need()
+        if "motion_lab" in b:
+            lab_options(b["motion_lab"])
         if "language" in b:
             a.set_setting("language", b["language"])
         if "view" in b:
             save_view_mode(a, b["view"])
-        if "theme" in b:
-            if b["theme"] not in THEMES:
-                raise ArchiveError("invalid_setting")
-            with a._db() as con:
-                con.execute("INSERT OR REPLACE INTO settings VALUES (?,?)", ("ui:theme", b["theme"]))
+        # Apply a complete style in one transaction, including its optional motion preferences.
+        appearance = {}
         if "palette" in b:
             b["palette"] = OLD_PALETTES.get(b["palette"], b["palette"])
-            if b["palette"] not in PALETTES:
-                raise ArchiveError("invalid_setting")
+        styles = STYLES
+        for name, choices in (("theme", THEMES), ("palette", PALETTES), ("style", styles)):
+            if name in b:
+                if b[name] not in choices:
+                    raise ArchiveError("invalid_setting")
+                appearance["ui:" + name] = b[name]
+        if "motion_lab" in b:
+            appearance["ui:motion-lab"] = json.dumps(b["motion_lab"])
+        if appearance:
             with a._db() as con:
-                con.execute("INSERT OR REPLACE INTO settings VALUES (?,?)", ("ui:palette", b["palette"]))
+                con.executemany("INSERT OR REPLACE INTO settings VALUES (?,?)", appearance.items())
         if "wall_only" in b:                    # the wall lists organized cards only (inbox cards stay in the inbox)
             with a._db() as con:
                 con.execute("INSERT OR REPLACE INTO settings VALUES (?,?)", ("ui:wall", "classified" if b["wall_only"] else "all"))
         if "recent_open" in b:
             with a._db() as con:
                 con.execute("INSERT OR REPLACE INTO settings VALUES (?,?)", ("ui:recent", "open" if b["recent_open"] else "closed"))
-        if "style" in b:
-            if b["style"] not in STYLES:
-                raise ArchiveError("invalid_setting")
-            with a._db() as con:
-                con.execute("INSERT OR REPLACE INTO settings VALUES (?,?)", ("ui:style", b["style"]))
         return {}
 
     def archives(self, _=None):
@@ -1420,11 +1901,18 @@ class Session:
 
     def _activate(self, archive):
         with self.lock:
+            previous = getattr(self.request_context, "generation", self.generation)
+            if previous != self.generation:
+                raise ArchiveError("archive_changed")
             if self.scanning:
                 raise ArchiveError("busy")
             if self.inbox:
                 self.inbox.cancel.set()
             self.archive, self.inbox = archive, Inbox(archive)
+            self.generation = secrets.token_hex(16)
+            if hasattr(self.request_context, "generation"):
+                self.request_context.generation = self.generation
+            self.recent_dirs.clear()
             self.imports = {}                  # previews belong to the archive they were made in (1.9.9)
             self.content = ContentIndex(archive.directory)
             self.render_cache = renders.RenderCache(archive.directory)
@@ -1601,7 +2089,7 @@ class Session:
         """Every place the search terms appear inside one card's attachments."""
         a = self.need()
         card = a.get(q.get("id", ""))
-        terms = query_terms(q.get("q", "")[:500])
+        terms = Query(q.get("q", "")[:500]).words
         if not terms or not self.content:
             return {"files": []}
         names = {x["id"]: x["name"] for x in card["attachments"]}
@@ -1869,6 +2357,11 @@ class Session:
 # The bundled formula typesetter: exactly the files shipped in static/katex, nothing else.
 # The interface scripts (static/js/NN-name.js), loaded in order by index.html.
 STATIC_FILES.update({"/js/" + p.name: ("js/" + p.name, "text/javascript; charset=utf-8") for p in sorted((STATIC / "js").glob("*.js"))})
+for _asset in pdf_assets.DIGESTS:
+    _mime = {".mjs": "text/javascript; charset=utf-8", ".js": "text/javascript; charset=utf-8",
+             ".bcmap": "application/octet-stream", ".pfb": "application/octet-stream", ".ttf": "font/ttf"}.get(Path(_asset).suffix)
+    if _mime:
+        STATIC_FILES["/pdfjs/" + _asset] = ("pdfjs/" + _asset, _mime)
 
 KATEX_FILES = {p.relative_to(STATIC / "katex").as_posix() for p in (STATIC / "katex").rglob("*")
                if p.is_file() and p.suffix in (".js", ".css", ".woff2")}
@@ -1906,12 +2399,18 @@ def _write_name(con, name):
         con.execute("DELETE FROM settings WHERE key='archive:name'")
 
 
-GET_ROUTES = {"/api/overview": "overview", "/api/pulse": "pulse", "/api/cards": "cards",
+GET_ROUTES = {"/api/comparisons": "comparison_notes", "/api/lab/search-history": "read_search_history",
+              "/api/overview": "overview", "/api/pulse": "pulse", "/api/cards": "cards",
               "/api/card": "card", "/api/cover": "cover", "/api/excerpt": "excerpt", "/api/watch": "watch", "/api/backups": "backups", "/api/archives": "archives",
               "/api/vocabulary": "vocabulary", "/api/namerules": "namerules", "/api/view": "view", "/api/markdown": "markdown", "/api/markdown/image": "markdown_image", "/api/update": "update_info", "/api/diagnostics": "diagnostics", "/api/trash": "trash", "/api/findin": "find_in_file", "/api/hits": "hits", "/api/index": "index_status", "/api/import/prompt": "import_prompt", "/api/presets": "presets",
               "/api/renders": "render_status", "/api/fullbackup": "fullbackup_status", "/api/duplicates": "duplicates",
               "/api/vault": "vault_status", "/api/folders": "folders", "/api/attachment/index-profile": "table_profile"}
-POST_ROUTES = {"/api/card/save": "card_save", "/api/card/delete": "card_delete", "/api/card/state": "card_state",
+POST_ROUTES = {"/api/drafts": "drafts", "/api/lab/search-history": "write_search_history",
+               "/api/lab/files": "outgoing_files",
+               "/api/lab/window": "window_settings",
+               "/api/lab/preview-mode": "preview_mode", "/api/lab/pages": "preview_document",
+               "/api/lab/tools": "set_tools",
+               "/api/lab/desk": "lab_desk", "/api/lab/shortcuts": "lab_shortcuts", "/api/wall/views": "wall_views", "/api/card/save": "card_save", "/api/card/delete": "card_delete", "/api/card/state": "card_state",
                "/api/cards/merge": "cards_merge", "/api/views/save": "view_save", "/api/views/delete": "view_delete", "/api/views/move": "view_move", "/api/recent/open": "recent_open", "/api/recent/clear": "recent_clear", "/api/update/check": "update_check", "/api/update/stage": "update_stage",
                "/api/update/apply": "update_apply", "/api/update/cancel": "update_cancel", "/api/diagnostics/save": "diagnostics_save", "/api/trash/restore": "trash_restore", "/api/trash/forget": "trash_forget", "/api/backup/restore": "backup_restore", "/api/card/split": "card_split", "/api/cards/batch": "cards_batch",
                "/api/cover/set": "cover_set", "/api/cover/clear": "cover_clear", "/api/cover/pref": "cover_pref", "/api/tag/create": "tag_create",
@@ -1974,7 +2473,10 @@ class Handler(BaseHTTPRequestHandler):
     def _send(self, status, body=b"", content_type="application/json; charset=utf-8", headers=(), framable=False):
         self.send_response(status)
         self.send_header("Content-Type", content_type)
-        self.send_header("Content-Length", str(len(body)))
+        if isinstance(body, WallBlocks):
+            self.send_header("Transfer-Encoding", "chunked")
+        else:
+            self.send_header("Content-Length", str(len(body)))
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
         # Only a file shown in the window's own viewer may be framed, and only by the window itself.
@@ -1983,11 +2485,38 @@ class Handler(BaseHTTPRequestHandler):
                          "connect-src 'self'; frame-ancestors " + ("'self'" if framable else "'none'") + "; base-uri 'none'; form-action 'none'")
         for key, value in headers:
             self.send_header(key, value)
-        self.end_headers()
-        if body and self.command != "HEAD":
-            self.wfile.write(body)
+        try:
+            self.end_headers()
+            if body and self.command != "HEAD":
+                if isinstance(body, WallBlocks):
+                    try:
+                        body.write(self.wfile)
+                    except (ConnectionError, TimeoutError):
+                        self.close_connection = True
+                    except Exception:
+                        # Never finish a failed stream as a valid partial list.
+                        self.close_connection = True
+                        traceback.print_exc()
+                else:
+                    self.wfile.write(body)
+        except (ConnectionAbortedError, ConnectionResetError, BrokenPipeError):
+            # A tab closed or discarded an obsolete cover during a fast scroll.
+            self.close_connection = True
 
     def _json(self, payload, status=200):
+        if isinstance(payload, WallBlocks):
+            headers = [("Cache-Control", "no-store"), ("Vary", "Accept-Encoding")]
+            if "gzip" in [e.strip() for e in self.headers.get("Accept-Encoding", "").lower().split(",")]:
+                headers.append(("Content-Encoding", "gzip"))
+                payload.compress = True
+            return self._send(status, payload, "application/x-ndjson; charset=utf-8", headers)
+        if isinstance(payload, dict) and "card_fields" in payload:
+            packed = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+            headers = [("Cache-Control", "no-store"), ("Vary", "Accept-Encoding")]
+            if "gzip" in [e.strip() for e in self.headers.get("Accept-Encoding", "").lower().split(",")]:
+                packed = gzip.compress(packed, compresslevel=1, mtime=0)
+                headers.append(("Content-Encoding", "gzip"))
+            return self._send(status, packed, headers=headers)
         self._send(status, json.dumps(payload, ensure_ascii=False).encode("utf-8"),
                    headers=(("Cache-Control", "no-store"),))
 
@@ -1999,15 +2528,23 @@ class Handler(BaseHTTPRequestHandler):
 
     def _authed(self):
         cookies = self.headers.get("Cookie", "")
-        for part in cookies.split(";"):
-            name, _, value = part.strip().partition("=")
-            if name == "ea_t" and secrets.compare_digest(value, self.server.token):
-                return True
-        return False
+        # Cookie scope ignores TCP ports. Keep different instances in one
+        # browser independent, including the earlier launcher protocol.
+        parsed = dict(part.strip().split("=", 1) for part in cookies.split(";") if "=" in part)
+        value = parsed.get(self.server.cookie, parsed.get("ea_t", ""))
+        return value.isascii() and secrets.compare_digest(value, self.server.token)
 
     def _run(self, name, argument, call=None):
         session = self.server.session
         try:
+            generation = session.generation
+            expected = self.headers.get("X-EA-Archive")
+            if expected is not None and expected != generation:
+                raise ArchiveError("archive_changed")
+            if (expected is None and (name in {"outgoing_files", "preview_document", "drafts"}
+                    or (self.command == "POST" and self.headers.get("Sec-Fetch-Site") == "same-origin"))):
+                raise ArchiveError("archive_changed")
+            session.request_context.generation = generation
             return call() if call else getattr(session, name)(argument)
         except ArchiveError as e:
             info = {k: v for k, v in e.info.items() if isinstance(v, (str, int, float, bool))}
@@ -2022,11 +2559,13 @@ class Handler(BaseHTTPRequestHandler):
         except Exception as e:
             traceback.print_exc()
             self._error(500, "internal", str(e))
+        finally:
+            session.request_context.__dict__.pop("generation", None)
         return None
 
     # ---- verbs ------------------------------------------------------------
-    def _events(self):
-        """A held-open stream. It tells the page about data changes, and its end tells the server the window closed."""
+    def _events(self, client):
+        """Push notifications. Losing the stream does not mean the window closed."""
         server = self.server
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream; charset=utf-8")
@@ -2035,7 +2574,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.end_headers()
         self.close_connection = True
-        server.stream_opened()
+        server.stream_opened(client)
         try:
             self.wfile.write(b"retry: 1500\n\n")
             self.wfile.flush()
@@ -2060,7 +2599,7 @@ class Handler(BaseHTTPRequestHandler):
         except OSError:
             pass
         finally:
-            server.stream_closed()
+            server.stream_closed(client)
 
     def do_GET(self):
         self.server.seen()
@@ -2069,10 +2608,10 @@ class Handler(BaseHTTPRequestHandler):
         url = urlsplit(self.path)
         query = {k: v[-1] for k, v in parse_qs(url.query, keep_blank_values=True).items()}
         if url.path == "/" and "t" in query:
-            if not secrets.compare_digest(query["t"], self.server.token):
+            if not query["t"].isascii() or not secrets.compare_digest(query["t"], self.server.token):
                 return self._send(403, b"forbidden", "text/plain")
             return self._send(302, headers=(("Location", "/"),
-                                            ("Set-Cookie", f"ea_t={self.server.token}; HttpOnly; SameSite=Strict; Path=/")))
+                                            ("Set-Cookie", f"{self.server.cookie}={self.server.token}; HttpOnly; SameSite=Strict; Path=/")))
         if not self._authed():
             return self._send(403, "請從啟動程式開啟這個頁面。 Open this page from the launcher.".encode("utf-8"),
                               "text/plain; charset=utf-8")
@@ -2090,10 +2629,31 @@ class Handler(BaseHTTPRequestHandler):
             except OSError:
                 return self._send(404, b"missing", "text/plain")
         if url.path == "/api/events":
-            return self._events()
+            return self._events(query.get("client", ""))
+        if url.path == "/api/pulse":
+            self.server.renew(query.get("client", ""))
+        if url.path == "/api/health":
+            self.server.renew(query.get("client", ""))
+            return self._json({"generation": self.server.session.generation, "ok": True})
         name = GET_ROUTES.get(url.path)
         if name is None:
             return self._error(404, "not_found")
+        if name == "cards" and query.get("layout") == "blocks":
+            # Rapid successive queries must not materialise multiple complete
+            # archives at once. Other endpoints, including saves, stay live.
+            with self.server.session.wall_reads:
+                try:
+                    ready, _, _ = select.select([self.connection], [], [], 0)
+                    if ready and not self.connection.recv(1, socket.MSG_PEEK):
+                        self.close_connection = True
+                        return
+                except OSError:
+                    self.close_connection = True
+                    return
+                result = self._run(name, query)
+                if result is not None:
+                    self._json(result)
+            return
         if name in ("cover", "view"):
             query["_etag"] = (self.headers.get("If-None-Match") or "").strip('"')
         result = self._run(name, query)
@@ -2122,6 +2682,11 @@ class Handler(BaseHTTPRequestHandler):
             length = -1
         url = urlsplit(self.path)
         if url.path == "/api/drop/upload":
+            expected = self.headers.get("X-EA-Archive")
+            if ((expected is not None or origin or self.headers.get("Sec-Fetch-Site"))
+                    and expected != self.server.session.generation):
+                self.close_connection = True
+                return self._error(409, "archive_changed")
             # The bytes of a file dropped into the window, streamed to disk (not JSON, may be large).
             if self.headers.get("Content-Type", "") != "application/octet-stream" or length < 0:
                 return self._error(400, "invalid_request")
@@ -2135,6 +2700,29 @@ class Handler(BaseHTTPRequestHandler):
             return self._error(413, "invalid_request")
         raw = self.rfile.read(length) if length else b""
         name = POST_ROUTES.get(url.path)
+        if url.path == "/api/window/restore":
+            # Only the already authenticated local launcher uses this route.
+            # No target handle, title, or arbitrary command comes from a client.
+            if (length or url.query or origin is not None or self.headers.get("Sec-Fetch-Site")
+                    or self.headers.get("X-EA-Launcher") != "restore"):
+                return self._send(403, b"forbidden", "text/plain")
+            window = self.server.session.lab_window
+            return self._json({"restored": bool(window and window.restore())})
+        if url.path == "/api/window/leave":
+            if (origin not in self.server.allowed_origins or self.headers.get("Sec-Fetch-Site") != "same-origin"
+                    or self.headers.get_content_type() != "application/json" or url.query):
+                return self._send(403, b"forbidden", "text/plain")
+            try:
+                client = json.loads(raw.decode("utf-8"))["client"]
+                if not isinstance(client, str) or not CLIENT_ID.fullmatch(client):
+                    raise ValueError()
+            except (KeyError, TypeError, ValueError):
+                return self._error(400, "invalid_request")
+            self.server.leave(client)
+            return self._json({"ok": True})
+        if name in {"outgoing_files", "preview_mode", "preview_document", "drafts"} and (origin not in self.server.allowed_origins or
+                self.headers.get("Sec-Fetch-Site") != "same-origin" or url.query):
+            return self._send(403, b"forbidden", "text/plain")
         if name is None:
             return self._error(404, "not_found")
         if "application/json" not in self.headers.get("Content-Type", ""):
@@ -2145,6 +2733,22 @@ class Handler(BaseHTTPRequestHandler):
             return self._error(400, "invalid_request")
         if not isinstance(body, dict):
             return self._error(400, "invalid_request")
+        if name == "preview_document":
+            def disconnected():
+                try:
+                    ready, _, _ = select.select([self.connection], [], [], 0)
+                    return bool(ready and not self.connection.recv(1, socket.MSG_PEEK))
+                except OSError:
+                    return True
+            s = self.server.session
+            outcome = self._run(name, body, call=lambda: s.documents.read(s._search_archive, body, disconnected))
+            if outcome is None:
+                return
+            data, ext, stamp, digest, changed = outcome
+            return self._send(200, data, "application/octet-stream",
+                              (("Cache-Control", "private, no-store"), ("Cross-Origin-Resource-Policy", "same-origin"),
+                               ("X-EA-Format", ext[1:]), ("X-EA-Stamp", stamp), ("X-EA-Digest", digest),
+                               ("X-EA-Revised", "1" if changed else "0")))
         result = self._run(name, body)
         if result is not None:
             self._json(result)
@@ -2160,6 +2764,7 @@ class Server(ThreadingHTTPServer):
         self.session = session
         self.token = token or secrets.token_urlsafe(24)
         self.port = self.server_address[1]
+        self.cookie = f"ea_{self.port}_ea_t"
         self.allowed_hosts = {f"127.0.0.1:{self.port}", f"localhost:{self.port}"}
         self.allowed_origins = {"http://" + h for h in self.allowed_hosts}
         self.url = f"http://127.0.0.1:{self.port}/?t={self.token}"
@@ -2167,6 +2772,8 @@ class Server(ThreadingHTTPServer):
         self.state_lock = threading.Lock()
         self.streams, self.had_stream, self.stream_end = 0, False, None
         self.last_seen = time.monotonic()
+        self._clients, self._departed = {}, {}
+        self._tick = self.last_seen
         self.stopping = threading.Event()
         if auto_exit:
             threading.Thread(target=self._watchdog, name="ea-watchdog", daemon=True).start()
@@ -2174,23 +2781,68 @@ class Server(ThreadingHTTPServer):
     def seen(self):
         self.last_seen = time.monotonic()
 
-    def stream_opened(self):
+    def _renew(self, client, now):
+        if CLIENT_ID.fullmatch(client) and client not in self._departed:
+            self._clients[client] = now
+            self.had_stream = True
+            if not self.streams:
+                self.stream_end = now
+
+    def renew(self, client):
+        with self.state_lock:
+            self._renew(client, time.monotonic())
+
+    def leave(self, client):
+        with self.state_lock:
+            now = time.monotonic()
+            self._clients.pop(client, None)
+            # A final in-flight heartbeat must not bring the old page back.
+            self._departed[client] = now
+            if not self.streams and not self._clients:
+                self.stream_end = now
+
+    def stream_opened(self, client=""):
         with self.state_lock:
             self.streams += 1
             self.had_stream, self.stream_end = True, None
+            self._renew(client, time.monotonic())
 
-    def stream_closed(self):
+    def stream_closed(self, client=""):
         with self.state_lock:
             self.streams -= 1
+            now = time.monotonic()
+            if client in self._clients:
+                self._clients[client] = now
             if self.streams == 0:
-                self.stream_end = time.monotonic()
+                self.stream_end = now
 
     def should_stop(self, now=None):
-        now = time.monotonic() if now is None else now
+        instant = time.monotonic() if now is None else now
         with self.state_lock:
-            if self.had_stream:
-                return self.streams == 0 and self.stream_end is not None and now - self.stream_end > self.close_grace
-        return self.idle_exit and now - self.last_seen > IDLE_SECONDS
+            if now is None and instant - self._tick > 15:
+                # A suspended machine has not actually missed heartbeats.
+                for key in self._clients:
+                    self._clients[key] = instant
+                if self.stream_end is not None:
+                    self.stream_end = instant
+                self.last_seen = instant
+            self._tick = instant
+            if self._departed:
+                self._departed = {k: t for k, t in self._departed.items() if instant - t < CLIENT_LEASE}
+            if not self.had_stream:
+                return self.idle_exit and instant - self.last_seen > IDLE_SECONDS
+            if self.streams or self.stream_end is None or instant - self.stream_end <= self.close_grace:
+                return False
+            if any(instant - t < CLIENT_LEASE for t in self._clients.values()):
+                return False
+            # A verified minimized app can stay alive even if its renderer
+            # was frozen. Unverified crashed tabs expire after the grace time.
+            window = self.session.lab_window
+            if self._clients and window and window.present():
+                for key in self._clients:
+                    self._clients[key] = instant
+                return False
+            return True
 
     def _watchdog(self):
         """Exit once every window has closed, or when no window ever arrived."""

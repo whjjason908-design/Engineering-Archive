@@ -1,0 +1,342 @@
+/* Living Archive · contact marks exist only in a manually opened viewer. */
+#lab-stage[data-grip] canvas {cursor:grab}
+#lab-stage[data-grasp] canvas {cursor:grabbing}
+.lab-grip{
+  position:absolute;left:0;top:0;pointer-events:none;z-index:1;
+  color:var(--accent);filter:drop-shadow(0 1px 2px #17132673);
+}
+.lab-grip-rim,.lab-grip-center{
+  position:absolute;display:block;border-radius:100%;translate:-50% -50%;
+}
+.lab-grip-rim{
+  width:27px;height:27px;border:1px solid #fff;box-shadow:0 0 0 1px #191b2a3d;
+  background:conic-gradient(currentColor var(--press),#10132236 0);
+}
+.lab-grip-rim::before{content:"";display:block;position:absolute;inset:3px;background:#191e2b7a;border-radius:100%}
+.lab-grip-center{height:5px;width:5px;background:white;box-shadow:0 0 0 1px #2226}
+.lab-grip[data-mode=over] .lab-grip-rim{border-width:2px;width:31px;height:31px}
+.lab-grip[data-mode=drag] .lab-grip-rim{width:34px;height:34px;mask:radial-gradient(transparent 53%,black 56%)}
+.lab-grip[data-mode=drag] .lab-grip-rim::before{display:none}
+.lab-grip[data-mode=hint] .lab-grip-rim{animation:lab-found 1.78s ease-out 2}
+@keyframes lab-found{0%{scale:.7}66%,100%{scale:1.34;opacity:.24}}
+#lab-stage[data-grasp] .lab-scene-pick button{visibility:hidden}
+@container labstage (max-width:700px){
+  .lab-stage-bottom .lab-note{display:block;position:absolute;left:0;bottom:47px;font-size:12px}
+}
+@container labstage (max-width:470px){
+  .lab-stage-bottom .lab-note{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}
+@media(max-height:560px){#lab-stage .lab-stage-bottom .lab-note{display:none}}
+@media(prefers-reduced-motion:reduce){.lab-grip{display:none}}
+
+/* The carrier is a real textured face up to the last fraction of the
+   movement. Keep one native-resolution print above the root reveal. */
+.lab-scene-pick .lab-itinerary{
+  width:auto;height:32px;border-radius:5px;display:flex;gap:5px;padding:0 10px;
+}
+.lab-itinerary svg{rotate:90deg}
+.lab-itinerary[aria-expanded=true] svg{rotate:-90deg}
+.lab-destinations{
+  position:absolute;left:clamp(10px,3vw,42px);top:56px;z-index:5;display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;max-height:calc(100% - 66px);overflow:auto;overscroll-behavior:contain;
+  width:min(312px,calc(100% - 24px));background:var(--panel);color:var(--ink);padding:6px;
+  border-radius:var(--radius);border:1px solid var(--line);box-shadow:0 10px 40px #09050e33;
+}
+.lab-destinations button{
+  display:flex;align-items:center;gap:7px;border:1px solid transparent;background:none;color:inherit;
+  text-align:left;padding:9px 7px;font-size:13px;line-height:1.25;border-radius:3px;cursor:pointer;
+}
+.lab-destinations button[aria-pressed=true]{border-color:var(--line);background:var(--card)}
+.lab-destinations button:is(:hover,:focus-visible){color:var(--on-ink);background:var(--ink);outline-offset:-1px}
+.lab-destinations i{flex:none;width:14px;height:14px;display:block;border-radius:50%;border:1px solid #7776;
+  background:linear-gradient(135deg,var(--ground) 48%,var(--spot) 49%)}
+#lab-stage :is(.lab-itinerary,.lab-destinations,.lab-voyage,.lab-grip)[hidden]{display:none!important}
+.lab-voyage{position:absolute;inset:0;z-index:3;pointer-events:none;display:grid;place-items:center}
+.lab-edition-frame{position:relative;box-shadow:0 10px 42px #090b1566}
+#lab-stage[data-voyage] :is(.lab-leaves,.lab-stage-top){visibility:hidden}
+#lab-stage[data-voyage]::after{
+  content:'';position:absolute;pointer-events:none;inset:0;z-index:2;
+  background:radial-gradient(ellipse at center,#070a1100,#0d0a1b54);opacity:var(--trip);
+}
+@container labstage (max-width:370px){
+  .lab-scene-pick .lab-itinerary{padding:0 5px}
+  .lab-destinations{left:8px;width:calc(100% - 16px)}
+  .lab-destinations button{font-size:12px;gap:4px;padding:9px 4px}
+}
+
+/* Each link carries a readable reason. The wire is decorative, the actual
+   jump control remains keyboard accessible even with a very small viewport. */
+.lab-links{position:absolute;z-index:3;top:15px;right:clamp(12px,3vw,42px);display:grid;justify-items:end;gap:5px;max-width:min(220px,42%);color:#def8e4}
+.lab-links[hidden],.lab-clues[hidden]{display:none}
+#lab-stage:has(.lab-links:not([hidden])) .lab-stats{margin-right:155px}
+.lab-links button{cursor:pointer;color:inherit;border:1px solid #88ffbc55;background:#07140fed;border-radius:3px;
+  display:flex;align-items:center;gap:10px;max-width:100%;padding:7px 10px;font-size:12px}
+.lab-links button:disabled{cursor:default;color:#b3cdbf}
+.lab-links>button:disabled svg{display:none}
+.lab-links>button svg{rotate:90deg}
+.lab-links>button[aria-expanded=true] svg{rotate:-90deg}
+.lab-links button:enabled:is(:hover,:focus-visible){color:white;border-color:#56ee8c}
+.lab-clues{display:grid;gap:4px;max-width:100%;overflow:auto;max-height:min(51vh,300px)}
+.lab-clues button{justify-content:flex-start;text-align:left;width:100%;border-left:2px solid #fc4569;min-width:0}
+.lab-clues button span{display:grid;gap:3px;min-width:0}
+.lab-clues :is(strong,small){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lab-clues small{font-size:11px;color:#9deaae}
+.lab-clues i,.lab-link-total{color:#ff8499;font:700 13px var(--font-mono)}
+@container labstage (max-width:620px){
+  #lab-stage:has(.lab-links:not([hidden])) .lab-stats{display:none}
+  .lab-links{right:8px;top:56px;max-width:58%}
+  .lab-links button{font-size:11px;padding:6px}
+  #lab-stage:has(.lab-destinations:not([hidden])) .lab-links{visibility:hidden}
+}
+
+:root[data-lab-still=no][data-lab-scene=off] body.dragging-cards #lab-space:not(:disabled){
+  outline:1px dashed var(--accent-ink);outline-offset:3px;
+}
+#lab-space.drop-hot{background:var(--accent)!important;color:var(--on-accent)!important;outline:2px solid var(--accent);outline-offset:4px}
+#lab-space.drop-hot svg{transform:scale(1.15)}
+
+/* Short readings of the same physical motifs on the working surface. */
+.ea-notation,.ea-vein{position:fixed;z-index:12;pointer-events:none}
+.ea-vein{overflow:hidden;filter:drop-shadow(0 0 3px #f5003159)}
+.ea-notation{height:2px;z-index:106;background:var(--accent);transform-origin:left}
+.ea-glimpse,.ea-read-mark{
+  position:absolute;display:grid;place-items:center;pointer-events:none;color:var(--accent-ink);
+  background:var(--card);border:1px solid var(--line);box-shadow:0 2px 5px #10081825;
+  border-radius:4px;width:27px;height:27px;z-index:6;
+}
+.ea-glimpse{bottom:7px;left:9px}
+.ea-read-mark{top:-1px;left:calc(50% - 14px);height:34px;padding-top:3px}
+:is(.ea-glimpse,.ea-read-mark) svg{width:19px;height:19px}
+:is(.grid-dense,.rows) .ea-read-mark{display:none}
+[data-style=standard] :is(.ea-glimpse,.ea-read-mark){background:#fbba62;border-color:#ac5927;color:#342215;border-radius:0 6px 2px 2px}
+[data-style=paper] .ea-read-mark{color:#ffe5a3;background:#94291c;border:0;clip-path:polygon(0 0,100% 0,100% 100%,50% 80%,0 100%);padding-bottom:10px;height:39px}
+[data-style=paper] .ea-glimpse{background:#fff6d2;color:#783923;rotate:-7deg;border-radius:0;bottom:5px}
+[data-style=paper] .ea-notation{background:linear-gradient(175deg,#ad4026,#295d45);clip-path:polygon(0 0,86% 22%,100% 91%,12% 82%,3% 100%)}
+[data-style=phantom] :is(.ea-glimpse,.ea-read-mark){rotate:-6deg;color:#fff;background:#e80026;border:2px solid #090708;outline:1px solid white;box-shadow:4px 3px #090708}
+[data-style=phantom] .ea-notation{background:repeating-linear-gradient(113deg,#f1002b 0 6px,transparent 6px 7px);height:3px}
+[data-style=slash] :is(.ea-glimpse,.ea-read-mark){transform:skewX(-14deg);color:#fff;background:#191920;border-radius:0;border-left:4px solid #f16a1e}
+[data-style=slash] .ea-notation{clip-path:polygon(3% 0,100% 0,97% 100%,0 100%)}
+[data-style=revival] .ea-glimpse{border:1px solid #080616;color:#101726;background:#ffde21;display:flex;gap:4px;padding-inline:6px;width:auto}
+[data-style=revival] .ea-glimpse::after{content:attr(data-no);font:900 13px var(--font-mono)}
+[data-style=revival] .ea-notation{background:linear-gradient(90deg,#ffdd19 33%,#f91a84 33% 66%,#30c6d5 66%)}
+[data-style=reload] :is(.ea-glimpse,.ea-read-mark){background:#0a275bcf;color:#b3f8ff;border-radius:50%;border-color:#85faff;box-shadow:0 0 7px #15d9ed6b}
+[data-style=viridian] .ea-read-mark{color:#82ffac;background:#102018;border-color:#ff4268}
+[data-style=viridian] .ea-notation{background:#fa355f}
+[data-style=neko] :is(.ea-glimpse,.ea-read-mark){color:#fff0fd;background:#6f2b79;border-color:#f86cb6;border-radius:100%}
+[data-style=neko] .ea-notation,[data-style=dragon] .ea-notation{background:linear-gradient(90deg,#dc9de2,#7ad9ea,#d9c585)}
+[data-style=cyberpunk] :is(.ea-glimpse,.ea-read-mark){color:#34f2ff;background:#101d2b;border:0;border-radius:0;clip-path:polygon(15% 0,100% 0,100% 85%,85% 100%,0 100%,0 15%)}
+[data-style=cyberpunk] .ea-notation{background:repeating-linear-gradient(90deg,#09d4e6 0 13px,transparent 13px 15px)}
+[data-style=dragon] :is(.ea-glimpse,.ea-read-mark){color:#352550;background:#eee5ff;border-color:white;border-radius:45% 45% 50% 50%}
+[data-style=dragon] .ea-glimpse{height:32px;width:34px}
+[data-style=dragon] .ea-glimpse svg{width:28px;height:28px}
+[data-style=dragon] :is(.ea-glimpse,.ea-read-mark)::after,[data-style=dragon] :is(.ea-glimpse,.ea-read-mark)::before{
+  content:"";position:absolute;background:#c6b4e7;width:7px;height:7px;border:1px solid #f4e9ff;border-radius:100%;bottom:-2px;
+}
+[data-style=dragon] :is(.ea-glimpse,.ea-read-mark)::before{left:1px}
+[data-style=dragon] :is(.ea-glimpse,.ea-read-mark)::after{right:1px}
+:root[data-lab-ui=off] :is(.ea-glimpse,.ea-read-mark,.ea-vein,.ea-notation),.lab-borrowed :is(.ea-read-mark,.ea-glimpse){display:none}
+
+/* The printed reverse. Native type and vector seals stay sharp even at
+   the lowest render scale. Only the chosen leaf ever has a reverse. */
+.lab-flip{color:var(--accent-ink)}
+.lab-leaves .lab-flip{border-color:var(--line);min-width:29px}
+@container labstage (max-width:728px){
+  .lab-leaves .lab-flip span{display:none}
+  .lab-leaves .lab-flip{padding:0 6px}
+}
+@container labstage (max-width:555px){
+  .lab-leaves{grid-template-columns:auto auto auto auto minmax(0,1fr) auto}
+  #lab-stage .lab-leaves button:focus-visible{outline-offset:-2px}
+  .lab-leaves .lab-flip{justify-self:center;padding:0 4px;border-color:transparent}
+}
+@container labstage (max-width:284px){
+  .lab-leaves .lab-flip{padding:0 1px;min-width:24px}
+  .lab-leaves .lab-leaf-all{font-size:11px}
+  .lab-leaves button{padding-inline:2px}
+}
+#lab-stage[data-proof]::after{background:radial-gradient(ellipse at center,#13182344,#0b1021ad)}
+#lab-stage[data-proof] .lab-voyage{pointer-events:auto;cursor:zoom-out;overscroll-behavior:contain}
+#lab-stage[data-proof] .lab-edition-frame{grid-area:1/1;pointer-events:none;backface-visibility:hidden;}
+#lab-stage[data-proof] .lab-voyage{grid-template-columns:100%;grid-template-rows:100%}
+.lab-proof{
+  box-sizing:border-box;display:flex;flex-flow:column;grid-area:1/1;position:relative;isolation:isolate;
+  max-height:var(--press-h);width:min(406px,calc(100% - 20px));padding:21px 25px 18px;
+  background:radial-gradient(ellipse at 24% 0%,#fffff5aa,transparent 54%),
+    repeating-linear-gradient(92deg,#583b1004 0 1px,transparent 1px 4px),#f8f3e6;
+  color:#2c2a24;text-shadow:none;border-radius:3px;letter-spacing:0;text-align:left;
+  border:1px solid #fffcef;box-shadow:0 0 0 1px #40280929,0 3px 0 #dad2bd,0 18px 50px #06091969,0 4px 9px #0b081c52;
+  font:500 14px/1.42 'Segoe UI','Microsoft JhengHei UI',sans-serif;
+  backface-visibility:hidden;cursor:auto;outline:none;
+}
+.lab-proof>*{flex:none;min-width:0}
+.lab-proof::before{content:"";position:absolute;inset:5px;border:1px solid #9c8a642e;pointer-events:none}
+.lab-proof header,.lab-proof header>div,.lab-route-title,.lab-proof footer{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.lab-proof header{border-bottom:1px solid #a1805d82;padding-bottom:10px;font:700 11px/1.24 'Segoe UI',sans-serif;letter-spacing:.18em}
+.lab-proof header b{font:900 14px Arial;letter-spacing:-.07em;color:#fff9de;background:var(--seal);padding:3px 6px}
+.lab-proof-number{color:var(--seal);font:600 13px/1.3 Consolas,monospace;letter-spacing:.06em}
+.lab-proof-record{position:relative;padding:16px 0 18px;min-height:128px;user-select:text}
+.lab-proof-record small,.lab-proof-record h3,.lab-proof-record p,.lab-proof-tags{
+  display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden;-webkit-line-clamp:1;overflow-wrap:anywhere;
+  text-wrap:pretty;min-width:0;
+}
+.lab-proof-record small{color:#71583c;font:600 12px 'Segoe UI','Microsoft JhengHei UI',sans-serif;margin:0}
+.lab-proof-record h3{font:700 23px/1.23 Georgia,'Microsoft JhengHei UI',serif;margin:6px 0 7px;letter-spacing:.027em;
+  -webkit-line-clamp:2;color:#282521}
+.lab-proof p{line-height:1.55;color:#423c36;-webkit-line-clamp:3;margin:0}
+.lab-proof p:empty,.lab-proof-tags:empty{display:none}
+.lab-proof-tags{color:var(--seal);font-size:12px;font-weight:700;margin-top:10px;clear:both}
+.lab-imprint{position:relative;float:right;margin:1px 2px 7px 15px;width:86px;height:73px;color:var(--seal);
+  transform:rotate(4deg);box-shadow:0 0 0 2px #fffceb,0 0 0 3px #a88c617a,1px 3px 6px #422a0d5c;
+  background:#e7e0d0;outline:2px dotted #ffffef;outline-offset:1px;display:grid;place-items:center}
+.lab-imprint>svg{width:48px;height:48px}
+#lab-stage .lab-proof .lab-imprint canvas{cursor:auto;object-fit:cover}
+.lab-route-title{
+  gap:11px;clear:both;padding-top:12px;border-top:1px dashed #98775187;font-size:13px;letter-spacing:.13em;color:#70533a;
+}
+.lab-route-title i{height:1px;flex:auto;background:linear-gradient(90deg,#aa9266aa 0 28%,transparent 28% 100%) 0 50%/4px 1px}
+.lab-route-title span{font:700 12px Consolas,monospace;color:var(--seal);letter-spacing:.06em}
+.lab-proof ol{list-style:none;padding:0;margin:8px -5px 16px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px 1px}
+.lab-proof li{display:grid;justify-items:center;gap:2px;min-width:0;align-content:start;color:var(--dye)}
+.lab-proof li svg{display:block;width:min(88%,59px);fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;mix-blend-mode:multiply}
+.lab-proof li span{display:block;font-size:11px;line-height:1.25;white-space:nowrap;max-width:100%;letter-spacing:.01em;
+  font-weight:700;overflow:hidden;text-overflow:ellipsis}
+.lab-proof footer{padding-top:12px;border-top:1px solid #99794d70;gap:4px}
+.lab-proof footer button{display:flex;align-items:center;min-height:35px;min-width:0;justify-content:center;gap:6px;padding:3px 9px;
+  background:transparent;cursor:pointer;color:#433021;font:700 13px 'Segoe UI','Microsoft JhengHei UI',sans-serif;
+  border:1px solid transparent;box-shadow:none;border-radius:2px;letter-spacing:0;text-shadow:none}
+.lab-proof footer button:last-child{background:#232d2b;color:#fff9ed}
+.lab-proof footer button:hover{color:#fff9ed;background:var(--seal)}
+.lab-proof footer button:focus-visible{outline:2px solid var(--seal);outline-offset:1px}
+.lab-proof:is([data-size=short],[data-size=slim],[data-size=micro]){padding:13px 18px 11px}
+.lab-proof:not([data-size=full]) .lab-proof-record{padding-block:10px;min-height:98px}
+.lab-proof:not([data-size=full]) h3{font-size:19px;-webkit-line-clamp:1;margin:4px 0}
+.lab-proof:not([data-size=full]) p{-webkit-line-clamp:2;font-size:13px}
+.lab-proof:not([data-size=full]) .lab-proof-tags{margin-top:5px}
+.lab-proof:not([data-size=full]) li svg{width:min(78%,47px)}
+.lab-proof:not([data-size=full]) ol{margin-block:5px 9px;row-gap:4px}
+.lab-proof:not([data-size=full]) .lab-route-title,.lab-proof:not([data-size=full]) footer{padding-top:8px}
+.lab-proof[data-size=slim] header,.lab-proof[data-size=slim] li span,.lab-proof[data-size=slim] .lab-proof-tags,
+.lab-proof[data-size=micro] :is(header,li span,.lab-proof-tags,.lab-imprint,p,small,.lab-route-title){display:none}
+.lab-proof[data-size=slim] .lab-proof-record{padding-block:4px 7px;min-height:86px}
+.lab-proof[data-size=slim] .lab-imprint{width:68px;height:58px}
+.lab-proof[data-size=slim] li svg{width:min(76%,39px)}
+.lab-proof[data-size=micro]{padding:6px 14px 8px}
+.lab-proof[data-size=micro] .lab-proof-record{min-height:0;padding:0}
+.lab-proof[data-size=micro] h3{font-size:16px;margin:1px 0}
+.lab-proof[data-size=micro] li svg{width:min(83%,clamp(23px,calc((var(--press-h) - 92px)*.46),50px))}
+.lab-proof[data-size=micro] ol{margin-block:2px;gap:1px}
+.lab-proof[data-size=micro] footer{padding-top:2px}
+.lab-proof[data-size=micro] footer button{min-height:30px}
+.lab-proof[data-tiny]{padding-inline:13px}
+.lab-proof[data-tiny] .lab-imprint{width:51px;height:46px}
+.lab-proof[data-tiny] .lab-imprint>svg{width:32px;height:32px}
+.lab-proof[data-tiny] h3{font-size:18px}
+.lab-proof[data-tiny] footer button{padding-inline:3px;font-size:12px}
+.lab-proof[data-tiny] header{font-size:9px;letter-spacing:.08em;gap:3px}
+.lab-proof[data-tiny] .lab-proof-number{font-size:11px}
+.lab-proof[data-tiny] li span{font-size:10px}
+
+/* The optional guide shares the reader's postmarks and gesture hints. */
+:is(#lab-dialog,.ea-closed) .lab-guide{display:grid;gap:15px}
+:is(#lab-dialog,.ea-closed) .lab-guide[hidden],:is(#lab-dialog,.ea-closed) .lab-guidance[hidden]{display:none}
+.lab-guide-tips,.lab-handbook{display:grid;gap:8px}
+.lab-guide-tips>div{display:grid;grid-template-columns:76px minmax(0,1fr);align-items:baseline}
+.lab-guide-tips b{font-size:13px;color:var(--ink)}
+.lab-guide kbd{display:inline-block;justify-self:start;border:1px solid var(--line);border-bottom-width:2px;
+  font:600 12px/1.3 var(--font-mono);color:var(--accent-ink);background:var(--card);padding:3px 6px;border-radius:4px}
+.lab-guide small,.lab-guidance{display:block;font:400 13px/1.5 var(--font-body);color:var(--muted);margin:1px 0 0}
+.lab-guidance{color:var(--accent-ink)}
+.lab-handbook{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+:is(#lab-dialog,.ea-closed) .lab-handbook button{justify-content:start;text-align:left;gap:11px;min-height:59px;padding:6px 10px}
+:is(#lab-dialog,.ea-closed) .lab-handbook button>i{flex:none;display:grid;place-items:center;width:42px;aspect-ratio:1;color:var(--dye);background:#f7f1e4;border:1px solid #53461125;border-radius:3px}
+.lab-handbook i svg{width:39px;height:39px;stroke:currentColor;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.lab-handbook button>span{flex:auto;min-width:0}
+.lab-handbook button>b{display:block}
+.lab-handbook button>svg{flex:none;visibility:hidden;color:var(--accent-ink)}
+.lab-handbook button[aria-pressed=true]>svg{visibility:visible}
+:is(#lab-dialog,.ea-closed) .lab-handbook button[aria-pressed=true]{outline:1px solid var(--accent);outline-offset:-1px;
+  background:color-mix(in srgb,var(--accent) 9%,var(--card));border-color:var(--accent)}
+:is(#lab-dialog,.ea-closed) .lab-handbook button:focus-visible{outline:2px solid var(--accent-ink);outline-offset:1px}
+.lab-guide-tail{display:flex;gap:7px 13px;align-items:center;flex-wrap:wrap;color:var(--muted);font-size:12px}
+.lab-guide-tail kbd{margin-right:5px}
+@media(max-width:537px){
+  .lab-handbook{grid-template-columns:1fr}
+  .lab-guide-tips>div{grid-template-columns:65px minmax(0,1fr)}
+  :is(#lab-dialog,.ea-closed) .lab-tabs button{padding-inline:5px;font-size:13px}
+}
+
+/* Short screens can borrow the toolbar area without moving a single row. */
+@media (max-height:487px) {
+  :root[data-style] #wall.wall {padding-top:6px;gap:6px}
+  :root[data-style] #wall.wall .wall-head {padding-bottom:4px;row-gap:3px}
+  :root[data-style] #wall.wall .wall-head h1 {font-size:21px}
+  :root[data-style] #wall .active-filters {max-height:36px;overflow:auto}
+  :root[data-style] #wall .toolbar {row-gap:4px}
+  :root[data-style] #wall .wall-scroll {margin-top:0;padding-top:2px}
+}
+#lab-stage[data-short] .lab-stage-top {right:53px;gap:7px}
+#lab-stage[data-short] .lab-counter {display:none}
+#lab-stage[data-short] .lab-compact-exit {
+  display:grid;place-items:center;position:absolute;right:10px;top:8px;
+  width:34px;height:34px;z-index:7;border:var(--border) solid var(--line);
+  background:var(--panel);color:var(--ink);border-radius:var(--radius);cursor:pointer;
+}
+#lab-stage[data-short] .lab-compact-exit:hover {background:var(--ink);color:var(--on-ink)}
+#lab-stage[data-short]:is([data-proof=yes],[data-paused=yes]) .lab-compact-exit {display:none}
+
+.ea-wall-fold {position:absolute;z-index:5;overflow:hidden;contain:strict;pointer-events:none;background:var(--bg)}
+.ea-wall-fold,.ea-wall-fold * {pointer-events:none!important;user-select:none!important;animation:none!important;transition:none!important}
+
+/* The starfield and stone pattern extend outside the viewport. A hidden
+   overflow box can still scroll on focus. The wall has its own scroll port. */
+#main:has(> #wall:not([hidden])) {overflow:clip}
+
+.ea-wall-face {position:absolute;inset:0}
+
+/* The garnet in a closed clasp and the two eyelets on an open thread have
+   different jobs. Above the chips, only the actual cord accepts a pointer. */
+.lab-runes,.lab-strings{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:hidden}
+/* Some touch engines resolve pan/zoom on the containing HTML box.
+   Keep the wall scrollable outside the live SVG hit targets. */
+.lab-runes{color:#fff9e3;touch-action:none}
+.lab-strings{touch-action:none}
+.lab-strings{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.thread-shadow{stroke:#170d11;stroke-width:4;opacity:.86}
+.thread-red{stroke:#ff4763;stroke-width:2}
+.thread-eye{stroke:#ff435c;fill:#ffedde;stroke-width:2}
+.thread-grip{fill:#cb1d39;fill-rule:evenodd;stroke:#ffe8d3;stroke-width:1.3}
+.thread-hit{fill:none;stroke:transparent;stroke-width:22;pointer-events:stroke;touch-action:none;cursor:grab}
+.thread-hit:active{cursor:grabbing}
+.lab-link-edge[data-lit=yes] .thread-red{stroke:#ff7781;stroke-width:3}
+.lab-link-edge[data-lit=yes] .thread-grip{fill:#ff3554;stroke:#fff;stroke-width:2.1}
+.lab-link-edge[data-lit=yes] .thread-eye{stroke-width:3}
+.lab-runes>b,.lab-string-label{position:absolute;left:0;top:0;white-space:nowrap;font:700 11px/1.2 var(--font-mono);translate:-50% -50%;color:#b3f3ce;background:#081911ee;padding:3px 5px;border:1px solid #80ffad82;border-radius:2px}
+.lab-runes>b[data-role=from]{background:#62ffa1;color:#071c13;border-color:#071412}
+.lab-runes>b[data-role=to]{color:#fff4e5;background:#7e0f2e;border-color:#ff6f81}
+.lab-string-label{z-index:1;padding:6px 9px;color:#fff;background:#320b15;border-color:#ff758d;max-width:min(97%,286px);overflow:hidden;text-overflow:ellipsis;box-shadow:0 3px 9px #0004}
+.lab-clues>.lab-link-help{font:600 11px/1.45 var(--font-ui,sans-serif);text-align:right;color:#ffbdc4;text-shadow:0 1px 2px #000;background:#06160df0;padding:4px 8px}
+#lab-stage:has(.lab-runes) :is(.lab-leaves,.lab-stage-top){z-index:2}
+#lab-stage:has(.lab-destinations:not([hidden])) .lab-strings .thread-hit{pointer-events:none}
+@container labstage (max-width:520px){
+  .lab-runes>b{font-size:9px;padding:1px 3px}
+  .lab-links{top:52px}
+}
+.thread-knob{fill:transparent;pointer-events:fill;touch-action:none;cursor:grab}
+.thread-knob:active{cursor:grabbing}
+#lab-stage:has(.lab-destinations:not([hidden])) .lab-strings .thread-knob{pointer-events:none}
+
+#lab-stage .lab-reverse{display:inline-flex;align-items:center;justify-content:center;gap:6px}
+#lab-stage[data-held=yes] canvas{cursor:grabbing}
+#lab-stage[data-held=yes] .lab-stage-bottom{visibility:hidden}
+.lab-transport{position:absolute;left:50%;transform:translateX(-50%);bottom:9%;min-height:40px;
+ background:var(--panel);color:var(--ink);width:min(290px,89%);padding:8px 16px;pointer-events:none;
+ display:flex;align-items:center;gap:13px;box-shadow:0 3px 16px #0003;border:1px solid var(--line);border-radius:var(--radius)}
+.lab-transport[data-anchor=top]{top:13%;bottom:auto}
+.lab-transport span{position:relative;height:3px;flex:1;background:linear-gradient(90deg,var(--accent-ink) 0 var(--where),var(--line) var(--where) 100%)}
+.lab-transport i{position:absolute;top:50%;left:var(--where);width:12px;height:12px;transform:translate(-50%,-50%);border-radius:50%;
+  background:var(--accent-ink);border:2px solid var(--panel);box-shadow:0 0 0 1px var(--accent-ink)}
+.lab-transport b{font:600 12px var(--font-mono);min-width:33px;text-align:right}
+@container labstage (max-width:420px){
+ #lab-stage .lab-reverse span{display:none}
+ #lab-stage .lab-stage-bottom:has(.lab-reverse:not([hidden])) .lab-note{display:none}
+}

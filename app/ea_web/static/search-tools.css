@@ -1,0 +1,115 @@
+/* The wall can shrink while the detail panel is open. Respond to the actual
+   width of the row so search stays reachable with or without the side rail. */
+.sh-bar {
+  display:flex;flex:1;align-items:stretch;min-width:0;gap:8px;
+  --sh-edge:var(--border) solid var(--line);
+  --sh-hover:color-mix(in srgb,var(--accent) 10%,var(--card))
+}
+.sh-bar button,.sh-menu button {
+  font:inherit;letter-spacing:inherit;cursor:pointer;appearance:none;display:inline-flex;
+  align-items:center;justify-content:center;gap:6px;color:var(--ink);background:none;border:0;
+  padding:0;line-height:1.35;touch-action:manipulation
+}
+.sh-bar button:disabled,.sh-menu button:disabled {cursor:default;color:var(--muted);opacity:.52}
+.sh-bar .sh-clear-text[hidden] {display:none}
+.sh-bar svg,.sh-menu svg {flex:none;stroke-linejoin:round;stroke-linecap:round}
+.sh-bar :is(.sh-arrows,.sh-reset) {background:var(--card);border:var(--sh-edge);border-radius:var(--radius)}
+.sh-arrows{display:flex;align-items:stretch;overflow:hidden;flex:none}
+.sh-bar .sh-nav {width:37px;user-select:none;touch-action:none;-webkit-touch-callout:none}
+.sh-bar .sh-nav + .sh-nav {border-inline-start:1px solid var(--line)}
+.sh-bar .sh-reset {white-space:nowrap;flex:none;color:var(--accent-ink);padding-inline:12px;font-weight:650;font-size:13px}
+.sh-bar .sh-nav:is(:hover,:focus-visible,[aria-expanded=true]):enabled,.sh-bar .sh-reset:is(:hover,:focus-visible):enabled {
+  color:var(--accent-ink);background:var(--sh-hover);border-color:var(--accent-ink)
+}
+.sh-bar .sh-nav:active:enabled,.sh-bar .sh-reset:active:enabled {background:var(--ink);color:var(--on-ink)}
+.sh-bar .search-input::-webkit-search-cancel-button {display:none}
+.sh-bar .sh-clear-text,.sh-menu .sh-close {
+  flex:none;color:var(--muted);width:29px;height:29px;border-radius:50%;background:transparent
+}
+.sh-bar .sh-clear-text svg {color:inherit}
+.sh-bar .sh-clear-text:hover,.sh-menu .sh-close:hover {
+  color:var(--ink);background:color-mix(in srgb,var(--ink) 9%,transparent)
+}
+.sh-bar button:focus-visible,.sh-menu button:focus-visible {outline:2px solid var(--accent-ink);outline-offset:-3px}
+.sh-bar .search:has(.sh-clear-text:not([hidden])) .kbd {display:none}
+:root[data-style=paper] .sh-bar :is(.sh-arrows,.sh-reset) {
+  border-radius:3px;box-shadow:0 2px 3px #2f1e1014,inset 0 1px 0 #fff1
+}
+:root[data-style=paper] .sh-bar .sh-nav:enabled {color:var(--accent-ink)}
+:root[data-style=neko] .sh-bar :is(.sh-arrows,.sh-reset),
+:root[data-style=dragon] .sh-bar :is(.sh-arrows,.sh-reset) {border-radius:13px}
+@container labtools (max-width:1070px) {
+  .sh-bar .kbd {display:none}
+  .sh-bar .sh-nav {width:34px}
+  .sh-bar {gap:6px}
+}
+@container labtools (max-width:920px) {
+  .sh-bar .sh-reset span {display:none}
+  .sh-bar .sh-reset {padding-inline:0;width:38px}
+  .sh-bar .sh-nav {width:33px}
+}
+@container labtools (max-width:720px) {
+  .sh-bar {gap:5px}
+  .sh-bar .sh-nav {width:30px}
+  .sh-bar .sh-reset {width:34px}
+  .sh-bar .sh-clear-text {width:24px}
+}
+@container workwall (max-width:515px) {
+  .lab-search-row:has(.sh-bar) {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+  .lab-search-row .sh-bar {grid-column:1/-1;gap:6px}
+  .lab-search-row .sh-bar .sh-nav {width:36px}
+  .lab-search-row .sh-bar .sh-reset {width:39px}
+  .lab-search-row:has(.sh-bar) :is(#lab-open,#lab-space,#lab-compare,#lab-jump,#lab-quick) {
+    width:auto;min-height:33px;min-width:0;justify-self:stretch
+  }
+}
+@container workwall (max-width:315px) {
+  .lab-search-row .sh-bar .sh-nav {width:29px}
+  .lab-search-row .sh-bar .sh-reset {width:32px}
+  .lab-search-row .sh-bar {gap:4px}
+}
+
+/* History is a bounded menu in the existing layer, never an extra wall row. */
+:is(#layer,body) .popover:has(> .sh-menu) {
+  width:min(408px,calc(100vw - 16px));max-width:none;min-width:0;overflow:hidden;
+  border:1px solid var(--line);border-radius:max(6px,var(--radius));padding:0;background:var(--card);
+  box-shadow:0 12px 32px #11131821,0 2px 6px #11131817
+}
+.sh-menu {display:flex;flex-direction:column;min-height:0;max-height:min(550px,78vh);color:var(--ink);text-align:left}
+.sh-menu-head {display:flex;align-items:center;gap:8px;flex:none;padding:10px 10px 8px 16px;font-size:14px}
+.sh-menu-head>svg {color:var(--accent-ink)}
+.sh-menu-head>span {margin-left:auto;color:var(--muted);font-size:12px;font-weight:500}
+.sh-current {
+  display:flex;flex:none;align-items:baseline;gap:12px;padding:9px 16px;font-size:13px;
+  background:color-mix(in srgb,var(--accent) 8%,var(--card));border-block:1px solid var(--line)
+}
+.sh-current b {font-weight:700;color:var(--accent-ink);flex:none}
+.sh-rows {overflow:auto;overscroll-behavior:contain;min-height:0;padding:0 6px 7px;scrollbar-width:thin}
+.sh-day {padding:10px 10px 4px;font-weight:650;font-size:12px;color:var(--muted)}
+.sh-menu .sh-step {
+  padding:9px 10px;display:flex;text-align:left;justify-content:flex-start;width:100%;
+  min-height:58px;align-items:stretch;gap:12px;border-radius:max(3px,var(--radius));line-height:1.45
+}
+.sh-menu .sh-step:is(:hover,:focus-visible) {background:color-mix(in srgb,var(--ink) 6%,var(--card))}
+.sh-entry,.sh-delta {display:flex;flex-direction:column;justify-content:center;min-width:0;gap:2px}
+.sh-delta {flex:none;min-width:56px;border-inline-end:1px solid var(--line);padding-right:9px}
+.sh-delta b {font-weight:650;font-size:12px;color:var(--accent-ink);font-variant-numeric:tabular-nums}
+.sh-delta time,.sh-entry small {font:11px/1.5 var(--font-mono);color:var(--muted)}
+.sh-entry {flex:1}
+.sh-entry-top {display:flex;gap:10px;justify-content:space-between;align-items:baseline}
+.sh-entry-top strong {font-size:14px;font-weight:650}
+.sh-entry-top small {flex:none}
+.sh-summary {color:var(--muted);font-size:12.5px}
+.sh-current span,.sh-summary,.sh-entry-top strong {min-width:0;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+.sh-settings-row,.sh-limit {display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+.sh-settings-row {justify-content:space-between}
+.sh-limit {font-size:14px}
+.sh-count {color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+#history-settings .sh-keep {width:fit-content}
+#history-settings .sh-note {line-height:1.6}
+@media(max-height:390px) {
+  .sh-menu-head {padding-block:3px}
+  .sh-current {padding-block:4px}
+  .sh-day {padding-top:5px}
+  .sh-menu .sh-step {min-height:46px;padding-block:6px}
+}

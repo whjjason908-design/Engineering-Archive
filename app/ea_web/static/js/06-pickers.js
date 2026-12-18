@@ -158,9 +158,9 @@ function editorAiPanel(d) {
     if (!paste.value.trim()) { toast(L('請先貼上 AI 的回覆。', 'Paste the AI’s answer first.'), 'error'); return; }
     const r = await api('/api/import/card_fill', { text: paste.value, card: d.id || null });
     const dd = S.draft;
+    if (dd !== d || S.route !== 'editor') return;
     if (r.title) dd.title = r.title;
     if (r.summary) dd.summary = r.summary;
-    if (r.notes) dd.notes = dd.notes && !dd.notes.includes(r.notes) ? dd.notes + '\n\n' + r.notes : r.notes;
     if (r.content_date) dd.content_date = r.content_date;
     for (const c of r.categories || []) if (!dd.categories.some((x) => x.toLowerCase() === c.toLowerCase())) dd.categories.push(c);
     for (const tg of r.tags || []) if (!dd.tags.some((x) => sameTag(x, tg))) dd.tags.push({ name: tg.name, group: tg.group });
@@ -177,7 +177,7 @@ function editorAiPanel(d) {
         h('p', { class: 'hint', text: L('上傳檔案給 AI 前，請確認符合公司規定。', 'Check your company’s rules before sending files to an AI.') })),
       h('li', {}, h('span', { text: L('把 AI 的回覆貼回這裡：', 'Paste the answer back here: ') }), paste,
         h('div', { class: 'inline' }, h('button', { class: 'btn btn-primary', type: 'button', onclick: fillIn }, L('填入這張卡片', 'Fill in this card')),
-          h('span', { class: 'hint', text: L('只會填入下面的欄位，按「儲存」才會寫入。', 'Only fills the fields below; nothing is saved until you press Save.') })))));
+          h('span', { class: 'hint', text: L('按「儲存」才會寫入。個人備註保留給你自己寫。', 'Save to apply. Your personal notes stay yours.') })))));
 }
 function renderEditor() {
   const d = S.draft, page = $('page'), keep = page.scrollTop, o = S.overview.options;
@@ -217,7 +217,7 @@ function renderEditor() {
               if (fresh) {
                 const split = await mixedTypes(r.paths);
                 if (split === null) return;
-                if (split !== 'one') { S.draft = null; await makeSplitCards(r.paths, split, ''); go('wall'); return; }
+                if (split !== 'one') { Recovery.end(); S.draft = null; await makeSplitCards(r.paths, split, ''); go('wall'); return; }
               }
               addPaths(r.paths); renderEditor();
             });
@@ -256,7 +256,8 @@ function renderEditor() {
     h('footer', { class: 'page-foot' },
       h('button', { class: 'btn btn-primary btn-cut', type: 'button', onclick: () => saveDraft(false) }, d.note ? L('儲存筆記', 'Save note') : L('儲存卡片', 'Save card')),
       d.id && d.organize_state === 'unclassified' ? h('button', { class: 'btn btn-ink', type: 'button', onclick: () => saveDraft(true) }, L('儲存並完成整理', 'Save and classify')) : null,
-      h('button', { class: 'btn', type: 'button', onclick: () => go('wall') }, L('取消', 'Cancel'))));
+      h('button', { class: 'btn', type: 'button', onclick: () => go('wall') }, L('取消', 'Cancel')), Recovery.hint()));
+  Recovery.changed();
   page.scrollTop = keep;
 }
 

@@ -1,0 +1,114 @@
+/* Work wall card actions. Keep the hit targets independent of theme motion. */
+#grid > .card[aria-controls="card-menu"] {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.cm-panel {
+  position: fixed;
+  z-index: 45;
+  width: min(264px, calc(100vw - 16px));
+  max-height: calc(100vh - 16px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 5px;
+  background: var(--card);
+  color: var(--ink);
+  border: 1px solid color-mix(in srgb, var(--ink) 14%, var(--card));
+  border-radius: clamp(6px, calc(var(--radius) + 4px), 14px);
+  box-shadow: 0 12px 36px #1113182e, 0 2px 7px #1113181a;
+  font: 14px / 1.45 var(--font-body);
+  outline: none;
+  user-select: none;
+}
+.cm-panel[aria-busy="true"]:not([data-loading]) {opacity:0; pointer-events:none}
+.cm-panel[aria-busy="true"] .cm-head {border:0; margin:0; color:var(--muted)}
+.cm-head, .cm-subhead {
+  display: flex;
+  gap: 11px;
+  align-items: center;
+  padding: 9px 10px 12px;
+  border-bottom: 1px solid var(--line);
+  margin: 0 3px 5px;
+}
+.cm-lines {flex:1; min-width:0; display:flex; flex-direction:column; gap:2px}
+.cm-title, .cm-label, .cm-caption, .cm-path, .cm-notice {
+  display:block;
+  min-width:0;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  text-align:left;
+}
+.cm-title {font-weight:650}
+.cm-caption, .cm-path {font-size:12px; color:var(--muted)}
+.cm-badge {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  flex:none;
+  width:43px;
+  height:30px;
+  padding-inline:3px;
+  overflow:hidden;
+  border-radius:4px;
+  border:1px solid color-mix(in srgb, var(--accent-ink) 22%, transparent);
+  background:color-mix(in srgb, var(--accent) 7%, var(--card));
+  color:var(--accent-ink);
+  font:700 11.5px / 1 var(--font-mono);
+  letter-spacing:.02em;
+}
+.cm-item, .cm-return {
+  display:flex;
+  align-items:center;
+  width:100%;
+  min-height:36px;
+  appearance:none;
+  border:0;
+  background:transparent;
+  gap:12px;
+  border-radius:clamp(4px, var(--radius), 8px);
+  padding:8px 12px;
+  color:inherit;
+  cursor:pointer;
+  outline-offset:-2px;
+}
+.cm-item svg {flex:none; color:var(--ink); stroke-linejoin:round;stroke-linecap:round}
+.cm-item > svg:last-child {margin-left:auto; color:var(--muted)}
+.cm-item:not(:disabled):is(:hover,:focus-visible,[aria-expanded=true]), .cm-return:is(:hover,:focus-visible) {
+  background:color-mix(in srgb,var(--ink) 8%,var(--card));
+}
+.cm-item:not(:disabled):active {background:color-mix(in srgb,var(--accent) 15%,var(--card))}
+.cm-item:disabled {color:var(--muted);cursor:default}
+.cm-item:disabled > svg {opacity:.5}
+.cm-rule {height:1px; background:var(--line); margin:5px 10px}
+.cm-files {z-index:46; width:min(340px,calc(100vw - 16px)); max-height:min(500px,calc(100vh - 16px))}
+.cm-subhead {
+  position:sticky;
+  top:-5px;
+  z-index:1;
+  background:var(--card);
+  padding-block:6px 8px;
+  min-height:38px;
+  gap:6px;
+  font-size:13px;
+  font-weight:650;
+}
+.cm-total {
+  font:600 12px var(--font-mono);
+  margin-left:auto;
+  color:var(--muted);
+}
+.cm-return {justify-content:center; width:32px; min-height:30px; margin-left:-6px; padding:4px}
+.cm-file {gap:11px; padding:9px 10px; scroll-margin-top:52px}
+.cm-name {display:flex; gap:8px; align-items:baseline}
+.cm-notice {flex:none; max-width:56%; color:var(--accent-ink);font-size:12px}
+.cm-file .cm-label {font-weight:550}
+.cm-path {unicode-bidi:isolate}
+@media (max-height:340px) {
+  .cm-head {padding-block:4px 6px}
+  .cm-item {padding-block:5px;min-height:30px}
+}
+@media (forced-colors:active) {
+  .cm-panel {border-color:CanvasText}
+  .cm-item:is(:hover,:focus-visible,[aria-expanded=true]) {outline:1px solid Highlight}
+}

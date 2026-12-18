@@ -1,4 +1,9 @@
-﻿Engineering Archive（EA）使用说明
+Engineering Archive 2.0
+
+新版操作与备份请先阅读同目录的 README.md。从 Releases 下载 Windows_Standalone 包，完整解压后运行 EngineeringArchive.exe。
+以下为早期版本的操作参考，部分界面和快捷键已有调整。
+
+Engineering Archive（EA）使用说明
 ==================================
 
 EA 是一款在你自己电脑上运行的文件整理工具。它把散在各处的文件收成「资料卡」，

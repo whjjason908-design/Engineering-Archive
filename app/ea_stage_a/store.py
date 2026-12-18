@@ -17,7 +17,8 @@ import stat
 import threading
 from uuid import uuid4
 from .catalog import TYPES, card_kinds
-from .search import matches_term, norm, query_terms
+from .evidence import Query
+from .search import maybe_contains, norm, wall_literal
 
 APPLICATION_ID = 0x45415741
 SCHEMA_VERSION = 4
@@ -763,13 +764,63 @@ class Archive:
             con.commit()
 
     @staticmethod
-    def _read_cards(con, card_id=None):
+    def _wall_candidates(con, plan, hits):
+        """Optional conservative first pass inside the normal read snapshot.
+
+        Keep any record which might satisfy one necessary word. Check every
+        field used by list_cards plus indexed hits. The original matcher will
+        check *all* terms, sort, filters and snippets. On a broad query, stop
+        early and let the unmodified full read do that work.
+        """
+        if not con.execute("SELECT 1 FROM cards LIMIT 1 OFFSET 4096").fetchone():
+            return None
+        maximum = 512
+        formatted = plan.shortlist(con, maximum)
+        if formatted is not None or not plan.words:
+            return formatted
+        term = max(plan.words, key=lambda t: len(wall_literal(t)))
+        key = wall_literal(term)
+        if len(key) < 2:
+            return None
+        possible = set()
+        for row in con.execute("SELECT id, title, summary, notes FROM cards"):
+            if maybe_contains("\n".join(row[1:]), key):
+                possible.add(row[0])
+                if len(possible) > maximum:
+                    return None
+        for card, name, group in con.execute("SELECT x.card_id,t.name,t.group_name FROM card_tags x JOIN tags t ON t.id=x.tag_id"):
+            if maybe_contains(name + " " + group, key):
+                possible.add(card)
+                if len(possible) > maximum:
+                    return None
+        for card, name in con.execute("SELECT x.card_id,c.name FROM card_categories x JOIN categories c ON c.id=x.category_id"):
+            if maybe_contains(name, key):
+                possible.add(card)
+                if len(possible) > maximum:
+                    return None
+        indexed = hits.get(term, {})
+        for card, aid, name, path in con.execute("SELECT card_id,id,name,path FROM attachments"):
+            if aid in indexed or maybe_contains(name + "\n" + os.path.dirname(path), key):
+                possible.add(card)
+                if len(possible) > maximum:
+                    return None
+        return tuple(possible)
+
+    @staticmethod
+    def _read_cards(con, card_id=None, *, candidates=None):
         where, args = ("WHERE id=?", (card_id,)) if card_id else ("", ())
+        if candidates is not None:
+            if not candidates:
+                return []
+            slots = ",".join("?" for _ in candidates)
+            where, args = f"WHERE id IN ({slots})", candidates
         cards = {r["id"]: {**dict(r), "tags": [], "categories": [], "attachments": []}
                  for r in con.execute(f"SELECT * FROM cards {where} ORDER BY updated_at DESC,rowid DESC", args)}
         if not cards:
             return []
         where = "WHERE x.card_id=?" if card_id else ""
+        if candidates is not None:
+            where = f"WHERE x.card_id IN ({slots})"
         for r in con.execute(f"SELECT * FROM attachments x {where} ORDER BY rowid", args):
             cards[r["card_id"]]["attachments"].append(dict(r))
         for r in con.execute(f"SELECT x.card_id,t.name,t.group_name FROM card_tags x JOIN tags t ON t.id=x.tag_id {where} ORDER BY x.position", args):
@@ -791,7 +842,7 @@ class Archive:
         with self._db() as con:
             return self._card(con, card_id)
 
-    def save(self, data, card_id=None, expected_revision=None):
+    def save(self, data, card_id=None, expected_revision=None, *, preserve_notes=False):
         title = text(data.get("title", ""), 300)
         summary = text(data.get("summary", ""), 10000)
         notes = text(data.get("notes", ""), 100000)
@@ -810,6 +861,9 @@ class Archive:
         if not isinstance(specs, list) or len(specs) > MAX_CARD_FILES:
             raise ArchiveError("invalid_attachments")
         old = self.get(card_id) if card_id else None
+        # A metadata-only edit (including an AI import) must preserve legacy Markdown verbatim.
+        if old and (preserve_notes or data.get("notes") == old["notes"]):
+            notes = old["notes"]
         # A caller that does not yet expose categories must not erase them.
         categories = normalize_categories(data.get('categories', (old or {}).get('categories', [])))
         originals = {a["id"]: a for a in old["attachments"]} if old else {}
@@ -840,6 +894,8 @@ class Archive:
                 current = self._card(con, card_id)
                 if current["revision"] != expected_revision:
                     raise ArchiveError("conflict")
+                if preserve_notes:
+                    notes = current["notes"]
                 con.execute("""UPDATE cards SET title=?,summary=?,notes=?,content_date=?,
                     updated_at=?,revision=revision+1,organize_state=? WHERE id=?""",
                     (title, summary, notes, content_date, timestamp, state or old["organize_state"], card_id))
@@ -1154,66 +1210,103 @@ class Archive:
         with self._db() as con:
             return [dict(r) for r in con.execute("SELECT id,path,name,sha256,card_id FROM attachments")]
 
-    def list_cards(self, query="", state=None, *, filters=None, content=None, same_locations=None):
+    def wall_catalog(self, state, filters):
+        """Take a narrow snapshot for an unsearched, very large work wall.
+
+        Keep the secondary order of list_cards (rowid DESC), its filtering
+        semantics and all category/tag memberships. Other orders and filters
+        use list_cards unless their equivalence can be proved here. No cache,
+        temporary table, schema change or open cursor between HTTP calls.
+        """
+        f = validate_filters(filters)
+        if f["sort"] not in ("updated", "relevance", "title") or any(v for k, v in f.items() if k != "sort"):
+            return None
+        predicate, args = ("organize_state != 'ignored'", ()) if state is None else ("organize_state=?", (state,))
+        order = "updated_at DESC,rowid DESC"
+        with self._db() as con:
+            con.execute("BEGIN")
+            if not con.execute(f"SELECT 1 FROM cards WHERE {predicate} LIMIT 1 OFFSET 8191", args).fetchone():
+                return None
+            if f["sort"] == "title":
+                # Same Unicode normalisation and tie-break as the regular API.
+                con.create_function("wall_title", 1, norm)
+                order = "wall_title(title),id"
+            cur = con.cursor()
+            cur.row_factory = None
+            rows = cur.execute(f"SELECT id,revision,title,organize_state FROM cards WHERE {predicate} ORDER BY {order}", args).fetchall()
+            # Most memberships are sparse. Allocate no per-card arrays for
+            # empty cells. Row order within a group is the user's own order.
+            categories, tags = {}, {}
+            for key, name in cur.execute("SELECT x.card_id,c.name FROM card_categories x JOIN categories c ON c.id=x.category_id ORDER BY x.position"):
+                categories.setdefault(key, []).append(name)
+            for key, name, group in cur.execute("SELECT x.card_id,t.name,t.group_name FROM card_tags x JOIN tags t ON t.id=x.tag_id ORDER BY x.position"):
+                tags.setdefault(key, []).append({"name": name, "group": group})
+            first = [item[0] for item in rows[:96] + rows[-48:]]
+            pages, covers = self._wall_page(con, first)
+        return rows, categories, tags, pages, covers
+
+    @classmethod
+    def _wall_page(cls, con, ids):
+        assert 0 < len(ids) <= 192
+        cards = cls._read_cards(con, candidates=ids)
+        keys = ["cover:" + key for key in ids]
+        slots = ",".join("?" for key in keys)
+        manual = {r[0][6:] for r in con.execute(f"SELECT key FROM settings WHERE key IN ({slots})", keys)}
+        return cards, manual
+
+    def wall_page(self, ids):
+        """Read a single viewport and its linked records at the same instant."""
+        with self._db() as con:
+            con.execute("BEGIN")
+            return self._wall_page(con, ids)
+
+    def list_cards(self, query="", state=None, *, filters=None, content=None, same_locations=None, wall_read=False):
         """content: optional callable(terms) -> {term: {attachment_id: [hit, ...]}} from the content index.
         Every term must match the card's own fields or the text of one of its attachments."""
         filters = validate_filters(filters)
         query = text(query, 500)
-        terms = query_terms(query)
-        if query and not terms:
+        plan = Query(query)
+        if query and not plan:
             return []
-        hits = content(terms) if (content and terms) else {}
-        hit_order = {term: {aid: i for i, aid in enumerate(found)} for term, found in hits.items()}
+        hits = content(plan.words) if content and plan.words else {}
         with self._db() as con:
             result = []
-            for card in self._load_cards(con):
+            if wall_read and plan:
+                # Include the shortlist and all four relation queries in one
+                # read transaction. Nothing is persisted or kept across reads.
+                con.execute("BEGIN")
+                try:
+                    candidates = self._wall_candidates(con, plan, hits)
+                    snapshot = self._read_cards(con, candidates=candidates)
+                finally:
+                    con.commit()
+            else:
+                snapshot = self._load_cards(con)
+            for card in snapshot:
                 if state is not None and card["organize_state"] != state:
                     continue
                 if state is None and card["organize_state"] == "ignored":
                     continue
                 if not accepts_filters(card, filters):
                     continue
-                fields = [(k, card[k]) for k in ("title", "summary", "notes")]
-                fields.extend(("tag", t["name"] + " " + t["group"]) for t in card["tags"])
-                fields.extend(('category', name) for name in card['categories'])
-                fields.extend(("filename", a["name"]) for a in card["attachments"])
-                # The folders the files sit in, so "w37" or "boost" finds everything filed there.
-                fields.extend(("folder", d) for d in dict.fromkeys(os.path.dirname(a["path"]) for a in card["attachments"]))
-                names = {a["id"]: a["name"] for a in card["attachments"]}
-                inside, satisfied = [], True
-                for term in terms:
-                    in_fields = any(matches_term(value, term) for _, value in fields)
-                    # The card's own attachments looked up in the hits, earliest hit first, as before; walking all
-                    # hits for every card took seconds when a word is in most files (1.9.8).
-                    term_hits, order = hits.get(term, {}), hit_order.get(term, {})
-                    mine = [aid for aid in names if aid in term_hits]
-                    first = min(mine, key=order.__getitem__) if mine else None
-                    found = (first, term_hits[first][0]) if first else None
-                    if found:
-                        aid, hit = found
-                        if not any(m["att"] == aid and m["loc"] == hit["loc"] for m in inside):
-                            inside.append({"field": "content", "att": aid, "name": names[aid], "loc": hit["loc"],
-                                           "text": hit["snippet"][:200], "copy_sha": hit.get("copy_sha")})
-                    if not (in_fields or found):
-                        satisfied = False
-                        break
-                if satisfied:
-                    card["matches"] = [{"field": k, "text": v[:200]} for k, v in fields
-                                       if any(matches_term(v, t) for t in terms)] + inside
+                # The unsearched wall still applies filters and the sort below. There are
+                # no snippets to build, even if a card contains pages of rich notes.
+                if not plan:
+                    card["matches"] = []
                     result.append(card)
-            if result and same_locations and len(terms) > 1:
-                together = same_locations(terms, hits, {a["id"] for c in result for a in c["attachments"]})
-                for card in result:
-                    att = next((a for a in card["attachments"] if a["id"] in together), None)
-                    if att:
-                        place = together[att["id"]]
-                        card["matches"].insert(0, {"field": "content", "att": att["id"], "name": att["name"],
-                                                   "loc": place["loc"], "text": place["snippet"][:260],
-                                                   "copy_sha": place["copy_sha"], "together": True})
+                elif plan.explain(card, hits):
+                    result.append(card)
+            if result and same_locations and len(plan.words) > 1:
+                ids = {aid for c in result for aid in c['proof']['best']}
+                if ids:
+                    grouped = same_locations(plan.words, hits, ids)
+                    for card in result:
+                        plan.together(card, grouped)
             if filters['sort'] == 'relevance':
-                if terms:                                  # equally relevant: the newest data first
+                if plan:
                     result.sort(key=lambda c: c['date'] or '', reverse=True)
-                result.sort(key=lambda c: not any(m.get("together") for m in c["matches"]))
+                    result.sort(key=lambda c: (c['proof']['tier'],
+                                               not any(m.get('together') for m in c['matches'])))
             elif filters['sort'] == 'title':
                 result.sort(key=lambda c: (norm(c['title']), c['id']))
             elif filters['sort'] in ('content_newest', 'content_oldest'):

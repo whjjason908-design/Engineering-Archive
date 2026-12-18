@@ -8,29 +8,150 @@ function applyChrome() {
   document.documentElement.dataset.palette = S.palette || 'orange';
   document.documentElement.dataset.style = S.style || 'standard';
   document.documentElement.lang = S.lang === 'zh-TW' ? 'zh-Hant' : S.lang === 'zh-CN' ? 'zh-Hans' : 'en';
+  Studio.sync();
 }
 // The wall is stateFilter 'all' (organized and inbox cards) or 'classified' (organized only, "只看已整理").
 const wallState = () => (S.wallOnly ? 'classified' : 'all');
 const isWall = () => S.stateFilter === 'all' || S.stateFilter === 'classified';
 async function loadOverview() {
+  const previous = S.overview?.generation;
   const o = await api('/api/overview');
+  if (S.overview?.generation !== previous && o.generation !== S.overview?.generation) {
+    throw new ApiError({code:'archive_changed',zh:'已切換資料庫。',en:'The archive changed.'});
+  }
   S.overview = o; S.rev = o.data_rev; S.lang = o.language; S.view = o.view; S.theme = o.theme; S.palette = o.palette || 'orange'; S.style = o.style || 'standard';
   S.wallOnly = !!o.wall_only;
+  Studio.restore(o);
+  if (o.archive) AppWindow.start(o);
   // The first overview of an archive puts the wall in the remembered mode; after that the user's choice stands.
   if (!S.wallSeen && o.archive) { S.wallSeen = true; if (S.stateFilter === 'all' && S.wallOnly) S.stateFilter = 'classified'; }
+  SearchHistory.start(o);
+  Recovery.start(o);
   applyChrome();
   return o;
 }
+// Large wall reads allow the browser to paint, edit and handle a newer query
+// while data arrives. Never publish a partial set of rows to selection or search.
+let wallRequest = null;
+async function readWallBlocks(response, signal) {
+  const reader = response.body.getReader(), decoder = new TextDecoder('utf-8', { fatal:true });
+  let cards, fields, revision, seed, n = 0, carry = '', lastYield = performance.now(), lastPaint = -1;
+  const loading = document.querySelector('#lab-loading .lab-loader');
+  let caption;
+  const progress = () => {
+    const percent = Math.floor(n * 100 / cards.length);
+    if (percent === lastPaint || signal?.aborted) return;
+    lastPaint = percent;
+    if (loading && !caption) {
+      caption = h('span', { class: 'lab-load-count', 'aria-hidden':'true' });
+      loading.append(caption);
+    }
+    if (caption) caption.textContent = L('載入卡片', 'Loading cards') + '　' + n.toLocaleString() + ' / ' + cards.length.toLocaleString();
+    const meter = loading || document.querySelector('.ea-progress');
+    if (meter) meter.style.setProperty('--done', percent + '%');
+  };
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      carry += decoder.decode(value, { stream: !done });
+      let start = 0, end;
+      while ((end = carry.indexOf('\n', start)) !== -1) {
+        if (signal?.aborted) throw signal.reason;
+        const block = JSON.parse(carry.slice(start, end));
+        start = end + 1;
+        if (!fields) {
+          if (!Number.isSafeInteger(block.count) || block.count < 1 || !Array.isArray(block.card_fields) ||
+              !block.card_fields.includes('id') || block.card_fields.includes('__proto__')) throw Error('Invalid column header');
+          if (block.window !== undefined) seed = WallPages.open(block);
+          fields = block.card_fields;
+          cards = new Array(block.count);
+          revision = block.data_rev;
+          continue;
+        }
+        if (!Array.isArray(block) || n + block.length > cards.length) throw Error('Bad wall block');
+        for (const row of block) {
+          if (!Array.isArray(row) || row.length !== fields.length) throw Error('Incomplete wall row');
+          if (seed) { cards[n++] = WallPages.compact(row); continue; }
+          const card = {};
+          for (let j = 0; j < fields.length; j++) card[fields[j]] = row[j];
+          cards[n++] = card;
+        }
+        const elapsed = performance.now() - lastYield;
+        if (elapsed > 8) {
+          progress();
+          if (window.scheduler?.yield) await window.scheduler.yield();
+          else await new Promise(resolve => setTimeout(resolve, 0));
+          lastYield = performance.now();
+        }
+      }
+      carry = carry.slice(start);
+      if (done) break;
+    }
+    if (carry.length || !cards || cards.length !== n) throw Error('Incomplete result');
+    progress();
+    if (seed) WallPages.checkSeed(cards, seed);
+    return { cards, seed, data_rev: revision };
+  } catch (error) {
+    await reader.cancel().catch(() => {});
+    throw error;
+  } finally {
+    reader.releaseLock();
+  }
+}
 // user: the user asked for this list (search, filter, navigation), so the change may be animated.
-async function loadCards(user) {
+async function loadCards(user, supersede = user) {
+  if (user) {QuickPages.close();TakeFiles.hide();SearchSources.hide();}
+  SearchHistory.beforeLoad(user);
+  if (supersede) stopPendingDetail();
   if (user) S.animateCards = true;
   const seq = ++S.loadSeq;
-  const params = new URLSearchParams({ q: S.query, state: S.stateFilter, filters: JSON.stringify(S.filters) });
-  const data = await api('/api/cards?' + params);
-  if (seq !== S.loadSeq) return;            // a newer request superseded this one
+  const layout = window.ReadableStream && window.TextDecoder && 'body' in Response.prototype ? 'blocks' : 'rows';
+  const params = new URLSearchParams({ q: S.query, state: S.stateFilter, filters: JSON.stringify(S.filters), layout });
+  if (S.overview?.archive && layout === 'blocks' && !S.query) params.set('window', '1');
+  wallRequest?.abort();
+  const controller = wallRequest = new AbortController();
+  let data;
+  try {
+    data = await api('/api/cards?' + params, undefined, controller.signal);
+  } catch (error) {
+    if (controller.signal.aborted || seq !== S.loadSeq) return false;
+    if (error.code==='offline'||error.code==='incomplete') S.stale=true;
+    throw error;
+  } finally {
+    if (wallRequest === controller) wallRequest = null;
+  }
+  if (seq !== S.loadSeq) return false;      // a newer request superseded this one
+  // Large result sets share field names in transit. Reuse the outer array so
+  // every subsequent EA component still receives its usual card objects.
+  const fields = data.card_fields;
+  if (fields) {
+    // Hydrate large results cooperatively. Publish the array once, and leave
+    // the previous wall interactive until the newest request has completed.
+    let slice = performance.now();
+    for (let i = 0; i < data.cards.length; i++) {
+      if (i && !(i % 4096) && performance.now() - slice > 12) {
+        if (window.scheduler?.yield) await window.scheduler.yield();
+        else await new Promise(resolve => setTimeout(resolve, 0));
+        if (seq !== S.loadSeq) return false;
+        slice = performance.now();
+      }
+      const row = data.cards[i], card = {};
+      for (let j = 0; j < fields.length; j++) card[fields[j]] = row[j];
+      data.cards[i] = card;
+    }
+  }
+  WallPages.publish(data);
+  S.wallQuery = params.get('q').trim();
   S.cards = data.cards; S.rev = data.data_rev; S.anchor = null;
-  const alive = new Map(S.cards.map((c) => [c.id, c.revision]));
-  for (const id of [...S.selected.keys()]) { if (alive.has(id)) S.selected.set(id, alive.get(id)); else S.selected.delete(id); }
+  SearchHistory.loaded();
+  if (S.selected.size) {
+    const alive = new Map();
+    for (const card of S.cards) if (S.selected.has(card.id)) alive.set(card.id, card.revision);
+    for (const id of S.selected.keys()) {
+      if (alive.has(id)) S.selected.set(id, alive.get(id)); else S.selected.delete(id);
+    }
+  }
+  return true;
 }
 function pruneFilters() {
   const o = S.overview && S.overview.options; if (!o) return;
@@ -43,10 +164,15 @@ async function refresh(keepDetail) {
   await loadOverview();
   pruneFilters();
   if (!S.overview.archive) { S.route = 'setup'; try { await loadArchives(); } catch (_) { S.archives = null; } renderAll(); return; }
-  await loadCards();
+  if (!await loadCards()) return;
   if (S.detailId && keepDetail !== false) {
-    try { S.detail = (await api('/api/card?id=' + encodeURIComponent(S.detailId))).card; }
-    catch (_) { S.detailId = null; S.detail = null; }
+    const seq = S.detailSeq, id = S.detailId;
+    try {
+      const { card } = await api('/api/card?id=' + encodeURIComponent(id));
+      if (seq === S.detailSeq && id === S.detailId) S.detail = card;
+    } catch (_) {
+      if (seq === S.detailSeq && id === S.detailId) { S.detailId = null; S.detail = null; }
+    }
   }
   renderAll();
 }
@@ -65,6 +191,7 @@ function renderAll() {
   renderDetail();
 }
 function clearSelection() {
+  Gestures.releaseSelection();
   S.selected.clear(); S.anchor = null;
   if (S.stale && S.route === 'wall') { S.stale = false; guard(() => refresh()); } else renderResults();
 }
@@ -72,6 +199,7 @@ async function go(route) {
   if (S.route === 'editor' && route !== 'editor' && !(await leaveEditor())) return;
   closeLayer();
   const from = S.route;
+  if (route !== 'wall') { S.detailSeq++; S.detailPending = false; }
   S.route = route;
   if (route === 'watch') await guard(async () => { S.watch = await api('/api/watch'); });
   if (route === 'import') loadPrompt();
@@ -79,6 +207,7 @@ async function go(route) {
   if (route === 'vocab') { S.vocabPick = { categories: new Set(), tags: new Set() }; await guard(async () => { S.vocab = await api('/api/vocabulary'); S.nameRules = await api('/api/namerules'); }); }
   if (route === 'settings') { S.update = null; S.backups = null; S.archives = null; S.index = null; S.renders = null; S.full = null; S.dups = null; S.vaultInfo = null; guard(async () => { await Promise.all([loadBackups(), loadArchives(), loadIndex(), loadRenders(), loadFull(), loadVault(), (async () => { S.update = await api('/api/update'); })()]); if (S.route === 'settings') renderSettings(); }); }
   if (route === 'wall' && S.stale) { await pageSlide(from, route, async () => { S.stale = false; await guard(() => refresh()); }); return; }
+  if (S.route !== route) return;
   await pageSlide(from, route, async () => renderAll());
 }
 
@@ -160,7 +289,7 @@ async function openView(v) {
   const from = S.route;
   S.selected.clear(); S.route = 'wall';
   pruneFilters();
-  await pageSlide(from, 'wall', () => guard(async () => { await loadCards(true); renderAll(); const q = $('search'); if (q) q.value = S.query; $('wall-scroll').scrollTop = 0; }));
+  await pageSlide(from, 'wall', () => guard(async () => { if (await loadCards(true)) renderAll(); }));
 }
 async function saveView() {
   const input = h('input', { class: 'input', type: 'text', maxlength: '40', placeholder: L('例如：京都旅行的照片', 'e.g. Kyoto trip photos'), 'aria-label': L('名稱', 'Name') });
@@ -195,43 +324,26 @@ function railButton(route, iconName, label) {
   return h('button', { class: 'btn btn-rail' + (S.route === route ? ' btn-rail-on' : ''), type: 'button', title: label, 'aria-label': label, onclick: () => go(route) },
     h('span', { class: 'btn-rail-icon' }, icon(iconName, 16)), h('span', { class: 'btn-rail-label', text: label }));
 }
+// Only local static resources from the verified official release.
 async function openSupportDialog() {
-  let cfg = null;
+  const host=$('layer'), route=S.route;
+  const box=h('div',{class:'stack support-box','aria-busy':'true'});
+  const unavailable=()=>fill(box,h('p',{class:'hint',text:L('暫時無法顯示支持資訊。','Support information is currently unavailable.')}));
+  dialog(L('支持作者','Support the author'),box,[{label:L('關閉','Close'),value:true,primary:true}]);
   try {
-    const r = await fetch('/support.json', { cache: 'no-store' });
-    if (r.ok) cfg = await r.json();
-  } catch (_) {}
-  const msg = cfg ? L(cfg.message_zh || '', cfg.message_en || '') : L(
-    '本軟體免費開源、純本機離線運行。如果它幫你省下了時間，歡迎自願請作者喝杯咖啡。',
-    'Free, local-first, and offline. Voluntary support is always appreciated.'
-  );
-  const items = [h('p', { class: 'd-text', text: msg })];
-  if (cfg && cfg.qr_image) {
-    const imgWrap = h('div', { class: 'support-qr-wrap' });
-    const img = h('img', {
-      src: '/' + encodeURIComponent(cfg.qr_image),
-      alt: L('贊助二維碼', 'Support QR'),
-      class: 'support-qr-img',
-    });
-    img.onerror = () => { imgWrap.hidden = true; };
-    const cap = L(cfg.qr_caption_zh || '', cfg.qr_caption_en || '');
-    fill(imgWrap, img, cap ? h('div', { class: 'hint', text: cap }) : null);
-    items.push(imgWrap);
-  }
-  const links = (cfg && Array.isArray(cfg.links)) ? cfg.links.filter((x) => x && x.url && /^https?:\/\//i.test(x.url)) : [];
-  if (links.length) {
-    items.push(h('div', { class: 'inline wrap support-links' }, links.map((lk) =>
-      h('a', {
-        class: 'btn btn-small',
-        href: lk.url,
-        target: '_blank',
-        rel: 'noopener noreferrer',
-        text: L(lk.label_zh || lk.label_en || lk.url, lk.label_en || lk.label_zh || lk.url),
-      }))));
-  }
-  dialog(L('支持作者', 'Support the author'), h('div', { class: 'stack' }, items), [
-    { label: L('關閉', 'Close'), value: true, primary: true },
-  ]);
+    const response=await fetch('/support.json',{cache:'no-store',credentials:'same-origin',redirect:'error'});
+    if(!response.ok)throw Error();
+    const cfg=await response.json();
+    if(!host.contains(box)||route!==S.route)return;
+    if(cfg.qr_image!=='support_qr.png')throw Error();
+    const image=h('img',{class:'support-qr-img',alt:L('贊助二維碼','Support QR')});
+    image.addEventListener('error',unavailable,{once:true});
+    fill(box,h('p',{class:'d-text',text:L(cfg.message_zh,cfg.message_en)}),
+      h('figure',{class:'support-qr-wrap'},image,
+        h('figcaption',{class:'hint',text:L(cfg.qr_caption_zh,cfg.qr_caption_en)})));
+    image.src='/support_qr.png';
+  } catch {unavailable();}
+  finally {box.removeAttribute('aria-busy');}
 }
 
 function renderRail() {
@@ -240,11 +352,13 @@ function renderRail() {
     h('div', { class: 'brand-name' }, h('span', { text: 'ENGINEERING' }), h('span', { class: 'brand-sub', text: 'ARCHIVE' })));
   if (!o || !o.archive) { fill(rail, brand); return; }
   const c = o.counts, onWall = S.route === 'wall';
+  // Replaying an older wall scope changes this view, not the saved preference.
+  const scope = isWall() ? S.stateFilter : wallState();
   const setState = (state) => async () => {
     if (S.route === 'editor' && !(await leaveEditor())) return;
     const from = S.route;
     S.stateFilter = state; S.selected.clear(); S.route = 'wall'; S.stale = false;
-    await pageSlide(from, 'wall', () => guard(async () => { await loadCards(true); renderAll(); $('wall-scroll').scrollTop = 0; }));
+    await pageSlide(from, 'wall', () => guard(async () => { if (await loadCards(true)) renderAll(); }));
   };
   const one = S.filters.categories.length === 1 ? S.filters.categories[0] : null;
   const catButton = (cat, kids) => {
@@ -260,7 +374,7 @@ function renderRail() {
         if (!onWall) S.stateFilter = wallState();    // in the inbox or ignored list, filter there instead of jumping to the wall
         const from = S.route;
         S.route = 'wall'; S.selected.clear();
-        await pageSlide(from, 'wall', () => guard(async () => { await loadCards(true); renderAll(); }));
+        await pageSlide(from, 'wall', () => guard(async () => { if (await loadCards(true)) renderAll(); }));
       },
     }, caret || h('span', { class: 'nav-box' }), h('span', { class: 'nav-label', text: leaf }), h('span', { class: 'nav-count', text: pad2(cat.parent ? cat.count : (cat.total ?? cat.count)) })), cat.name);
   };
@@ -278,10 +392,13 @@ function renderRail() {
       : L('未監看資料夾', 'No watched folders');
   fill(rail, 
     brand,
+    Studio.rail(),
     h('div', { class: 'rail-group' }, h('div', { class: 'micro rail-title', text: L('工作空間', 'WORKSPACE') }),
-      navButton(L('工作牆', 'Work wall'), S.wallOnly ? c.classified : c.classified + c.unclassified, onWall && isWall(), setState(wallState()), false, 'wall', 'classified'),
+      navButton(L('工作牆', 'Work wall'), scope === 'classified' ? c.classified : c.classified + c.unclassified, onWall && isWall(), setState(scope), false, 'wall', 'classified'),
       navButton(L('收件匣', 'Inbox'), c.unclassified, onWall && S.stateFilter === 'unclassified', setState('unclassified'), true, 'tray', 'unclassified'),
       navButton(L('已忽略', 'Ignored'), c.ignored, onWall && S.stateFilter === 'ignored', setState('ignored'), false, 'hidden', 'ignored'),
+      navButton(Recovery.notesTitle(),null,false,()=>guard(Recovery.notes),false,'edit'),
+      Recovery.rail(),
       c.trash ? navButton(L('最近刪除', 'Recently deleted'), c.trash, S.route === 'trash', () => go('trash'), false, 'bin') : null),
     (o.recent || []).length ? recentGroup(o) : null,
     (o.views || []).length ? h('div', { class: 'rail-group rail-views' }, h('div', { class: 'micro rail-title', text: L('常用篩選', 'SAVED VIEWS') }),
@@ -297,7 +414,8 @@ function renderRail() {
       h('div', { class: 'rail-status', title: status }, h('span', { class: 'dot' + (scan.enabled || ix.running ? ' dot-on' : '') }), h('span', { text: status })),
       h('div', { class: 'rail-meta-row' },
         h('div', { class: 'micro', text: 'LOCAL / OFFLINE' }),
-        h('button', { class: 'rail-link rail-support-btn', type: 'button', onclick: openSupportDialog }, L('支持作者', 'Support'))),
+        h('button', { class: 'rail-link rail-support-btn', type: 'button', onclick: openSupportDialog },
+          L('支持作者', 'Support'))),
       h('div', { class: 'rail-buttons' },
         railButton('import', 'spark', L('AI 匯入', 'AI import')),
         railButton('watch', 'watch', L('監看來源', 'Watched')),
