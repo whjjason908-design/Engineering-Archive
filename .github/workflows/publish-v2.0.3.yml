@@ -1,0 +1,63 @@
+name: Publish Engineering Archive 2.0.3
+on:
+  push:
+    branches: ['publish-v2.0.3-387e904']
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Package verified release and publish V2.0.3
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: whjjason908-design/Engineering-Archive
+        shell: bash
+        run: |
+          set -eu
+          test "$(gh api repos/$GH_REPO/commits/main --jq .sha)" = "387e904583acebeba3f3a0a4ceee71fa1e6bf1ad"
+          gh release download V2.0.0 -p 'Engineering_Archive_v2.0.2_Windows_Standalone.zip' -O previous.zip
+          gh api repos/$GH_REPO/tarball/387e904583acebeba3f3a0a4ceee71fa1e6bf1ad > source.tgz
+          mkdir source
+          tar -xzf source.tgz -C source --strip-components=1
+          cd source
+          python3 - ../previous.zip d27f945ccdb304e7fab80e4ce4e44433980a62a45dac8d38f8661707208e347a public <<'PY'
+          import hashlib, zipfile, sys, pathlib
+          from pathlib import Path
+          def package(base, expected, root, dest, friends):
+              assert hashlib.sha256(base.read_bytes()).hexdigest()==expected
+              top='Engineering_Archive_v2.0.3_'+('Friends_' if friends else '')+'Windows_Standalone'
+              output=dest/(top+'.zip')
+              with zipfile.ZipFile(base) as z, zipfile.ZipFile(output,'w',zipfile.ZIP_DEFLATED) as w:
+                  for item in z.infolist():
+                      if item.is_dir():continue
+                      n=item.filename.split('/',1)[1]
+                      assert not n.startswith('/') and '..' not in n.split('/') and '\\' not in n
+                      if n.startswith('runtime/') or n=='EngineeringArchive.exe':
+                          data=z.read(item)
+                      elif n.startswith(('app/ea_web/','app/ea_stage_a/','app/vendor/')) or n in ['app/.gitignore','app/launch.py','README.md','CHANGELOG.md','先讀我.txt','Create_Shortcut.cmd','Launch_Windows.cmd','LICENSE','THIRD_PARTY_LICENSES.txt','.gitignore']:
+                          if friends and n in ('app/ea_web/static/support.json','app/ea_web/static/support_qr.png'):continue
+                          data=(root/n).read_bytes()
+                      else:raise ValueError(n)
+                      w.writestr(top+'/'+n,data)
+              with zipfile.ZipFile(output) as w:
+                  assert w.testzip() is None
+                  assert b'2.0.3' in w.read(top+'/app/ea_web/__init__.py')
+                  assert (b'Desktop.Friends' in w.read(top+'/app/ea_web/winshell.py'))==friends
+                  assert (top+'/app/ea_web/static/support.json' in w.namelist())!=friends
+                  for n in ['EngineeringArchive.exe','runtime/python.exe','app/launch.py']:assert top+'/'+n in w.namelist()
+              return output
+          if __name__=='__main__':print(package(Path(sys.argv[1]),sys.argv[2],Path.cwd(),Path.cwd(),sys.argv[3]=='friends'))
+          PY
+          cat > ../notes.md <<'NOTES'
+          ## Windows x64
+          請下載 Engineering_Archive_v2.0.3_Windows_Standalone.zip。已有資料庫請先完整備份，從「設定 → 更新程式 → 從 zip 更新」安裝。初次使用請解壓縮後執行 EngineeringArchive.exe。
+          
+          ## 監看來源
+          - 按上層資料夾分組，支援折疊與異常數量提示。
+          - 來源搬移後可單獨或整組重新定位。整組移動時，請保留子資料夾名稱並選擇新上層。
+          - 先核對附件與相對路徑，再備份資料庫並更新連結。缺檔或不符時取消整批操作。
+          - 包含 2.0.2 的蔚藍與復古電視顯示修正。
+          NOTES
+          gh release create V2.0.3 'Engineering_Archive_v2.0.3_Windows_Standalone.zip' --target 387e904583acebeba3f3a0a4ceee71fa1e6bf1ad --title 'Engineering Archive 2.0.3 · Windows x64' --notes-file ../notes.md --latest
