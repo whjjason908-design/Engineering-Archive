@@ -493,7 +493,10 @@ window.createObject=function createObject(c){
     }
     // Divide the same glass face into independently addressable channels.
     // There is no baked contact-sheet image left after a channel leaves.
-    const n=images.length,cols=Math.min(3,n),rows=Math.ceil(n/cols);
+    // Four programmes share a 2 x 2 screen. A single panoramic bottom
+    // channel would crop the filename when zooming into its cover.
+    const n=images.length,cols=n===4?2:Math.min(3,n),rows=Math.ceil(n/cols);
+    const columnGain=n===4?.25:1.317,rowGain=n===4?1.1:.536;
     const channels=images.map((image,i)=>{
       const node=group(tube),row=Math.floor(i/cols),col=i%cols;
       return {node,row,col,cell:new T.Vector4()};
@@ -569,7 +572,7 @@ window.createObject=function createObject(c){
         lamp.visible=on>.44;
         const widths=[1,1,1],heights=[1,1];
         for(const [i,ch] of channels.entries()){
-          widths[ch.col]+=1.317*s.hand[i];heights[ch.row]+=.536*s.hand[i];
+          widths[ch.col]+=columnGain*s.hand[i];heights[ch.row]+=rowGain*s.hand[i];
         }
         const H=heights[0]+(rows>1?heights[1]:0);
         for(const [i,ch] of channels.entries()){

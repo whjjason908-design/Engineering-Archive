@@ -67,6 +67,7 @@ const Studio = (() => {
     root.style.setProperty('--lab-beat',delay(1)+'ms');
     if(quiet()||prefs.quality==='flat')Space.finish();
     if(!prefs.ambient||quiet())root.dataset.labAwake='no';
+    syncWaterCovers($('grid'));
     updateButtons();WallIdle.sync();
   }
   function updateButtons() {
@@ -131,7 +132,7 @@ const Studio = (() => {
   function rail(){
     return h('div',{class:'lab-rail-wrap'},
       button('lab-menu','menu',L('導覽','Navigation'),()=>drawer(!$('app').classList.contains('lab-drawer'))),
-      h('button',{type:'button',class:'lab-rail-studio',title:L('切換風格與動效','Change style and motion'),onclick:()=>open()},mark('layers',15),L('風格與動效','STYLES'),h('b',{text:'2.0'})));
+      h('button',{type:'button',class:'lab-rail-studio',title:L('切換風格與動效','Change style and motion'),onclick:()=>open()},mark('layers',15),L('風格與動效','STYLES'),h('b',{text:'2.0.1'})));
   }
   // Keep the native actions and their individual confirmation dialogs in charge.
   // On small walls expose the same actions in a menu beside the selection count.
@@ -543,7 +544,7 @@ const Studio = (() => {
     toggle('depth',L('卡片景深','Card depth'),L('游標移動時，封面輕微傾斜','Gently tilt the cover with the pointer'));
     toggle('ambient',L('環境動效','Atmosphere'),L('閱讀或閒置時會自動暫停','Pauses while reading or idle'));
     toggle('intro',L('啟動時展開','Intro on launch'),L('可按 Esc 略過，落位後停止 3D 繪製','Skip with Esc. Rendering stops when cards land.'));
-    toggle('stats',L('顯示效能','Performance display'),L('在 3D 場景中顯示幀率與畫質','Show frame rate and quality in 3D'));
+    toggle('stats',L('顯示效能','Performance display'),L('顯示 3D 幀率與畫質。互動時加快更新，靜止後節能。','Show 3D frame rate and quality. Scenes update more often during interaction and less at rest.'));
     options.append(localSound);
     toggle('reduce',L('減少動態效果','Reduce motion'),system.matches?L('已依作業系統偏好停用動效','Disabled by the system setting'):L('保留配色與功能，關閉自動動畫','Keep colours and controls without automatic movement'));
     reflect();
@@ -556,7 +557,7 @@ const Studio = (() => {
     const ok=h('button',{type:'button',class:'lab-apply',text:L('套用','Apply'),onclick:()=>{
       apply(false);
     }});
-    dlg.append(h('div',{class:'lab-dialog-head'},h('div',{},h('small',{text:'ENGINEERING ARCHIVE   /   2.0'}),h('h2',{id:'lab-title',text:L('風格與動效','Styles and motion')})),
+    dlg.append(h('div',{class:'lab-dialog-head'},h('div',{},h('small',{text:'ENGINEERING ARCHIVE   /   2.0.1'}),h('h2',{id:'lab-title',text:L('風格與動效','Styles and motion')})),
       h('button',{type:'button',onclick:close,'aria-label':L('關閉','Close')},mark('close'))),
       tabs,h('div',{class:'lab-dialog-scroll'},themes,options,manual),
       h('div',{class:'lab-foot'},h('span',{text:L('僅套用到此資料庫','Saved to this archive')}),h('button',{type:'button',onclick:close},L('取消','Cancel')),present,ok));
@@ -575,11 +576,29 @@ const Studio = (() => {
     if(root.dataset.labAwake!=='yes')root.dataset.labAwake='yes';
     clearTimeout(idleTimer);idleTimer=setTimeout(()=>root.dataset.labAwake='no',14000);
   }
+  // Coalesce high-polling mouse input. Don't force layout on the input
+  // path, and never replay a hover after a click, scroll or style change.
+  let tiltFrame=0,tiltTarget=null,tiltX=0,tiltY=0;
   function clearTilt(){
+    if(tiltFrame)cancelAnimationFrame(tiltFrame);
+    tiltFrame=0;tiltTarget=null;
     if(!previousCard)return;
     previousCard.classList.remove('lab-tilt');
     previousCard.style.removeProperty('--lab-x');previousCard.style.removeProperty('--lab-y');
     previousCard=null;
+  }
+  function paintTilt(){
+    const card=tiltTarget;
+    tiltFrame=0;tiltTarget=null;
+    if(!card?.isConnected||document.hidden||Space.active()||root.dataset.labDepth==='off'||
+       !card.matches(':hover')){clearTilt();return}
+    const r=card.getBoundingClientRect();
+    if(!r.width||!r.height){clearTilt();return}
+    if(card!==previousCard){
+      clearTilt();card.classList.add('lab-tilt');previousCard=card;
+    }
+    card.style.setProperty('--lab-x',((tiltX-r.left)/r.width-.5).toFixed(3));
+    card.style.setProperty('--lab-y',((tiltY-r.top)/r.height-.5).toFixed(3));
   }
   function ready(){
     const air=h('div',{class:'lab-air','aria-hidden':'true'});
@@ -591,7 +610,7 @@ const Studio = (() => {
     $('main').prepend(air);wake();
     system.addEventListener('change',()=>{sync();clearTilt();if(quiet()){transition?.skipTransition();cancelTurn()}});
     window.addEventListener('resize',()=>{if(innerWidth>900)drawer(false);clearTilt()});
-    document.addEventListener('visibilitychange',()=>{root.dataset.labAwake='no';if(!document.hidden)wake()});
+    document.addEventListener('visibilitychange',()=>{clearTilt();root.dataset.labAwake='no';if(!document.hidden)wake()});
     document.addEventListener('keydown',e=>{
       if(e.target.closest?.('#lab-pin-board,#lab-desk,#lab-tool-settings,#lab-tool-list'))return;
       if(Toolbox.shortcut(e))return;
@@ -621,12 +640,9 @@ const Studio = (() => {
       if(root.dataset.labAwake!=='yes')wake();
       if(e.pointerType!=='mouse'||e.buttons||Space.active()||root.dataset.labDepth==='off')return;
       const card=e.target.closest('#grid > .card:not(.row-card)');
-      if(card!==previousCard)clearTilt();
-      if(!card)return;
-      const r=card.getBoundingClientRect();
-      card.style.setProperty('--lab-x',((e.clientX-r.left)/r.width-.5).toFixed(3));
-      card.style.setProperty('--lab-y',((e.clientY-r.top)/r.height-.5).toFixed(3));
-      card.classList.add('lab-tilt');previousCard=card;
+      if(!card){clearTilt();return}
+      tiltTarget=card;tiltX=e.clientX;tiltY=e.clientY;
+      if(!tiltFrame)tiltFrame=requestAnimationFrame(paintTilt);
     },{passive:true});
     document.addEventListener('scroll',()=>{clearTilt();clearTimeout(readTimer);readTimer=setTimeout(wake,160)},{capture:true,passive:true});
     document.documentElement.addEventListener('pointerleave',clearTilt);

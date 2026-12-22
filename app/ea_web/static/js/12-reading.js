@@ -170,7 +170,9 @@ function makeReader(s,b,tools){
     },
     move(e){
       const i=point(e.clientX,e.clientY);
-      if(i>=0||i===-2)s.stage.dataset.pick=String(i);else delete s.stage.dataset.pick;
+      const pick=i>=0||i===-2?String(i):undefined;
+      if(s.stage.dataset.pick===pick)return;
+      if(pick!==undefined)s.stage.dataset.pick=pick;else delete s.stage.dataset.pick;
     },
     tap(e,drag){
       if(drag.moved){

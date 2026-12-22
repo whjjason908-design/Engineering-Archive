@@ -568,6 +568,29 @@ class WatchAndBackupTests(unittest.TestCase):
     def scan(self):
         self.session.scan_once(); self.tick[0] += 3; return self.session.scan_once()
 
+    def test_relocate_13_watches(self):
+        s = self.session
+        old = self.root / "ExampleProject"
+        for number in range(36, 49):
+            folder = old / f"W{number}"
+            folder.mkdir(parents=True)
+            (folder / "report.txt").write_text(f"fictional {number}")
+            s.watch_add({"path": str(folder)})
+        self.scan()
+        ids = {c["id"] for c in s.archive.list_cards()}
+        self.assertEqual(len(ids), 13)
+        new = self.root / "Moved"
+        old.rename(new)
+        self.scan()
+        rows = s.watch()["roots"]
+        self.assertTrue(all(not r["available"] for r in rows))
+        self.assertEqual(len({r["parent"] for r in rows}), 1)
+        result = s.watch_relocate({"sources": {r["id"]: r["path"] for r in rows}, "path": str(new)})
+        self.assertEqual(result["relinked"], 13)
+        self.assertTrue(all(r["available"] for r in result["roots"]))
+        self.scan()
+        self.assertEqual(ids, {c["id"] for c in s.archive.list_cards()})
+
     def test_deleted_watched_files_come_back_by_folder_all_or_on_request(self):
         s = self.session
         s.watch_add({"path": str(self.folder)}); self.scan()

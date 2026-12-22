@@ -167,7 +167,7 @@ const Space=(()=>{
   function stopBreathing(s){
     if(!s.breathing)return;
     clearTimeout(s.breathTimer);cancelAnimationFrame(s.breathFrame);
-    s.breathing=false;s.prev=s.due=0;s.check=performance.now();
+    s.breathing=false;s.prev=0;s.check=performance.now();
     if(s.stage)delete s.stage.dataset.cadence;
   }
   function canBreathe(s){
@@ -232,7 +232,10 @@ const Space=(()=>{
   function context(s){
     const abyss=s.style==='reload';
     const canvas=h('canvas',{'aria-hidden':'true'});
-    s.gl=canvas.getContext('webgl2',{alpha:!abyss,antialias:!abyss&&(s.quality!=='low'||s.width*s.height<260000),powerPreference:'low-power'});
+    // Let the browser choose the adapter for the full-resolution ocean.
+    // Eco mode and the lighter models keep their original power preference.
+    const powerPreference=abyss&&s.quality==='high'?'default':'low-power';
+    s.gl=canvas.getContext('webgl2',{alpha:!abyss,antialias:!abyss&&(s.quality!=='low'||s.width*s.height<260000),powerPreference});
     if(!s.gl||s.gl.isContextLost())throw Error('WebGL 2 unavailable');
     return canvas;
   }
@@ -294,7 +297,7 @@ const Space=(()=>{
       try{
         // Projection and route geometry depend on the original viewport.
         // Reuse the stage, textures' source images, rotation and playhead.
-        if(!s.parked){s.scene.dispose();s.scene=buildScene(s)}
+        if(!s.parked){s.scene.dispose(true);s.scene=buildScene(s)}
         draw(s);
         s.prev=0;s.check=performance.now();
       }catch(error){failure(s,error);return}
@@ -470,17 +473,66 @@ const Space=(()=>{
   function qualityLabel(q){
     return {high:L('精緻','High'),mid:L('均衡','Balanced'),low:L('節能','Eco')}[q];
   }
+  // Sample the browser's callbacks, including the ones we do not paint. The
+  // Windows display setting can differ from this window's actual cadence.
+  // At high refresh use whole display intervals and stay near or below 120.
+  // For example, 144 Hz -> 72 evenly spaced paints, 240 Hz -> 120.
+  function makePaintClock(){
+    const periods=[];
+    let last=null,scan=0,active=false,interval=0,due=0;
+    return function shouldPaint(now,prev,moving,eco){
+      const gap=now-last;
+      if(last!==null&&gap>1&&gap<42){
+        periods.push(gap);
+        if(periods.length===12){
+          // Average the samples near the lower quartile. Ignore missed
+          // pulses but keep both sides of timestamp rounding (4.1/4.2 ms
+          // at 240 Hz). A one-sided estimate can pick the wrong divisor.
+          periods.sort((a,b)=>a-b);
+          const anchor=periods[3];
+          let sum=0,n=0;
+          for(const value of periods)if(Math.abs(value-anchor)<anchor*.23){sum+=value;n++}
+          const period=sum/n;
+          if(!scan||Math.abs(period-scan)>scan*.045)scan=period;
+          periods.length=0;
+        }
+      }else periods.length=0;
+      last=now;
+      const direct=moving&&!eco;
+      // Do not carry a 24 Hz deadline into the first frame of a gesture.
+      if(direct){
+        const stride=scan?Math.max(1,Math.ceil(1000/(120*scan)-.04)):1;
+        const minGap=scan?(stride-.38)*scan:1000/120-.45;
+        if(prev&&active&&now-prev<minGap)return false;
+        active=true;
+        return true;
+      }
+      // Keep a fractional deadline for motion on low power and for ambient
+      // movement. Rest, sleeping, hidden and paused each keep their own gate.
+      const next=1000/(eco?(moving?30:12):24);
+      if(!prev||active||interval!==next){
+        due=prev?prev+next:now;
+        active=false;interval=next;
+      }
+      if(prev&&now+1.05<due)return false;
+      due=(now-due<next?due:now)+next;
+      return true;
+    };
+  }
+  const rotating=s=>Math.abs(s.yaw-s.aimYaw)+Math.abs(s.pitch-s.aimPitch)>.0005;
   function frame(s,now){
     s.frame=0;
     if(s!==current||s.paused||s.desk||s.transport.held||document.hidden||s.waiting)return;
+    // Pointer parallax, the spring after releasing a drag and keyboard
+    // rotation are visible interactions even without a pressed button.
+    const moving=!!(s.direction||s.entry<1||s.drag||s.settling||s.touch.busy||s.port||s.pet?.busy||
+      rotating(s)||now<s.pointerUntil);
+    if(!s.shouldPaint(now,s.prev,moving,s.quality==='low')){
+      s.frame=requestAnimationFrame(s.next);return;
+    }
+    // Skipped display pulses do not need a synchronous layout read.
     if(!s.wall.isConnected||s.wall.clientHeight!==s.h0||s.wall.clientWidth!==s.w0){finish();return}
     const elapsed=s.prev?now-s.prev:16;
-    const fps=s.direction||s.entry<1||s.drag||s.settling||s.touch.busy||s.port||s.pet?.busy?s.quality==='low'?30:60:s.quality==='low'?12:24;
-    // Retain fractional time rather than rounding to an integer number of
-    // display frames. A 144 Hz panel can otherwise turn a 60 Hz target into 48 Hz.
-    if(s.prev&&now+1.05<s.due){s.frame=requestAnimationFrame(s.next);return}
-    const period=1000/fps;
-    s.due=(s.prev&&now-s.due<period?s.due:now)+period;
     s.prev=now;
     if(s.stats){
       s.samples++;
@@ -536,7 +588,7 @@ const Space=(()=>{
     draw(s);
     // A held sheet is a static pose. The next pointer event will wake it.
     if(s.grasp?.hold&&s.style==='paper')return;
-    const settling=(s.port&&!s.port.wait)||s.touch.busy||s.pet?.busy||s.settling||Math.abs(s.yaw-s.aimYaw)+Math.abs(s.pitch-s.aimPitch)>.0005;
+    const settling=(s.port&&!s.port.wait)||s.touch.busy||s.pet?.busy||s.settling||rotating(s);
     // At rest the object stays interactive, without an endless drawing loop.
     if(!settling&&canBreathe(s)){breathe(s,now);return}
     if(!settling&&s.pet&&s.stage.dataset.dream==='asleep'&&!document.hasFocus()){planRest(s);return}
@@ -551,7 +603,7 @@ const Space=(()=>{
     if(s===current&&s.parked&&!s.paused&&!document.hidden&&!rearm(s))return;
     clearTimeout(s.restTimer);
     if(s.frame)cancelAnimationFrame(s.frame);
-    s.prev=0;s.due=0;s.last=performance.now();s.samples=0;
+    s.prev=0;s.last=performance.now();s.samples=0;
     if(s===current&&s.scene&&!s.paused&&!document.hidden&&!s.waiting)s.frame=requestAnimationFrame(s.next);
   }
   function wake(s){
@@ -704,7 +756,7 @@ const Space=(()=>{
     const initial=adaptive?(learnedQuality||(constrained?'mid':'high')):Studio.prefs.quality;
     const s=current={wall,auto,idle,ticket,abort:new AbortController(),shown:false,frame:0,quality:initial,autoQuality:adaptive,day:!isDark(),
       style:S.style,direction:present||Studio.quiet()?0:auto?1:-1,t:auto||present||Studio.quiet()?0:1,clock:0,yaw:0,pitch:0,aimYaw:0,aimPitch:0,
-      slow:0,samples:0,pointerX:.5,pointerY:.5,lookX:0,lookY:0,prev:0,drag:null,
+      slow:0,samples:0,shouldPaint:makePaintClock(),pointerX:.5,pointerY:.5,lookX:0,lookY:0,prev:0,drag:null,
       entry:(auto||present)&&!Studio.quiet()?0:1,gather:!auto&&!present&&!Studio.quiet(),waiting,
       lengths:durations[S.style]||durations.standard,paused:false,awake:performance.now()+16000,pointerUntil:0};
     if(rebuild)s.entry=1;

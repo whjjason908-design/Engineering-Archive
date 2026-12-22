@@ -292,10 +292,19 @@ window.createBindery=function createBindery(input){
     sun.castShadow=r.shadowMap.enabled=['paper','neko','standard','cyberpunk','dragon'].includes(style)&&s.quality==='high';
     flecks.setDrawRange(0,s.quality==='low'?36:132);
   }
-  function dispose(){
+  function dispose(reuseContext=false){
     sun.shadow.dispose?.();
     for(const resource of resources)resource.dispose();
-    resources.clear();r.dispose();
+    resources.clear();
+    // Closing the inspector rebuilds the scene on this same WebGL canvas.
+    // A 2D cover can leave Y-flip on, which invalidates the next renderer's
+    // initial 3D texture upload. Restore defaults only for a live handoff.
+    if(reuseContext&&!gl.isContextLost()){
+      r.resetState();
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);
+    }
+    r.dispose();
   }
   resize(input);
   // A closing animation starts on the wall, before the model is visible.

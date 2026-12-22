@@ -533,7 +533,10 @@ const faces=faceRot.map((rotation,i)=>({
   pos:new V3(),quat:new Q(),dim:new V3(),visible:true,alpha:1,lean:0,card:0,swirl:0,spread:0
 }));
 const camera=new T.PerspectiveCamera(30,1,.1,10000);
-const viewDir=new V3(0,0,1),identity=new Q();
+// Reuse temporary vectors between panels. Only the destination faces retain a pose.
+const viewDir=new V3(),toEye=new V3(),goal=new V3(),identity=new Q();
+const orientation=new Q(),poseAngle=new T.Euler(),turn=new Q();
+const rotation=(x,y,z)=>turn.setFromEuler(poseAngle.set(x,y,z));
 function fit(){
   width=Math.max(1,stage.clientWidth);height=Math.max(1,stage.clientHeight);
   camera.aspect=width/height;
@@ -645,12 +648,20 @@ function makeRenderer(gl){
     panels.forEach(p=>p.geometry=slabs[detail]);
     r.setPixelRatio(ratio);r.setSize(width,height,false);r.getDrawingBufferSize(size);
     const samples=state.quality==='high'&&r.capabilities.isWebGL2?Math.min(4,r.capabilities.maxSamples):0;
+    // The background is refracted by the panes. Keep the final glass, edges,
+    // covers and type at native resolution. Only the water has a smaller grid.
+    // The rear texture is sampled through the glass, so it doesn't need a
+    // second full-size multisample color + depth buffer and resolve.
     if(msaa!==samples){
-      rear.dispose();beauty.dispose();msaa=rear.samples=beauty.samples=samples;
+      beauty.dispose();msaa=beauty.samples=samples;
     }
-    [ocean,rear,beauty].forEach(o=>o.setSize(size.x,size.y));
+    const waterScale=state.quality==='high'?
+      Math.max(.72,Math.min(1,1.18/ratio,Math.sqrt(1536000/(size.x*size.y)))):1;
+    ocean.setSize(Math.max(1,Math.round(size.x*waterScale)),Math.max(1,Math.round(size.y*waterScale)));
+    rear.setSize(size.x,size.y);beauty.setSize(size.x,size.y);
     [ping,pong].forEach(o=>o.setSize(Math.max(2,Math.floor(size.x/4)),Math.max(2,Math.floor(size.y/4))));
-    common.dpr.value=ratio;common.aspect.value=width/height;
+    // Particle point sizes are specified in the ocean target's device pixels.
+    common.dpr.value=ocean.height/height;common.aspect.value=width/height;
   }
   function render(s){
     const low=s.quality==='low';
@@ -677,24 +688,25 @@ function makeRenderer(gl){
       currents.material.blending=particles.material.blending;
     }
     r.render(oceanScene,camera2D);
-    const sorted=faces.filter(f=>f.visible).sort((a,b)=>a.pos.z-b.pos.z);
+    const highlight=Math.pow(sin(PI*s.t),4)*.27;
     function layer(dest,src,back){
       r.setRenderTarget(dest);r.clearDepth();
       blit.material.uniforms.src.value=src.texture;
       panels.forEach(m=>m.visible=false);
-      for(const f of sorted){
-        if(f.facing===back)continue;
+      // Three sorts the panels using their actual transformed positions.
+      for(const f of faces){
+        if(!f.visible||f.facing===back)continue;
         const m=panels[f.i],u=m.material.uniforms;
         m.position.copy(f.pos);m.quaternion.copy(f.quat);
         u.ocean.value=src.texture;u.card.value=f.card;u.hovered.value=f.lean;
         u.swirl.value=f.swirl;u.spread.value=f.spread;u.back.value=+back;u.opacity.value=f.alpha;
         u.handoff.value=f.handoff;u.exposed.value=f.exposed;u.tileRatio.value=f.dim.x/f.dim.y;
-        u.highlight.value=Math.pow(sin(PI*s.t),4)*.27;
+        u.highlight.value=highlight;
         m.visible=true;
       }
       r.render(plateScene,camera);
     }
-    if(sorted.some(f=>!f.facing)){
+    if(faces.some(f=>f.visible&&!f.facing)){
       layer(rear,ocean,true);layer(beauty,rear,false);
     }else layer(beauty,ocean,false);
     const glow=(low?0:s.day?.05:.32)*conf.strength*(1-ramp(.47,.96,s.t));
@@ -732,10 +744,10 @@ function poses(s){
   const base=Math.max(40,Math.min((width-32)/1.98,(height-59)/1.94,485));
   const side=base*(1-.282*ramp(.054,.43,t)-.056*press)*(.81+.19*e);
   const loose=1-ramp(.014,.337,t);
-  const q0=rot(.37+(s.pitch-.08*s.lookY)*loose-.147*press-.31*(1-e),
+  const q0=orientation.copy(rotation(.37+(s.pitch-.08*s.lookY)*loose-.147*press-.31*(1-e),
     -.60+(s.yaw+.107*s.lookX+.071*sin(clock*.438))*loose+(g?.22:-.177)*press+.84*(1-e),
-    -.058*press-.143*(1-e));
-  q0.slerp(rot(g?.098:.338,g?-.386:-.65,0),ramp(.045,.414,t));
+    -.058*press-.143*(1-e)));
+  q0.slerp(rotation(g?.098:.338,g?-.386:-.65,0),ramp(.045,.414,t));
   sceneScale=base;floorLine=clamp(.50-base*.81/height,.10,.30);
   const float=sin(clock*.926)*base*.026;
   const drift=sin(PI*ramp(.033,.751,t));
@@ -750,7 +762,7 @@ function poses(s){
     if(dest)dest.dock=end;
     const path=ramp((g?.173:.212)+wait,end,t),twist=ramp(.143+wait,end-.022,t);
     const motion=sin(path*PI);
-    const target=dest?new V3(dest.x,dest.y,0):new V3(0,0,-base);
+    const target=dest?goal.set(dest.x,dest.y,0):goal.set(0,0,-base);
     const dist=side*(.524+.396*gap+.243*(1-e));
     f.pos.copy(f.normal).applyQuaternion(q0).multiplyScalar(dist);
     f.pos.y+=float+base*(-1.089*(1-e)+.123*sin(PI*e));
@@ -773,7 +785,7 @@ function poses(s){
       f.pos.y+=motion*base*(.047+.065*cos(i*1.12)+.086*sin(path*1.7*PI));
     }
     f.quat.copy(q0).multiply(f.rotation).slerp(identity,twist);
-    f.quat.multiply(rot(motion*(i<3?.218:-.166),motion*(g?-.381:.244)*(1-i%3),
+    f.quat.multiply(rotation(motion*(i<3?.218:-.166),motion*(g?-.381:.244)*(1-i%3),
       motion*(g?.516*bank:.183*cos(1.4*i))));
     f.dim.set(mix(side,dest?.w||18,path),mix(side,dest?.h||18,path),mix(side*.055,1,path)).multiplyScalar(1-(g?.221:.147)*motion);
     f.handoff=dest?.wallImage?ramp(.524,.932,path)*(1-s.lift):0;
@@ -810,13 +822,13 @@ function poses(s){
       const far=Math.min(width*(small?.155:.154),height*(small?.108:.211));
       const z=mix(-.115+.079*sin(angle),.437,a)+wave;
       const float=base*.034*sin(clock*1.43+i);
-      const target=new V3(width*(mix(x,cx,a)+sway*.51)+camera.position.x,
+      const target=goal.set(width*(mix(x,cx,a)+sway*.51)+camera.position.x,
         height*mix(y,cy,a)+float+camera.position.y,base*z);
       f.pos.lerp(target,lift);
-      const face=rot(.16*cos(angle)*(1-a)+.024*sin(clock),-.524*sin(angle)*(1-a)-.094*a,
+      const face=rotation(.16*cos(angle)*(1-a)+.024*sin(clock),-.524*sin(angle)*(1-a)-.094*a,
         -.119+.172*cos(angle)*(1-a)+.026*sin(clock*.841+i));
       f.quat.slerp(face,lift);
-      f.dim.lerp(new V3(mix(far,near,a),mix(far,near/ratio,a),base*(.037+.015*a)),lift);
+      f.dim.lerp(goal.set(mix(far,near,a),mix(far,near/ratio,a),base*(.037+.015*a)),lift);
       f.exposed=mix(f.exposed,.895,lift);
       f.lean=mix(f.lean,.833,active);
       f.spread=mix(f.spread,1,lift);
@@ -832,7 +844,7 @@ function poses(s){
       f.pos.x+=base*(.371*g.dragX+.137*sin(vortex+i))*push;
       f.pos.y+=base*(-.308*g.dragY+.114*cos(vortex+i+clock*1.4))*push;
       f.pos.z+=base*(.156+near*.244)*push;
-      f.quat.multiply(rot(.126*g.dragY*push,.218*g.dragX*push,-.056*vortex));
+      f.quat.multiply(rotation(.126*g.dragY*push,.218*g.dragX*push,-.056*vortex));
       f.lean+=push*.711;
       f.exposed=mix(f.exposed,.92,Math.min(1,push));
     }
@@ -849,7 +861,7 @@ function poses(s){
     }
     if(s.inTransit===i)f.alpha=0;
     f.visible=f.alpha>.002;
-    f.facing=viewDir.clone().applyQuaternion(f.quat).dot(camera.position.clone().sub(f.pos))>0;
+    f.facing=viewDir.set(0,0,1).applyQuaternion(f.quat).dot(toEye.subVectors(camera.position,f.pos))>0;
   }
 }
 const places=window.makePlaces(input,T,camera);

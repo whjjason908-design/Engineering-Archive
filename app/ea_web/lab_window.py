@@ -15,7 +15,7 @@ import threading
 import time
 from ctypes import wintypes as wt
 
-TITLE = "Engineering Archive · 2.0"
+TITLE = "Engineering Archive · 2.0.3"
 SETTING = "ui:lab13-minimize"
 
 

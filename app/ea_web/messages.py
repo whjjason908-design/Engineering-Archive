@@ -69,6 +69,8 @@ ERRORS = {
     "schema_version": ("資料庫版本不相容，沒有進行轉換或覆寫。", "Incompatible database version. No conversion or overwrite was performed."),
     "database_busy": ("資料庫正忙（掃描或索引正在寫入），請稍後再試一次。資料沒有損壞。", "The database is busy (a scan or the index is writing). Try again in a moment; nothing is damaged."),
     "damaged_database": ("資料庫無法驗證。請保留原檔，勿繼續覆寫。", "Database validation failed. Preserve the files; do not overwrite."),
+    "watch_overlap": ("新舊位置與其他監看範圍重疊，請檢查路徑。", "Overlapping watch locations. Check the paths."),
+    "watch_mismatch": ("找不到相符的附件，請檢查相對路徑與內容。未變更任何連結。", "Missing or changed attachment. Check relative paths and contents. No links changed."),
     "invalid_directory": ("請選有效的資料夾。", "Choose a valid folder."),
 }
 

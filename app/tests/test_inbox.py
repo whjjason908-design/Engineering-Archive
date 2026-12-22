@@ -70,6 +70,47 @@ class InboxTests(unittest.TestCase):
         self.tick += 3
         return self.inbox.scan()
 
+    def test_relocate_preserves_links_rules_and_rescan(self):
+        original = self.file("sub/item.txt")
+        self.settle()
+        r = self.inbox.roots()[0]
+        self.inbox.set_content_mode(r["id"], "none")
+        card = self.archive.list_cards()[0]
+        dest = self.base / "moved"
+        self.root.rename(dest)
+        self.inbox.scan()
+        self.assertEqual(self.inbox.relocate_roots({r["id"]: r["path"]}, str(dest)), 1)
+        self.assertEqual(self.settle()["added"], 0)
+        new = self.archive.get(card["id"])
+        self.assertEqual(new["attachments"][0]["id"], card["attachments"][0]["id"])
+        self.assertEqual(Path(new["attachments"][0]["path"]), dest / "sub/item.txt")
+        self.assertEqual(self.inbox.content_mode(r["id"]), "none")
+        self.assertEqual(self.archive.list_cards()[0]["id"], card["id"])
+        self.assertTrue(list((self.archive.directory / "backups").glob("before-relocate-*.sqlite3")))
+
+    def test_relocate_siblings_atomic(self):
+        self.file()
+        other = self.base / "second"
+        other.mkdir()
+        self.inbox.add_root(other)
+        (other / "test.txt").write_text("original")
+        self.settle()
+        sources = {r["id"]: r["path"] for r in self.inbox.roots()}
+        dest = self.base / "new"
+        dest.mkdir()
+        self.root.rename(dest / self.root.name)
+        other.rename(dest / other.name)
+        changed = dest / other.name / "test.txt"
+        changed.write_text("modified")
+        with self.assertRaisesRegex(ArchiveError, "watch_mismatch"):
+            self.inbox.relocate_roots(sources, str(dest))
+        self.assertEqual(sources, {r["id"]: r["path"] for r in self.inbox.roots()})
+        changed.write_text("original")
+        self.assertEqual(self.inbox.relocate_roots(sources, str(dest)), 2)
+        self.assertEqual(self.settle()["added"], 0)
+        with self.assertRaisesRegex(ArchiveError, "conflict"):
+            self.inbox.relocate_roots(sources, str(dest))
+
     def test_unchanged_files_refresh_last_seen_once_a_day(self):
         self.file()
         self.settle()

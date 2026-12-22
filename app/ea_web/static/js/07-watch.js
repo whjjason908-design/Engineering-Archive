@@ -498,8 +498,8 @@ async function editDefaults(r) {
 }
 async function removeWatch(r) {
   const ok = await confirmBox(L('停止監看', 'Stop watching'),
-    L(`不再監看「${r.display}」？已經建立的卡片與連結都會保留，原始檔案不會被動到。之後重新加入同一個資料夾，也不會重複建立卡片。`,
-      `Stop watching "${r.display}"? Cards and links already made are kept and original files are untouched. Adding the folder again later will not duplicate cards.`),
+    L(`不再監看「${r.display}」？來源設定會移除，卡片與原路徑會保留。若資料夾已搬移，請改用「重新定位」。原始檔案不會被動到。之後重新加入同一個資料夾，也不會重複建立卡片。`,
+      `Stop watching "${r.display}"? Watch settings will be removed. For moved folders use Relocate. Cards and original links are kept and original files are untouched. Adding the folder again later will not duplicate cards.`),
     L('停止監看', 'Stop watching'), true);
   if (!ok) return;
   await guard(async () => { S.watch = await api('/api/watch/remove', { id: r.id }); await loadOverview(); renderAll(); toast(L('已停止監看。', 'Stopped watching.')); });
@@ -542,6 +542,66 @@ async function editContentMode(r) {
   if (pick === (r.content || 'full')) return;
   await guard(async () => { S.watch = await api('/api/watch/content', { id: r.id, mode: pick }); renderAll(); toast(L('已儲存，正在背景重新讀取。', 'Saved; reading again in the background.')); });
 }
+async function relocateWatch(rows, old) {
+  const batch = rows.length > 1;
+  const title = batch ? L('選擇新的上層資料夾', 'Choose the new parent folder') : L('選擇搬移後的資料夾', 'Choose the moved folder');
+  const endpoint = '/api/watch/relocate';
+  let path;
+  try { path = (await api(endpoint, { pick: true, title })).path; }
+  catch (e) {
+    if (e.code !== 'picker_unavailable') throw e;
+    path = await promptBox(title, L('貼上完整路徑', 'Paste the full path'), '', L('下一步', 'Next'));
+  }
+  if (!path) return;
+  const label = L('重新定位', 'Relocate');
+  const names = batch ? rows.map(r => r.leaf).join(' · ') : '';
+  const body = h('div', { class: 'stack watch-path' },
+    h('p', { text: old }), h('strong', { text: '→ ' + path }),
+    batch ? h('p', { text: L(`保留以下 ${rows.length} 個子資料夾名稱：`, `Keep these ${rows.length} subfolder names: `) + names }) : null,
+    h('p', { text: L('先核對附件，再備份資料庫並更新連結。缺檔或內容不符會取消整次操作。卡片與監看設定會保留，原檔不會被移動。', 'Checks attachments, backs up the database and updates links. Missing or changed attachments cancel the whole operation. Cards and settings stay intact. Originals are never moved.') }));
+  if (!await dialog(label, body, [{ label: L('取消', 'Cancel'), value: false }, { label, value: true }])) return;
+  toast(L('正在核對附件，大型資料夾可能需要一些時間。', 'Checking attachments. Large folders may take a while.'));
+  try {
+    S.watch = await api(endpoint, { sources: Object.fromEntries(rows.map(r => [r.id, r.path])), path });
+  } catch (e) {
+    if (!e.detail) throw e;
+    await dialog(label, h('div', { class: 'stack watch-path' }, h('p', { text: e.message }), h('strong', { text: e.detail })),
+      [{ label: L('關閉', 'Close'), value: true }]);
+    return;
+  }
+  const n = S.watch.relinked;
+  await loadOverview(); renderAll();
+  toast(L(`已重新定位 ${rows.length} 個來源，更新 ${n} 張卡片。`, `Relocated ${rows.length} sources and updated ${n} cards.`));
+}
+
+// Remember disclosure choices across scan-driven redraws in this window.
+const watchFold = new Map();
+function watchSections(rows, draw) {
+  const groups = new Map();
+  for (const r of rows) {
+    const key = r.parent;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(r);
+  }
+  function section(key, initial, summary, ...children) {
+    return h('details', { class: 'watch-section', open: watchFold.get(key) ?? initial,
+      ontoggle: e => { if (e.target.isConnected) watchFold.set(key, e.target.open); } },
+      h('summary', { class: 'watch-path' }, ...summary), ...children);
+  }
+  return [...groups].map(([parent, items]) => {
+    const bad = items.filter(r => !r.available || r.problems.length).length;
+    const count = bad ? L(` · ${bad} 個異常`, ` · ${bad} issues`) : '';
+    return section(parent, groups.size === 1 || !!bad, [parent, ` · ${items.length}`, h('span', { class: 'watch-alert', text: count })],
+      items.length > 1 ? h('button', { class: 'btn btn-small', type: 'button', onclick: () => guard(() => relocateWatch(items, parent)) },
+        L('整組重新定位…', 'Relocate group…')) : null,
+      items.map(r => {
+        const issue = !r.available || r.problems.length;
+        const state = !r.available ? L('無法讀取', 'Unavailable') : issue ? L('有異常', 'Issues') : r.enabled ? L('監看中', 'Watching') : L('已暫停', 'Paused');
+        return section(r.id, rows.length === 1, [r.leaf, h('span', { class: issue ? 'watch-alert' : 'hint', text: ' · ' + state })], draw(r));
+      }));
+  });
+}
+
 function renderWatch() {
   const w = S.watch || { roots: [], suppressed: [], scan: { scanning: false, last: null }, pending: 0 }, page = $('page');
   const last = w.scan.last;
@@ -549,7 +609,7 @@ function renderWatch() {
     : last ? L(`最近一次掃描 ${stamp(last.at)}：新增 ${last.added} 張卡片` + (last.joined ? `，${last.joined} 份檔案併入資料夾的卡片` : '') + (last.relocated ? `，自動找回 ${last.relocated} 份搬家的檔案` : '') + (last.updated ? `，${last.updated} 份檔案更新成新版本` : '') + (last.error_count ? `，${last.error_count} 個問題。` : '。'),
       `Last scan ${stamp(last.at)}: ${last.added} card(s) added` + (last.joined ? `, ${last.joined} file(s) joined folder cards` : '') + (last.relocated ? `, ${last.relocated} moved file(s) found` : '') + (last.updated ? `, ${last.updated} file(s) updated to the new version` : '') + (last.error_count ? `, ${last.error_count} issue(s).` : '.'))
       : L('這次開啟程式後還沒有掃描過。', 'Not scanned since the app started.');
-  const roots = w.roots.map((r) => {
+  const roots = watchSections(w.roots, (r) => {
     const state = !r.available ? ['dot-bad', L('無法讀取', 'Unavailable')] : r.enabled ? ['dot-on', L('監看中', 'Watching')] : ['', L('已暫停', 'Paused')];
     return h('div', { class: 'file file-edit' + (r.available ? '' : ' file-bad') },
       h('div', { class: 'file-main' },
@@ -578,6 +638,7 @@ function renderWatch() {
         r.problems.length > 4 ? h('div', { class: 'hint', text: L(`還有 ${r.problems.length - 4} 個問題未列出。`, `${r.problems.length - 4} more not shown.`) }) : null),
       h('div', { class: 'file-actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => guard(async () => { S.watch = await api('/api/watch/toggle', { id: r.id, enabled: !r.enabled }); await loadOverview(); renderAll(); }) }, r.enabled ? L('暫停', 'Pause') : L('恢復', 'Resume')),
+        h('button', { class: 'btn', type: 'button', onclick: () => guard(() => relocateWatch([r], r.display)) }, L('重新定位…', 'Relocate…')),
         h('button', { class: 'btn', type: 'button', disabled: !r.available, onclick: () => guard(() => api('/api/watch/open', { id: r.id })) }, L('開啟資料夾', 'Open folder')),
         h('button', { class: 'btn', type: 'button', onclick: () => editDefaults(r) }, L('收錄方式…', 'Defaults…')),
         h('button', { class: 'btn', type: 'button', disabled: !r.available, onclick: () => editFolderRules(r) }, L('子資料夾規則…', 'Subfolder rules…')),

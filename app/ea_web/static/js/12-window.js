@@ -68,7 +68,7 @@ const Windowed=(()=>{
     grid.style.paddingTop=win.before+'px';
     grid.style.paddingBottom=win.after+'px';
   }
-  function range(grid){
+  function range(grid,measured=null){
     track();
     const on=S.cards.length>CARD_PAGE;
     grid.classList.toggle('lab-window',on);
@@ -82,7 +82,7 @@ const Windowed=(()=>{
       model=null;cached=null;
       return {start:0,end:S.cards.length,virtual:false};
     }
-    const m=metrics(grid);
+    const m=measured||metrics(grid);
     if(requested){
       const offset=requested.center?m.head+m.topPad+(m.height-box.clientHeight)/2:requested.offset;
       const top=Math.floor(Math.min(requested.ix,S.cards.length-1)/m.cols)*m.step+offset;
@@ -140,7 +140,8 @@ const Windowed=(()=>{
       const top=logical(model,model.top),row=Math.floor(top/model.step);
       const bottom=model.endPinned;
       requested={ix:bottom?S.cards.length-1:row*model.cols,offset:bottom?0:Math.min(top-row*model.step,m.step-1)};
-      renderResultsNow(true);
+      // Reuse the geometry read above for this synchronous viewport change.
+      renderResultsNow(true,m);
     }
   }
   // A theme can change both the column count and header height. Resolve

@@ -258,6 +258,104 @@ class Inbox:
         with self.archive._db() as con:
             con.execute("UPDATE watch_folders SET enabled=? WHERE id=?", (int(bool(enabled)), root_id))
 
+    def relocate_roots(self, sources, destination):
+        """Rebase a root or sibling roots without re-importing cards or touching originals."""
+        from .backups import snapshot
+        if not isinstance(sources, dict) or not sources or not isinstance(destination, str) or not Path(destination).is_absolute():
+            raise ArchiveError("invalid_directory")
+        with self.lock, self.archive._db() as con:
+            con.execute("BEGIN IMMEDIATE")
+            roots = dict(con.execute("SELECT id,path FROM watch_folders"))
+            if any(roots.get(i) != p or not p for i, p in sources.items()):
+                raise ArchiveError("conflict")
+            if len({Path(p).parent for p in sources.values()}) != 1:
+                raise ArchiveError("watch_overlap")
+            base = self.validate_root(destination)
+            moves = {}
+            for i, old in sources.items():
+                target = base if len(sources) == 1 else self.validate_root(base / Path(old).name)
+                key = path_key(target)
+                for j, other in roots.items():
+                    if (self._under(key, other) or self._under(other, key) or
+                            (i != j and (self._under(old, other) or self._under(other, old)))):
+                        raise ArchiveError("watch_overlap", other)
+                moves[old] = target
+
+            def mapped(path):
+                p = Path(path)
+                for parent in (p, *p.parents):
+                    target = moves.get(path_key(parent))
+                    if target:
+                        return str(target / p.relative_to(parent))
+                return str(p)
+
+            # Even a manual link can collide with a watched attachment.
+            links = list(con.execute("SELECT id,card_id,path,sha256 FROM attachments"))
+            occupied = {path_key(a["path"]) for a in links}
+            changes, cards, checked = [], set(), {}
+            for a in links:
+                new = mapped(a["path"])
+                if new == a["path"]:
+                    continue
+                key = path_key(new)
+                if key in occupied:
+                    raise ArchiveError("already_linked", new)
+                if key not in checked:
+                    p = self.archive._safe_source(new)
+                    try:
+                        if any(reparse(q) for q in (p, *p.parents)):
+                            raise ArchiveError("watch_excluded", p)
+                        read = folder_fingerprint if is_folder_sha(a["sha256"]) else fingerprint
+                        checked[key] = read(p)["sha256"]
+                    except (OSError, ArchiveError) as exc:
+                        raise ArchiveError("watch_mismatch", new) from exc
+                if checked[key] != a["sha256"]:
+                    raise ArchiveError("watch_mismatch", new)
+                changes.append((new, a["id"]))
+                cards.add(a["card_id"])
+
+            records = list(con.execute("SELECT path_key,path FROM discovered_items"))
+            known = {r[0] for r in records}
+            updates = []
+            for old, path in records:
+                new = mapped(path)
+                if new != path:
+                    key = path_key(new)
+                    if key in known or key in occupied:
+                        raise ArchiveError("already_linked", new)
+                    updates.append((key, new, old))
+            if checked.keys() & known:
+                raise ArchiveError("already_linked")
+
+            folder = self.archive.directory / "backups"
+            folder.mkdir(exist_ok=True)
+            snapshot(self.archive.path, folder / ("before-relocate-" + uuid4().hex + ".sqlite3"))
+            con.executemany("UPDATE attachments SET path=? WHERE id=?", changes)
+            con.executemany("UPDATE cards SET revision=revision+1,updated_at=? WHERE id=?",
+                            [(now(), cid) for cid in cards])
+            con.executemany("UPDATE discovered_items SET path_key=?,path=? WHERE path_key=?", updates)
+            for row in list(con.execute("SELECT DISTINCT path FROM file_versions")):
+                new = mapped(row[0])
+                if new != row[0]:
+                    self.archive._carry_versions(con, row[0], new)
+            for setting in ("namerules", "savedviews"):
+                row = con.execute("SELECT value FROM settings WHERE key=?", (setting,)).fetchone()
+                if row:
+                    data = json.loads(row[0])
+                    for entry in data:
+                        obj, field = (entry, "roots") if setting == "namerules" else (entry.get("filters", {}), "folders")
+                        if field in obj:
+                            obj[field] = [path_key(mapped(p)) if os.path.isabs(p) else p for p in obj[field]]
+                    con.execute("UPDATE settings SET value=? WHERE key=?", (json.dumps(data), setting))
+            missing = self._missing_since if self._missing_since is not None else self._load_missing()
+            missing = {k: v for k, v in missing.items() if mapped(k) == k}
+            con.execute("INSERT OR REPLACE INTO settings VALUES (?,?)", (self.MISSING_KEY, json.dumps(missing)))
+            for i, old in sources.items():
+                con.execute("UPDATE watch_folders SET path=?,last_scan=NULL,error='' WHERE id=?", (path_key(moves[old]), i))
+            con.commit()
+            self._missing_since = missing
+            return len(cards)
+
     def remove_root(self, root_id):
         """Stop watching a folder. Cards, links and the record of seen files are kept,
         so adding the folder again later does not duplicate cards."""

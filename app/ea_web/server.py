@@ -1392,7 +1392,7 @@ class Session:
         self.need()
         roots, nest = [], self.inbox.nesting()
         for r in self.inbox.roots():
-            roots.append({**r, "display": true_case(r["path"]), "available": Path(r["path"]).is_dir(),
+            roots.append({**r, "leaf": Path(r["path"]).name or r["path"], "parent": str(Path(r["path"]).parent), "display": true_case(r["path"]), "available": Path(r["path"]).is_dir(),
                           "problems": friendly_errors(r["error"]), "defaults": self.inbox.readable(self.inbox.defaults(r["id"])),
                           "content": self.inbox.content_mode(r["id"]), **nest.get(r["id"], {"inside": None, "contains": []})})
         old, old_count = self.inbox.old_files()
@@ -1769,6 +1769,15 @@ class Session:
         self.wake.set()
         self.index_wake.set()
         return {**self.watch(), "parent": parent, "notes": notes}
+
+    def watch_relocate(self, b):
+        self.need()
+        if b.get("pick"):
+            chosen = self.picker("folder", b.get("title") or "Relocate", None)
+            return {"path": str(chosen[0]) if chosen else ""}
+        with self.lock:
+            count = self.inbox.relocate_roots(b.get("sources"), b.get("path"))
+            return {**self.watch(), "relinked": count}
 
     def watch_remove(self, b):
         self.need()
@@ -2421,6 +2430,7 @@ POST_ROUTES = {"/api/drafts": "drafts", "/api/lab/search-history": "write_search
                "/api/watch/preview": "watch_preview", "/api/watch/add": "watch_add",
                "/api/watch/toggle": "watch_toggle", "/api/watch/scan": "watch_scan",
                "/api/watch/restore": "watch_restore", "/api/watch/open": "watch_open",
+               "/api/watch/relocate": "watch_relocate",
                "/api/watch/remove": "watch_remove", "/api/watch/defaults": "watch_defaults",
                "/api/watch/rules": "watch_rules", "/api/watch/prune": "watch_prune", "/api/watch/folder_rules": "watch_folder_rules",
                "/api/settings": "settings", "/api/archive/open": "archive_open",

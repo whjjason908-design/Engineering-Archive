@@ -59,8 +59,9 @@ window.makeCarriers=function makeCarriers(c,score){
       float speed=bulge/max(1.,dim.x/(cell.z*1.65));
       p.x-=.086*local.x*pow(a.y,3.)/(2.*cell.z)*speed;
       p.y-=.095*local.y*pow(a.x,3.)/(2.*cell.w)*speed;
-      p.x+=.025*bend*sin(uv.y*21.+clock*27.);
-      p.z=.127*bulge*(1.-a.x)*(1.-a.y)+.061*dim.x*abs(bend)*(1.-p.x*p.x*4.);
+      float lifted=1.-smoothstep(.13,.89,speed);
+      p.x+=.025*bend*lifted*sin(uv.y*21.+clock*27.);
+      p.z=.127*bulge*(1.-a.x)*(1.-a.y)+.061*dim.x*abs(bend)*lifted*(1.-p.x*p.x*4.);
     #endif
     gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
   }`;
@@ -176,10 +177,14 @@ window.makeCarriers=function makeCarriers(c,score){
     #elif defined(SCORE_REVIVAL)
       rgb.r=mix(rgb.r,texture2D(photo,uv+vec2(.006*ink,0.)).r,ink);
       rgb.b=mix(rgb.b,texture2D(photo,uv-vec2(.006*ink,0.)).b,ink);
-      rgb*=1.-ink*(.108+.092*sin(uv.y*dim.y*2.094));
+      float raster=coord.y*dim.y*2.094;
+      rgb*=1.-ink*(.108+.092*sin(raster)*(1.-smoothstep(1.65,3.14,fwidth(raster))));
       float bar=1.-smoothstep(.004,.092,abs(fract(clock*1.1)-uv.y));
       rgb+=ink*(vec3(.155,.224,.21)*bar+.042*hash(uv*dim+clock));
-      vec4 id=texture2D(chyron,coord);
+      // Station labels keep the same aspect on narrow and panoramic cells.
+      float badge=max(1.,min(148.,min(1.36*dim.x,1.57*dim.y)));
+      vec2 mark=vec2(coord.x,1.-coord.y)*dim/vec2(badge,badge*300./288.);
+      vec4 id=texture2D(chyron,vec2(mark.x,1.-mark.y));
       rgb=mix(rgb,id.rgb,ink*id.a);
       rgb=mix(rgb,channel,ink*(1.-smoothstep(.4,2.+2.*selected,edge))*(.49+.51*selected));
     #elif defined(SCORE_VIRIDIAN)

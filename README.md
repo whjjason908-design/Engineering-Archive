@@ -1,8 +1,16 @@
-# Engineering Archive 2.0
+# Engineering Archive 2.0.3
 
 EA 是 Windows 上的本機檔案索引工具。你可以用實驗內容、標籤、檔名或格式找到一張卡，核對命中的附件，交給原本的程式開啟。
 
-**Windows x64 免安裝版 · 2.0.0**　請從 [GitHub Releases](https://github.com/whjjason908-design/Engineering-Archive/releases/tag/V2.0.0) 下載檔名含 `Windows_Standalone` 的 ZIP。這份套件已包含啟動程式和執行環境。GitHub 自動產生的 Source code 供開發使用。
+**Windows x64 免安裝版 · 2.0.3**　請從 [GitHub Releases](https://github.com/whjjason908-design/Engineering-Archive/releases/tag/V2.0.3) 下載檔名含 `Windows_Standalone` 的 ZIP。這份套件已包含啟動程式和執行環境。GitHub 自動產生的 Source code 供開發使用。
+
+在「風格與動效」開啟「顯示效能」，就能在 3D 畫面看到目前的幀率和畫質。畫質控制解析度與光影。一般互動會配合視窗實際收到的更新頻率，最高約 120 FPS，實際表現取決於裝置與負載。停止互動後，環境動效會降到約 24 FPS，接著依閒置狀態停繪或讓龍泡泡輕輕呼吸。選「節能」可進一步降低用量。
+
+視窗最大化時若覺得蔚藍的動畫不夠流暢，可以先在「風格與動效」把畫質設為「自動」。精緻模式會依視窗大小調整水面背景的解析度，保留前景卡片的細節。
+
+## 搬移監看資料夾
+
+在「監看來源」展開來源，選「重新定位」。若同一層的資料夾一起搬家，選「整組重新定位」，指定直接包含這些資料夾的新上層。請保留子資料夾名稱和附件相對路徑。
 
 ## 第一次啟動
 
@@ -79,7 +87,6 @@ EA 以本機服務連接應用視窗。短暫失聯時會保留畫面並重試�
 `Data\location.json` 記錄上次使用的資料庫。`Data`、`logs` 和 `update` 為本機使用目錄，請勿將使用後的整個程式資料夾直接公開。分享診斷內容前請檢視檔名與路徑。若要把原檔拖入其他服務，請先確認資料可以分享給該服務。
 
 [本版變更](CHANGELOG.md) · [程式授權](LICENSE) · [第三方元件說明](THIRD_PARTY_LICENSES.txt)
-
 
 ## 從原始碼執行
 

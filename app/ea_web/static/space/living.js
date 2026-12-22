@@ -124,7 +124,8 @@ window.Living=(()=>{
           d.x-=q*u*U*.326;d.y+=u*U*(.122-g.dragY*.102);
           d.rz-=q*u*.154;
         }else if(style==='revival'){
-          d.bend+=u*.293;d.curve*=1-.33*u;
+          // Retune the signal without pushing a channel through the glass.
+          d.bend+=u*.293;
         }else if(style==='viridian'){
           d.z+=u*U*.256;d.x-=u*U*.27*q;
         }else if(style==='dragon'){

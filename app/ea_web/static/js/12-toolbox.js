@@ -52,12 +52,14 @@ const Toolbox=(()=>{
     const pins=get().layout.pins;
     const mode=width>=680+pins.length*82?'long':width>=636+pins.length*43?'short':'icons';
     const count=mode==='icons'?Math.min(pins.length,Math.max(0,Math.floor((width-452)/40))):pins.length;
-    row.dataset.tools=mode;
+    // A sliding inspector resizes this strip on every animation frame.
+    // Leave attributes alone between breakpoints.
+    if(row.dataset.tools!==mode)row.dataset.tools=mode;
     for(const id of ids){
       const el=button(id),index=pins.indexOf(id),hide=index<0||index>=count;
       if(!el)continue;
       if(hide&&document.activeElement===el)$('lab-tools')?.focus({preventScroll:true});
-      el.hidden=hide;
+      if(el.hidden!==hide)el.hidden=hide;
     }
   }
   function sync(){

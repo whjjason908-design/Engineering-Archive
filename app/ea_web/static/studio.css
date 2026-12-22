@@ -404,6 +404,9 @@
   & i:nth-child(2n){background:linear-gradient(90deg,var(--cp-crimson),transparent);height:2px;width:150px}
   &::before{content:"";height:1px;top:0;left:0;right:0;background:var(--cp-crimson);box-shadow:0 -4px 20px var(--cp-crimson);animation:labLines 11s steps(118) infinite}
 }
+/* Keep the painted rings with their file instead of repainting them for
+   each intermediate width. The hint is limited to visible type covers. */
+:root[data-style=reload] :is(#grid .cover-glyph[data-water-ready],.ea-flow-cut .cover-glyph,#detail .cover-glyph) {will-change:transform}
 /* Only the image leans. The title, metadata and selection targets stay still. */
 @media(hover:hover) and (pointer:fine){
   :root[data-lab-depth=on] :is(#grid,.m-shot .grid,.m-shot .rows) .card :is(.cover-img,.dense-thumb) {transition:transform calc(260 * var(--lab-beat)) cubic-bezier(.2,.7,.2,1)}
@@ -414,6 +417,10 @@
   :root[data-lab-depth=on] :is(#grid,.m-shot .grid,.m-shot .rows) .lab-tilt .cover:not(.cover-none)::after {
     content:"";position:absolute;inset:0;pointer-events:none;
     background:radial-gradient(ellipse at calc(50% + 100% * var(--lab-x)) calc(50% + 100% * var(--lab-y)),#fff3,transparent 52%);
+  }
+  :root[data-style=reload][data-lab-depth=on] #grid .lab-tilt .cover:not(.cover-none)::after {
+    background:radial-gradient(ellipse at center,#fff3,transparent 64%);
+    transform:translate3d(calc(100% * var(--lab-x)),calc(100% * var(--lab-y)),0);
   }
   :root[data-style=paper][data-lab-depth=on] :is(#grid,.m-shot .grid,.m-shot .rows) .lab-tilt::after {width:20px;height:20px;right:0;bottom:0;clip-path:polygon(100% 1%,100% 100%,0 100%);background:linear-gradient(135deg,transparent 49%,var(--line) 50%,var(--paper-edge) 62%,var(--card));transition:width .25s,height .25s}
   :root[data-style=viridian][data-lab-depth=on] :is(#grid,.m-shot .grid,.m-shot .rows) .lab-tilt .cover::after {border-bottom:2px solid var(--p6-thread)}

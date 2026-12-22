@@ -248,31 +248,38 @@ function makeTouch(s,b,{wake,label,run}){
     if(g.duration>.86||g.force<.002&&Math.abs(g.value-g.goal)<.003&&Math.abs(g.velocity)<.096)complete(g);
     return true;
   }
+  function hideCue(){if(!cue.hidden)cue.hidden=true}
   function paint(){
     const g=s.grasp;
-    if(!enabled()||s.reading&&!g||!s.scene){cue.hidden=true;return}
+    if(!enabled()||s.reading&&!g||!s.scene){hideCue();return}
     const p=s.scene.places;
     if(offered===-1)offered=s.clock;
     const age=s.clock-offered;
     const sample=!seen&&age<5&&!s.drag;
     const at=g||hover||(sample&&(p.grips.find(d=>d.active)||p.areas.find(d=>d.active)));
-    if(!at||g&&(!g.hold||g.leaf)){cue.hidden=true;return}
+    if(!at||g&&(!g.hold||g.leaf)){hideCue();return}
     const x=g?g.x:at.points[0],y=g?g.y:at.points[1];
-    if(!Number.isFinite(x)||!Number.isFinite(y)){cue.hidden=true;return}
-    cue.hidden=false;
+    if(!Number.isFinite(x)||!Number.isFinite(y)){hideCue();return}
+    if(cue.hidden)cue.hidden=false;
     cue.style.transform='translate3d('+x.toFixed(1)+'px,'+y.toFixed(1)+'px,0)';
     cue.style.opacity=String(g||hover?1:.85*smooth(clamp(age*3))*smooth(clamp(5-age)));
     cue.style.setProperty('--press',g?clamp(g.value)*360+'deg':'0deg');
-    cue.dataset.mode=g?'drag':hover?'over':'hint';
+    const mode=g?'drag':hover?'over':'hint';
+    if(cue.dataset.mode!==mode)cue.dataset.mode=mode;
   }
   return {hint,down,up,move,advance,paint,
     hover(e){
       if(!enabled()||s.grasp)return;
       hover=e?nearest(e.clientX-b.left,e.clientY-b.top):null;
       if(hover?.kind==='leaf')hover=null;
-      if(hover?.title)s.canvas.title=hover.title;else s.canvas.removeAttribute('title');
-      if(hover)s.stage.dataset.grip=hover.kind||style;
-      else delete s.stage.dataset.grip;
+      const next=hover?.title||'';
+      if(s.canvas.title!==next){
+        if(next)s.canvas.title=next;else s.canvas.removeAttribute('title');
+      }
+      const grip=hover?(hover.kind||style):undefined;
+      if(s.stage.dataset.grip!==grip){
+        if(grip)s.stage.dataset.grip=grip;else delete s.stage.dataset.grip;
+      }
     },
     reset(){s.grasp=null;delete s.stage.dataset.grasp;s.drag=null;hover=null;cue.hidden=true},
     get busy(){return !!s.grasp}

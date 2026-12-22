@@ -310,7 +310,7 @@ window.makeChoreography=function makeChoreography(c){
       const wait=(g?(i%2?.077:0)+(1-n)*.062:n*.129);
       const end=.749+wait;
       const u=progress(t,.309+wait,end);
-      const scan=ramp(.044,.367,u),line=beat(g?.11:.026,g?.525:.373,u);
+      const scan=ramp(0,.29,u),line=beat(g?.11:.026,g?.525:.373,u);
       const x=ramp(.137,.944,u),y=ramp(g?.079:.303,.973,u);
       const jitter=sin(44*u+i*1.841)*beat(.081,.553,u);
       const hop=U*(g?.061:.09)*jitter;
@@ -396,7 +396,10 @@ window.makeChoreography=function makeChoreography(c){
     // A table row can be 30 times as wide as the plate which carries it.
     // Unfold the full width only as the carrier reaches the correct row.
     if(d.dest.wallImage&&d.dest.w>3*d.dest.h){
-      const close=ramp(.51,.978,d.u);
+      // The television is a continuous curved surface. A list row may
+      // change aspect only after its channel has lifted away from the tube.
+      const freed=style==='revival'?ramp(.14,.32,d.u):1;
+      const close=1-freed*(1-ramp(.51,.978,d.u));
       d.w=mix(Math.min(d.w,Math.max(U*.87,d.h*d.dest.faceRatio)),d.w,close);
       d.h=mix(Math.min(d.h,d.w/d.dest.faceRatio),d.h,close);
     }

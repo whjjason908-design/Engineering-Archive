@@ -2,7 +2,7 @@
    target an arbitrary window. Binding is optional and never blocks opening. */
 'use strict';
 const AppWindow = (() => {
-  const title = 'Engineering Archive · 2.0';
+  const title = 'Engineering Archive · 2.0.3';
   const end = '/api/lab/window';
   let started = false, bound = false, proof = '', busy = false;
   const status = () => bound ? L('只在系統接受全部原檔開啟要求後，收起這個 EA 視窗。',

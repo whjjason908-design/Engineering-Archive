@@ -162,16 +162,18 @@ function renderResults() {
   if (user && $('wall-scroll')) $('wall-scroll').scrollTop = 0;     // a new list starts at its top
   queueMicrotask(() => playCards(shot, user));   // after the caller has put the scroll position back
 }
-function renderResultsNow(scrollOnly = false) {
+function renderResultsNow(scrollOnly = false, measured = null) {
   const grid = $('grid'); if (!grid) return;
-  $('count').textContent = L(`${pad2(S.cards.length)} 張卡片`, `${pad2(S.cards.length)} card${S.cards.length === 1 ? '' : 's'}`);
   if(!scrollOnly){
+    $('count').textContent = L(`${pad2(S.cards.length)} 張卡片`, `${pad2(S.cards.length)} card${S.cards.length === 1 ? '' : 's'}`);
     const [chipShot, chipHeight] = S.chipShot || [captureChips(), $('active').offsetHeight]; S.chipShot = null;
     fill($('active'), ...kindCounts(), ...activeFilterChips());
     playChips(chipShot, chipHeight);
   }
-  grid.className = S.view === 'list' ? 'rows' : S.view === 'dense' ? 'grid grid-dense' : 'grid';
-  const range=Windowed.range(grid);
+  // A moving viewport keeps its layout class and row height. Temporarily
+  // removing lab-window here forced another full grid layout on each pass.
+  if(!scrollOnly)grid.className = S.view === 'list' ? 'rows' : S.view === 'dense' ? 'grid grid-dense' : 'grid';
+  const range=Windowed.range(grid,measured);
   if (!S.cards.length) {
     const f = S.filters;
     const filtered = S.query.trim() || f.categories.length || f.uncategorized || f.tags.length || f.kinds.length || f.folders.length || f.date_from || f.date_to;
@@ -208,7 +210,7 @@ function renderResultsNow(scrollOnly = false) {
       const picked = S.selected.has(card.id);
       node.classList.toggle('card-active', S.detailId === card.id);
       node.classList.toggle('card-picked', picked);
-      const box = node.querySelector('input.pick'); if (box) box.checked = picked;
+      const box = node.querySelector('input.pick'); if (box&&box.checked!==picked) box.checked = picked;
       return node;
     });
     S.cardNodes = next;
@@ -246,6 +248,7 @@ function renderResultsNow(scrollOnly = false) {
     observeCovers(grid);
     watchFit(grid); queueFit();
   }
+  syncWaterCovers(grid);
   if(!scrollOnly)renderBatch();
 }
 
@@ -383,6 +386,35 @@ function coverNode(card, large, eager) {
   return box;
 }
 const excerptCache = new Map();
+// The blue theme's file-type covers have several overlapping gradients.
+// Prepare the ones in view before they tilt or move with the inspector.
+// Drop the hint on exit, including when virtual rows are recycled.
+let waterWatch=null;
+const waterCovers=new Set();
+function syncWaterCovers(grid){
+  const enabled=grid&&S.style==='reload'&&S.view==='compact'&&Studio.enabled();
+  if(!enabled&&!waterWatch)return;
+  const visible=new Set(enabled?grid.querySelectorAll(':scope > .card .cover-glyph'):[]);
+  for(const cover of waterCovers){
+    if(visible.has(cover))continue;
+    waterWatch.unobserve(cover);
+    cover.removeAttribute('data-water-ready');
+    waterCovers.delete(cover);
+  }
+  if(!visible.size){
+    waterWatch?.disconnect();waterWatch=null;
+    return;
+  }
+  if(!waterWatch)waterWatch=new IntersectionObserver((entries,observer)=>{
+    if(observer!==waterWatch)return;
+    for(const {target,isIntersecting} of entries){
+      if(waterCovers.has(target))target.toggleAttribute('data-water-ready',isIntersecting);
+    }
+  });
+  for(const cover of visible)if(!waterCovers.has(cover)){
+    waterCovers.add(cover);waterWatch.observe(cover);
+  }
+}
 let coverObserver = null;
 function observeCovers(root) {
   if (!coverObserver) {
@@ -471,29 +503,50 @@ function topicNode(card) {
 // A card that keeps its width keeps its result, so refreshes while scanning cost almost nothing.
 const MORE_ROOM = 44;                                          // the "+n" chip and the gap before it
 function fitTopics(root) {
-  if (!root) return;
+  // WallFlow queues a final pass at the end of the transition. Measuring
+  // each intermediate width here would interrupt motion and flip tag counts.
+  if (!root||root.hasAttribute('data-flowing')) return;
   const rows = [...root.querySelectorAll(':scope > .card .topic')].filter((r) => r._tags && r._tags.length);
-  const widths = rows.map((r) => r.clientWidth);
-  const todo = rows.filter((r, i) => widths[i] && r._fitW !== widths[i]);
-  if (!todo.length) return;
-  for (const r of todo) { for (const t of r.querySelectorAll('.tag-fit')) t.hidden = false; r.querySelector('.tag-more').hidden = true; }
+  const style = [S.style,S.lang,S.view,devicePixelRatio].join('|');
+  const todo=[],plans=[];
+  for(const r of rows){
+    const width=r.clientWidth;
+    if(!width)continue;
+    if(r._fitStyle!==style){
+      r._fitStyle=style;r._fitWidths=new Map();r._fitW=0;
+    }
+    if(r._fitW===width)continue;
+    const tags=r.querySelectorAll('.tag-fit'),more=r.querySelector('.tag-more');
+    if(r._fitWidths.has(width))plans.push([r,width,r._fitWidths.get(width),tags,more]);
+    else todo.push([r,tags,more]);
+  }
+  for (const [,tags,more] of todo) {
+    for (const tag of tags)if(tag.hidden)tag.hidden=false;
+    if(!more.hidden)more.hidden=true;
+  }
   // Measured from the layout (offsetLeft/offsetWidth, the row being their offset parent), not from the
   // screen: a card that is sliding or slanted in at the moment would otherwise look too narrow and keep
   // its tags hidden until the next refresh.
-  const plans = todo.map((r) => {
+  for(const [r,tags,more] of todo){
     const limit = r.clientWidth;
-    const ends = [...r.querySelectorAll('.tag-fit')].map((t) => t.offsetLeft + t.offsetWidth);
-    if (ends[ends.length - 1] <= limit + 0.5) return [r, limit, ends.length];
-    let n = 0;
-    while (n < ends.length && ends[n] + MORE_ROOM <= limit) n += 1;
-    return [r, limit, n];
-  });
-  for (const [r, limit, n] of plans) {
+    const last=tags[tags.length-1];
+    let n=tags.length;
+    if(last&&last.offsetLeft+last.offsetWidth>limit+.5){
+      n=0;
+      while(n<tags.length&&tags[n].offsetLeft+tags[n].offsetWidth+MORE_ROOM<=limit)n++;
+    }
+    // Keep just the open and closed inspector widths for this exact row.
+    if(r._fitWidths.size>=2)r._fitWidths.delete(r._fitWidths.keys().next().value);
+    r._fitWidths.set(limit,n);
+    plans.push([r,limit,n,tags,more]);
+  }
+  for (const [r, limit, n, tags, more] of plans) {
     r._fitW = limit;
-    const tags = r.querySelectorAll('.tag-fit'), more = r.querySelector('.tag-more');
-    tags.forEach((t, i) => { t.hidden = i >= n; });
-    more.hidden = n >= tags.length;
-    if (n < tags.length) { more.textContent = '+' + (tags.length - n); more.title = r._tags.slice(n).map(tagLabel).join('、'); }
+    tags.forEach((t, i) => { if(t.hidden!==(i>=n))t.hidden=i>=n; });
+    if(more.hidden!==(n>=tags.length))more.hidden=n>=tags.length;
+    if (n < tags.length&&more.textContent!=='+'+(tags.length-n)) {
+      more.textContent = '+' + (tags.length - n); more.title = r._tags.slice(n).map(tagLabel).join('、');
+    }
   }
 }
 let fitQueued = false;
